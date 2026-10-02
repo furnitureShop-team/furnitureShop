@@ -1,2 +1,48 @@
-node_modules
-.idea
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output and coverage
+dist/
+**/dist/
+coverage/
+**/coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Tests
+**/coverage
+**/.nyc_output
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Tool and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# Temporary files
+*.tmp
+*.swp
+*.swo
+
+# Diagnostic reports (https://nodejs.org/api/report.html)
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
