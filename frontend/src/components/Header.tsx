@@ -1,0 +1,90 @@
+import Link from "next/link";
+
+export const Header = () => {
+  return (
+    <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+        {/* Логотип */}
+        <Link
+          href="/"
+          className="text-2xl font-bold tracking-tight text-gray-900"
+        >
+          Mebel<span className="text-emerald-800">Store</span>
+        </Link>
+
+        {/* Навигация */}
+        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
+          <Link href="/catalog" className="hover:text-black transition">
+            Каталог
+          </Link>
+          <Link href="/about" className="hover:text-black transition">
+            О компании
+          </Link>
+          <Link href="/delivery" className="hover:text-black transition">
+            Доставка
+          </Link>
+          <Link href="/contacts" className="hover:text-black transition">
+            Контакты
+          </Link>
+        </nav>
+
+        {/* Иконки действий */}
+        <div className="flex items-center gap-5 text-gray-700">
+          {/* Поиск */}
+          <button className="hover:text-black transition">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </svg>
+          </button>
+
+          {/* Избранное */}
+          <button className="hover:text-black transition">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
+              />
+            </svg>
+          </button>
+
+          {/* Корзина с индикатором */}
+          <button className="relative hover:text-black transition">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
+              />
+            </svg>
+            <span className="absolute -top-2 -right-2 bg-emerald-800 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+              2
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};
