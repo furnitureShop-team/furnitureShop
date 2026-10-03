@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ ENUMS ============
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum OrderStatus {
+  NEW
+  PROCESSING
+  DELIVERED
+  CANCELED
+}
+
+enum CategorySegment {
+  HOME
+  OFFICE
+  COMMON
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY // наличка курьеру
+  MBANK
+  O_DENGI
+  ELKART
+  BANK_TRANSFER // безнал
+}
+
+enum DeliveryMethod {
+  COURIER // Курьер
+  PICKUP // Самовывоз
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  PDF
+}
+
+// ============ USER ============
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  username    String   @unique
+  displayName String?
+  password    String
+  phone       String?
+  role        Role      @default(USER)
+   userType   UserType  @default(INDIVIDUAL)
+
+// Реквизиты для юрлиц
+   companyName    String?
+   inn            String?  // ИНН
+   okpo           String?  // ОКПО
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ============ CATEGORY ============
+
+model Category {
+  id       String          @id @default(uuid())
+  name     String
+  slug     String          @unique
+  image    String?
+  segment  CategorySegment @default(COMMON)
+
+// Самоссылающаяся связь
+  parentId String?
+  parent   Category?  @relation("SubCategories", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("SubCategories")
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ============ PRODUCT ============
+
+model Product {
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
+  description     String?
+
+  price           Decimal  @db.Decimal(10, 2)  // розничная
+  oldPrice        Decimal? @db.Decimal(10, 2)  // старая цена
+  wholesalePrice  Decimal? @db.Decimal(10, 2)  // оптовая
+  currency        String   @default("KGS")
+
+  stock           Int      @default(0)
+  characteristics Json?
+  isNew           Boolean  @default(false) // новинки
+  isHit           Boolean  @default(false) // хит продаж
+  isSale          Boolean  @default(false) // скидка
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  images     ProductImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([isNew, isHit, isSale])
+}
+
+model ProductImage {
+  id        String    @id @default(uuid())
+  url       String
+  alt       String?
+  isMain    Boolean   @default(false) // главное фото
+  sortOrder Int       @default(0)     // порядок в галерее
+  type      MediaType @default(IMAGE)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([productId, isMain])
+}
