@@ -60,13 +60,16 @@ model User {
   displayName String?
   password    String
   phone       String?
-  role        Role      @default(USER)
-   userType   UserType  @default(INDIVIDUAL)
+  role        Role     @default(USER)
+  userType    UserType @default(INDIVIDUAL)
 
-// Реквизиты для юрлиц
-   companyName    String?
-   inn            String?  // ИНН
-   okpo           String?  // ОКПО
+  // Реквизиты для юрлиц
+  companyName String?
+  inn         String? // ИНН
+  okpo        String? // ОКПО
+
+  orders  Order[]
+  reviews Review[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -75,13 +78,13 @@ model User {
 // ============ CATEGORY ============
 
 model Category {
-  id       String          @id @default(uuid())
-  name     String
-  slug     String          @unique
-  image    String?
-  segment  CategorySegment @default(COMMON)
+  id      String          @id @default(uuid())
+  name    String
+  slug    String          @unique
+  image   String?
+  segment CategorySegment @default(COMMON)
 
-// Самоссылающаяся связь
+  // Самоссылающаяся связь
   parentId String?
   parent   Category?  @relation("SubCategories", fields: [parentId], references: [id], onDelete: SetNull)
   children Category[] @relation("SubCategories")
@@ -90,31 +93,35 @@ model Category {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([parentId])
 }
 
 // ============ PRODUCT ============
 
 model Product {
-  id              String   @id @default(uuid())
-  name            String
-  slug            String   @unique
-  description     String?
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String?
 
-  price           Decimal  @db.Decimal(10, 2)  // розничная
-  oldPrice        Decimal? @db.Decimal(10, 2)  // старая цена
-  wholesalePrice  Decimal? @db.Decimal(10, 2)  // оптовая
-  currency        String   @default("KGS")
+  price          Decimal  @db.Decimal(10, 2) // розничная
+  oldPrice       Decimal? @db.Decimal(10, 2) // старая цена
+  wholesalePrice Decimal? @db.Decimal(10, 2) // оптовая
+  currency       String   @default("KGS")
 
-  stock           Int      @default(0)
+  stock           Int     @default(0)
   characteristics Json?
-  isNew           Boolean  @default(false) // новинки
-  isHit           Boolean  @default(false) // хит продаж
-  isSale          Boolean  @default(false) // скидка
+  isNew           Boolean @default(false)
+  isHit           Boolean @default(false)
+  isSale          Boolean @default(false)
 
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   images     ProductImage[]
+  orderItems OrderItem[]
+  reviews    Review[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -127,8 +134,8 @@ model ProductImage {
   id        String    @id @default(uuid())
   url       String
   alt       String?
-  isMain    Boolean   @default(false) // главное фото
-  sortOrder Int       @default(0)     // порядок в галерее
+  isMain    Boolean   @default(false)
+  sortOrder Int       @default(0)
   type      MediaType @default(IMAGE)
 
   productId String
@@ -138,4 +145,100 @@ model ProductImage {
 
   @@index([productId])
   @@index([productId, isMain])
+}
+
+// ============ ORDER ============
+
+model Order {
+  id             String         @id @default(uuid())
+  status         OrderStatus    @default(NEW)
+  paymentMethod  PaymentMethod
+  deliveryMethod DeliveryMethod
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  userType        UserType @default(INDIVIDUAL)
+  companyName     String?
+  inn             String?
+  okpo            String?
+  deliveryAddress String?
+  comment         String?
+
+
+  totalAmount Decimal @db.Decimal(12, 2)
+  deliveryFee Decimal @default(0) @db.Decimal(12, 2)
+  currency    String  @default("KGS")
+
+  items OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+
+  productName String
+  productSlug String
+  unitPrice   Decimal @db.Decimal(10, 2)
+  quantity    Int
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ============ REVIEW ============
+
+model Review {
+  id          String  @id @default(uuid())
+  rating      Int // CHECK 1..5 задаётся SQL-миграцией
+  comment     String?
+  isPublished Boolean @default(false)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, productId])
+  @@index([productId, isPublished, createdAt])
+}
+
+// ============ BANNER ============
+
+model Banner {
+  id        String  @id @default(uuid())
+  title     String
+  image     String
+  alt       String?
+  link      String?
+  isActive  Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  startsAt DateTime? @db.Timestamptz(3)
+  endsAt   DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
 }
