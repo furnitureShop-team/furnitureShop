@@ -4,30 +4,42 @@ export const Header = () => {
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        <Link
-          href="/"
-          className="text-2xl font-bold tracking-tight text-gray-900"
-        >
-          Mebel<span className="text-emerald-800">Store</span>
+        {/* Логотип */}
+        <Link href="/" className="flex items-center gap-3">
+          <img
+            src="/baha_logo_dark.png"
+            alt="Баха — мебельный магазин"
+            className="h-14 w-14 rounded-full object-cover"
+          />
+          <div className="flex flex-col leading-tight">
+            <span className="text-xl font-extrabold text-gray-900 tracking-tight">
+              Баха
+            </span>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600">
+              Мебельный магазин
+            </span>
+          </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
-          <Link href="/catalog" className="hover:text-black transition">
+        {/* Навигация */}
+        <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
+          <Link href="/catalog" className="hover:text-yellow-500 transition">
             Каталог
           </Link>
-          <Link href="/about" className="hover:text-black transition">
+          <Link href="/about" className="hover:text-yellow-500 transition">
             О компании
           </Link>
-          <Link href="/delivery" className="hover:text-black transition">
+          <Link href="/delivery" className="hover:text-yellow-500 transition">
             Доставка
           </Link>
-          <Link href="/contacts" className="hover:text-black transition">
+          <Link href="/contacts" className="hover:text-yellow-500 transition">
             Контакты
           </Link>
         </nav>
 
+        {/* Иконки */}
         <div className="flex items-center gap-5 text-gray-700">
-          <button className="hover:text-black transition">
+          <button className="hover:text-yellow-500 transition">
             <svg
               className="w-5 h-5"
               fill="none"
@@ -43,7 +55,7 @@ export const Header = () => {
             </svg>
           </button>
 
-          <button className="hover:text-black transition">
+          <button className="hover:text-yellow-500 transition">
             <svg
               className="w-5 h-5"
               fill="none"
@@ -59,7 +71,7 @@ export const Header = () => {
             </svg>
           </button>
 
-          <button className="relative hover:text-black transition">
+          <button className="relative hover:text-yellow-500 transition">
             <svg
               className="w-5 h-5"
               fill="none"
@@ -73,8 +85,8 @@ export const Header = () => {
                 d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
               />
             </svg>
-            <span className="absolute -top-2 -right-2 bg-emerald-800 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-              2
+            <span className="absolute -top-2 -right-2 bg-yellow-500 text-black text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+              0
             </span>
           </button>
         </div>

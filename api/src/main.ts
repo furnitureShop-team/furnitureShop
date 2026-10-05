@@ -8,7 +8,13 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.enableCors({
+    origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+    credentials: true,
+  });
+
   app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/static/' });
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3001);
 }
 await bootstrap();

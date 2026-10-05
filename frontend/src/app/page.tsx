@@ -1,136 +1,124 @@
-import { ProductCard } from "@/components/ProductCard";
-import { Category, Product } from "@/types/product";
+import Link from "next/link";
+import { ProductCard, type Product } from "@/components/ProductCard";
+import axiosApi from "@/axios";
 
-const CATEGORIES: Category[] = [
-  {
-    id: 1,
-    title: "Диваны",
-    image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600",
-  },
-  {
-    id: 2,
-    title: "Столы",
-    image: "https://images.unsplash.com/photo-1530018607912-eff2daa1bac4?w=600",
-  },
-  {
-    id: 3,
-    title: "Шкафы",
-    image: "https://images.unsplash.com/photo-1595428774223-ef52624120d2?w=600",
-  },
-  {
-    id: 4,
-    title: "Офисная мебель",
-    image: "https://images.unsplash.com/photo-1524758631624-e2822e304c36?w=600",
-  },
-];
+async function getProducts(): Promise<Product[]> {
+  try {
+    const { data } = await axiosApi.get("/products");
+    return Array.isArray(data) ? data : [];
+  } catch (e) {
+    console.error("Failed to fetch products:", e);
+    return [];
+  }
+}
 
-const PRODUCTS: Product[] = [
-  {
-    id: 1,
-    title: 'Диван "Oslo"',
-    category: "Диваны",
-    price: 85000,
-    image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600",
-  },
-  {
-    id: 2,
-    title: 'Стол "Dining"',
-    category: "Столы",
-    price: 42000,
-    image: "https://images.unsplash.com/photo-1530018607912-eff2daa1bac4?w=600",
-  },
-  {
-    id: 3,
-    title: 'Стул "Nordic"',
-    category: "Стулья",
-    price: 12000,
-    image: "https://images.unsplash.com/photo-1503602642458-232111445657?w=600",
-  },
-  {
-    id: 4,
-    title: 'Диван "Velvet"',
-    category: "Диваны",
-    price: 110000,
-    image: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600",
-  },
-];
+export default async function Home() {
+  const products = await getProducts();
 
-export default function Home() {
+  const newProducts = products.filter((p) => p.isNew).slice(0, 4);
+  const saleProducts = products.filter((p) => p.isSale).slice(0, 4);
+
   return (
-    <div className="space-y-20 pb-20">
-      <section className="relative h-[520px] rounded-3xl overflow-hidden max-w-7xl mx-auto mt-4 px-4 flex items-center justify-center">
-        <img
-          src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=1600"
-          alt="Hero"
-          className="absolute inset-0 w-full h-full object-cover brightness-50"
-        />
-        <div className="relative z-10 text-center text-white max-w-2xl px-4">
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
+    <div>
+      <section className="relative h-[600px] bg-[url('https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=1920')] bg-cover bg-center">
+        <div className="absolute inset-0 bg-black/40" />
+        <div className="relative h-full max-w-7xl mx-auto px-6 flex flex-col items-center justify-center text-center text-white">
+          <h1 className="text-5xl md:text-7xl font-bold mb-6 max-w-4xl">
             Мебель, которая создает пространство
           </h1>
-          <p className="mt-4 text-gray-200 text-sm md:text-base">
+          <p className="text-lg md:text-xl mb-8 max-w-2xl opacity-90">
             Современные решения для дома и офиса. Премиальные материалы,
             безупречный дизайн.
           </p>
-          <button className="mt-8 px-8 py-3.5 bg-emerald-800 text-white font-medium text-sm rounded-xl hover:bg-emerald-900 transition shadow-lg">
+          <a
+            href="/catalog"
+            className="bg-yellow-500 hover:bg-yellow-600 text-black px-10 py-4 rounded-full font-semibold transition"
+          >
             Смотреть каталог
-          </button>
+          </a>
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-6">
-        <h2 className="text-2xl font-bold text-gray-900 mb-8">
-          Популярные категории
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {CATEGORIES.map((cat) => (
-            <div
-              key={cat.id}
-              className="relative h-64 rounded-2xl overflow-hidden group cursor-pointer"
-            >
-              <img
-                src={cat.image}
-                alt={cat.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-              <span className="absolute bottom-6 left-6 text-white font-semibold text-lg">
-                {cat.title}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="max-w-7xl mx-auto px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">
-              Каталог товаров
+      <section className="max-w-7xl mx-auto px-6 my-16">
+        <div className="bg-[#1a1a1a] rounded-3xl p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="text-white">
+            <span className="border border-yellow-600 text-yellow-500 text-xs font-semibold px-3 py-1 rounded-full">
+              ОГРАНИЧЕННОЕ ПРЕДЛОЖЕНИЕ
+            </span>
+            <h2 className="text-4xl font-bold mt-4 mb-2">
+              Скидка 20% на все диваны
             </h2>
-            <p className="text-sm text-gray-400 mt-1">
+            <p className="text-white/70">
+              Успейте обновить интерьер. Промокод:{" "}
+              <strong className="text-yellow-500">SOFA20</strong>
+            </p>
+          </div>
+          <a
+            href="/catalog"
+            className="bg-yellow-500 hover:bg-yellow-600 text-black px-8 py-4 rounded-full font-semibold transition whitespace-nowrap"
+          >
+            Смотреть акции
+          </a>
+        </div>
+      </section>
+
+      {newProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-6 my-16">
+          <div className="flex items-end justify-between mb-8">
+            <div>
+              <h2 className="text-3xl font-bold">Новинки</h2>
+              <p className="text-gray-500 mt-1">
+                Только что поступило на склад
+              </p>
+            </div>
+            <a
+              href="/catalog"
+              className="text-sm text-gray-500 hover:text-yellow-600"
+            >
+              Смотреть все
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {newProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {saleProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-6 my-16">
+          <div className="flex items-end justify-between mb-8">
+            <div>
+              <h2 className="text-3xl font-bold">Распродажа</h2>
+              <p className="text-gray-500 mt-1">Товары со скидкой</p>
+            </div>
+            <a
+              href="/catalog"
+              className="text-sm text-gray-500 hover:text-yellow-600"
+            >
+              Смотреть все
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {saleProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="max-w-7xl mx-auto px-6 my-16">
+        <div className="flex items-end justify-between mb-8">
+          <div>
+            <h2 className="text-3xl font-bold">Каталог товаров</h2>
+            <p className="text-gray-500 mt-1">
               Выберите идеальную мебель для вашего интерьера
             </p>
           </div>
-
-          <div className="flex gap-2">
-            <button className="px-5 py-2 bg-gray-100 text-gray-900 rounded-full text-xs font-semibold hover:bg-gray-200">
-              Все
-            </button>
-            <button className="px-5 py-2 bg-gray-50 text-gray-500 rounded-full text-xs font-semibold hover:bg-gray-100">
-              Диваны
-            </button>
-            <button className="px-5 py-2 bg-gray-50 text-gray-500 rounded-full text-xs font-semibold hover:bg-gray-100">
-              Столы
-            </button>
-            <button className="px-5 py-2 bg-gray-50 text-gray-500 rounded-full text-xs font-semibold hover:bg-gray-100">
-              Стулья
-            </button>
-          </div>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          {PRODUCTS.map((product) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>

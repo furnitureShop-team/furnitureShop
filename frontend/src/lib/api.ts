@@ -1,27 +1,17 @@
-import { Category, Product } from "@/types/product";
+import axiosApi from "@/axios";
+import type { Category, Product } from "@/types/product";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+export const getProducts = async (): Promise<Product[]> => {
+  const { data } = await axiosApi.get<Product[]>("/products");
+  return data;
+};
 
-export async function fetcher<T>(
-  endpoint: string,
-  options?: RequestInit,
-): Promise<T> {
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-    ...options,
-  });
+export const getProductById = async (id: string): Promise<Product> => {
+  const { data } = await axiosApi.get<Product>(`/products/${id}`);
+  return data;
+};
 
-  if (!res.ok) {
-    throw new Error(`Ошибка запроса к API (${res.status}): ${res.statusText}`);
-  }
-
-  return res.json();
-}
-
-export const getProducts = () => fetcher<Product[]>("/products");
-export const getProductById = (id: string) =>
-  fetcher<Product>(`/products/${id}`);
-export const getCategories = () => fetcher<Category[]>("/categories");
+export const getCategories = async (): Promise<Category[]> => {
+  const { data } = await axiosApi.get<Category[]>("/categories");
+  return data;
+};
