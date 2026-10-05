@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { IsBoolean, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 
 export class CreateProductDto {
@@ -15,17 +16,26 @@ export class CreateProductDto {
   @IsString({ message: 'Product description must be a string' })
   description?: string;
 
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Product price must be a number with up to 2 decimal places' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Product price must be a number with up to 2 decimal places' },
+  )
   @Min(0, { message: 'Product price must be greater than or equal to 0' })
   price!: number;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Old price must be a number with up to 2 decimal places' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Old price must be a number with up to 2 decimal places' },
+  )
   @Min(0, { message: 'Old price must be greater than or equal to 0' })
   oldPrice?: number;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Wholesale price must be a number with up to 2 decimal places' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Wholesale price must be a number with up to 2 decimal places' },
+  )
   @Min(0, { message: 'Wholesale price must be greater than or equal to 0' })
   wholesalePrice?: number;
 
@@ -41,7 +51,7 @@ export class CreateProductDto {
 
   @IsOptional()
   @IsObject({ message: 'Characteristics must be an object' })
-  characteristics?: Record<string, unknown>;
+  characteristics?: Prisma.InputJsonObject;
 
   @IsOptional()
   @IsBoolean({ message: 'isNew must be a boolean' })
@@ -55,6 +65,7 @@ export class CreateProductDto {
   @IsBoolean({ message: 'isSale must be a boolean' })
   isSale?: boolean;
 
-  @IsUUID('4', { message: 'Category ID must be a valid UUID' })
+  @IsString({ message: 'Category ID must be a string' })
+  @IsNotEmpty({ message: 'Category ID is required' })
   categoryId!: string;
 }

@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateProductDto } from '../products/dto/create-product.dto.js';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 @Injectable()
 export class ProductsService {
@@ -30,5 +31,39 @@ export class ProductsService {
     }
 
     return product;
+  }
+
+  async create(dto: CreateProductDto) {
+    const category = await this.prisma.category.findUnique({
+      where: { id: dto.categoryId }});
+
+    if (!category) {throw new NotFoundException('Category not found')}
+
+    const existingProduct = await this.prisma.product.findUnique({
+      where: { slug: dto.slug }});
+
+    if (existingProduct) {throw new ConflictException('Product with this slug already exists')}
+
+    return this.prisma.product.create({
+      data: {
+        name: dto.name,
+        slug: dto.slug,
+        description: dto.description,
+        price: dto.price,
+        oldPrice: dto.oldPrice,
+        wholesalePrice: dto.wholesalePrice,
+        currency: dto.currency,
+        stock: dto.stock,
+        characteristics: dto.characteristics,
+        isNew: dto.isNew,
+        isHit: dto.isHit,
+        isSale: dto.isSale,
+        category: {
+          connect: {
+            id: dto.categoryId,
+          },
+        },
+      },
+    });
   }
 }
