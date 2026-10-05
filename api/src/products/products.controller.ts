@@ -1,6 +1,7 @@
 import { ProductsService } from './products.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
-import { Controller, Get, Param, Body, Post } from '@nestjs/common';
+import { UpdateProductDto } from './dto/update-product.dto.js';
+import { Controller, Get, Param, Body, Post, Patch } from '@nestjs/common';
 
 @Controller('products')
 export class ProductsController {
@@ -19,5 +20,10 @@ export class ProductsController {
   @Post()
   create(@Body() dto: CreateProductDto) {
     return this.productsService.create(dto);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
+    return this.productsService.update(id, dto);
   }
 }
