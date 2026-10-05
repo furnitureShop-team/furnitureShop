@@ -5,12 +5,12 @@ export class CreateProductDto {
   @IsString({ message: 'Product name must be a string' })
   @IsNotEmpty({ message: 'Product name is required' })
   @MaxLength(255, { message: 'Product name must not exceed 255 characters' })
-  name!: string;
+  name: string;
 
   @IsString({ message: 'Product slug must be a string' })
   @IsNotEmpty({ message: 'Product slug is required' })
   @MaxLength(255, { message: 'Product slug must not exceed 255 characters' })
-  slug!: string;
+  slug: string;
 
   @IsOptional()
   @IsString({ message: 'Product description must be a string' })
@@ -21,7 +21,7 @@ export class CreateProductDto {
     { message: 'Product price must be a number with up to 2 decimal places' },
   )
   @Min(0, { message: 'Product price must be greater than or equal to 0' })
-  price!: number;
+  price: number;
 
   @IsOptional()
   @IsNumber(
@@ -67,5 +67,5 @@ export class CreateProductDto {
 
   @IsString({ message: 'Category ID must be a string' })
   @IsNotEmpty({ message: 'Category ID is required' })
-  categoryId!: string;
+  categoryId: string;
 }
