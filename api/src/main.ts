@@ -1,9 +1,10 @@
-import { NestFactory } from '@nestjs/core';
-import { existsSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
 import { join } from 'node:path';
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import { existsSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { loadEnvFile } from 'node:process';
 import { AppModule } from './app.module.js';
+import { ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
@@ -13,6 +14,14 @@ async function bootstrap() {
     origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
     credentials: true,
   });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
 
   app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/static/' });
   await app.listen(process.env.PORT ?? 3001);
