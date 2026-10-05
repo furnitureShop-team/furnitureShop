@@ -4,7 +4,6 @@ export const Header = () => {
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        {/* Логотип */}
         <Link
           href="/"
           className="text-2xl font-bold tracking-tight text-gray-900"
@@ -12,7 +11,6 @@ export const Header = () => {
           Mebel<span className="text-emerald-800">Store</span>
         </Link>
 
-        {/* Навигация */}
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
           <Link href="/catalog" className="hover:text-black transition">
             Каталог
@@ -28,9 +26,7 @@ export const Header = () => {
           </Link>
         </nav>
 
-        {/* Иконки действий */}
         <div className="flex items-center gap-5 text-gray-700">
-          {/* Поиск */}
           <button className="hover:text-black transition">
             <svg
               className="w-5 h-5"
@@ -47,7 +43,6 @@ export const Header = () => {
             </svg>
           </button>
 
-          {/* Избранное */}
           <button className="hover:text-black transition">
             <svg
               className="w-5 h-5"
@@ -64,7 +59,6 @@ export const Header = () => {
             </svg>
           </button>
 
-          {/* Корзина с индикатором */}
           <button className="relative hover:text-black transition">
             <svg
               className="w-5 h-5"

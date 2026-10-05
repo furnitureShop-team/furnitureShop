@@ -1,6 +1,7 @@
 import { ProductCard } from "@/components/ProductCard";
+import { Category, Product } from "@/types/product";
 
-const CATEGORIES = [
+const CATEGORIES: Category[] = [
   {
     id: 1,
     title: "Диваны",
@@ -23,7 +24,7 @@ const CATEGORIES = [
   },
 ];
 
-const PRODUCTS = [
+const PRODUCTS: Product[] = [
   {
     id: 1,
     title: 'Диван "Oslo"',
@@ -57,7 +58,6 @@ const PRODUCTS = [
 export default function Home() {
   return (
     <div className="space-y-20 pb-20">
-      {/* 1. Hero Баннер */}
       <section className="relative h-[520px] rounded-3xl overflow-hidden max-w-7xl mx-auto mt-4 px-4 flex items-center justify-center">
         <img
           src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=1600"
@@ -78,7 +78,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 2. Популярные категории */}
       <section className="max-w-7xl mx-auto px-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-8">
           Популярные категории
@@ -103,7 +102,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3. Каталог товаров */}
       <section className="max-w-7xl mx-auto px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
           <div>
@@ -114,7 +112,7 @@ export default function Home() {
               Выберите идеальную мебель для вашего интерьера
             </p>
           </div>
-          {/* Фильтры */}
+
           <div className="flex gap-2">
             <button className="px-5 py-2 bg-gray-100 text-gray-900 rounded-full text-xs font-semibold hover:bg-gray-200">
               Все
@@ -131,10 +129,9 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Сетка карточек */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {PRODUCTS.map((product) => (
-            <ProductCard key={product.id} {...product} />
+            <ProductCard key={product.id} product={product} />
           ))}
         </div>
       </section>

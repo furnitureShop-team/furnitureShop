@@ -4,7 +4,6 @@ export const Footer = () => {
   return (
     <footer className="bg-[#121212] text-gray-400 pt-16 pb-8 border-t border-gray-800">
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-10">
-        {/* О компании */}
         <div>
           <Link
             href="/"
@@ -17,7 +16,6 @@ export const Footer = () => {
           </p>
         </div>
 
-        {/* Покупателям */}
         <div>
           <h4 className="text-white font-semibold mb-4 text-sm">Покупателям</h4>
           <ul className="space-y-2 text-sm">
@@ -39,7 +37,6 @@ export const Footer = () => {
           </ul>
         </div>
 
-        {/* Компания */}
         <div>
           <h4 className="text-white font-semibold mb-4 text-sm">Компания</h4>
           <ul className="space-y-2 text-sm">
@@ -61,7 +58,6 @@ export const Footer = () => {
           </ul>
         </div>
 
-        {/* Контакты */}
         <div>
           <h4 className="text-white font-semibold mb-4 text-sm">Контакты</h4>
           <div className="space-y-2 text-sm">
