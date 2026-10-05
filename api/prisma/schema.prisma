@@ -7,7 +7,155 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============ ENUMS ============
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  username    String   @unique
+  displayName String?
+  password    String
+  phone       String?
+  role        Role     @default(USER)
+  userType    UserType @default(INDIVIDUAL)
+  companyName String?
+  inn         String?
+  okpo        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  orders      Order[]
+  reviews     Review[]
+}
+
+model Category {
+  id        String          @id @default(uuid())
+  name      String
+  slug      String          @unique
+  image     String?
+  segment   CategorySegment @default(COMMON)
+  parentId  String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  parent    Category?       @relation("SubCategories", fields: [parentId], references: [id])
+  children  Category[]      @relation("SubCategories")
+  products  Product[]
+
+  @@index([parentId])
+}
+
+model Product {
+  id              String         @id @default(uuid())
+  name            String
+  slug            String         @unique
+  description     String?
+  price           Decimal        @db.Decimal(10, 2)
+  oldPrice        Decimal?       @db.Decimal(10, 2)
+  wholesalePrice  Decimal?       @db.Decimal(10, 2)
+  currency        String         @default("KGS")
+  stock           Int            @default(0)
+  characteristics Json?
+  isNew           Boolean        @default(false)
+  isHit           Boolean        @default(false)
+  isSale          Boolean        @default(false)
+  categoryId      String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  orderItems      OrderItem[]
+  category        Category       @relation(fields: [categoryId], references: [id])
+  images          ProductImage[]
+  reviews         Review[]
+
+  @@index([categoryId])
+  @@index([isNew, isHit, isSale])
+}
+
+model ProductImage {
+  id        String    @id @default(uuid())
+  url       String
+  alt       String?
+  isMain    Boolean   @default(false)
+  sortOrder Int       @default(0)
+  type      MediaType @default(IMAGE)
+  productId String
+  createdAt DateTime  @default(now())
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([productId, isMain])
+}
+
+model Order {
+  id              String         @id @default(uuid())
+  status          OrderStatus    @default(NEW)
+  paymentMethod   PaymentMethod
+  deliveryMethod  DeliveryMethod
+  userId          String?
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  userType        UserType       @default(INDIVIDUAL)
+  companyName     String?
+  inn             String?
+  okpo            String?
+  deliveryAddress String?
+  comment         String?
+  totalAmount     Decimal        @db.Decimal(12, 2)
+  deliveryFee     Decimal        @default(0) @db.Decimal(12, 2)
+  currency        String         @default("KGS")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User?          @relation(fields: [userId], references: [id])
+  items           OrderItem[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  productId   String?
+  productName String
+  productSlug String
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  quantity    Int
+  createdAt   DateTime @default(now())
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  rating      Int
+  comment     String?
+  isPublished Boolean  @default(false)
+  userId      String
+  productId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, isPublished, createdAt])
+}
+
+model Banner {
+  id        String    @id @default(uuid())
+  title     String
+  image     String
+  alt       String?
+  link      String?
+  isActive  Boolean   @default(false)
+  sortOrder Int       @default(0)
+  startsAt  DateTime? @db.Timestamptz(3)
+  endsAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([isActive, sortOrder])
+}
 
 enum Role {
   USER
@@ -33,212 +181,20 @@ enum CategorySegment {
 }
 
 enum PaymentMethod {
-  CASH_ON_DELIVERY // наличка курьеру
+  CASH_ON_DELIVERY
   MBANK
   O_DENGI
   ELKART
-  BANK_TRANSFER // безнал
+  BANK_TRANSFER
 }
 
 enum DeliveryMethod {
-  COURIER // Курьер
-  PICKUP // Самовывоз
+  COURIER
+  PICKUP
 }
 
 enum MediaType {
   IMAGE
   VIDEO
   PDF
-}
-
-// ============ USER ============
-
-model User {
-  id          String   @id @default(uuid())
-  email       String   @unique
-  username    String   @unique
-  displayName String?
-  password    String
-  phone       String?
-  role        Role     @default(USER)
-  userType    UserType @default(INDIVIDUAL)
-
-  // Реквизиты для юрлиц
-  companyName String?
-  inn         String? // ИНН
-  okpo        String? // ОКПО
-
-  orders  Order[]
-  reviews Review[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-// ============ CATEGORY ============
-
-model Category {
-  id      String          @id @default(uuid())
-  name    String
-  slug    String          @unique
-  image   String?
-  segment CategorySegment @default(COMMON)
-
-  // Самоссылающаяся связь
-  parentId String?
-  parent   Category?  @relation("SubCategories", fields: [parentId], references: [id], onDelete: SetNull)
-  children Category[] @relation("SubCategories")
-
-  products Product[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([parentId])
-}
-
-// ============ PRODUCT ============
-
-model Product {
-  id          String  @id @default(uuid())
-  name        String
-  slug        String  @unique
-  description String?
-
-  price          Decimal  @db.Decimal(10, 2) // розничная
-  oldPrice       Decimal? @db.Decimal(10, 2) // старая цена
-  wholesalePrice Decimal? @db.Decimal(10, 2) // оптовая
-  currency       String   @default("KGS")
-
-  stock           Int     @default(0)
-  characteristics Json?
-  isNew           Boolean @default(false)
-  isHit           Boolean @default(false)
-  isSale          Boolean @default(false)
-
-  categoryId String
-  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-
-  images     ProductImage[]
-  orderItems OrderItem[]
-  reviews    Review[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([categoryId])
-  @@index([isNew, isHit, isSale])
-}
-
-model ProductImage {
-  id        String    @id @default(uuid())
-  url       String
-  alt       String?
-  isMain    Boolean   @default(false)
-  sortOrder Int       @default(0)
-  type      MediaType @default(IMAGE)
-
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@index([productId])
-  @@index([productId, isMain])
-}
-
-// ============ ORDER ============
-
-model Order {
-  id             String         @id @default(uuid())
-  status         OrderStatus    @default(NEW)
-  paymentMethod  PaymentMethod
-  deliveryMethod DeliveryMethod
-
-  userId String?
-  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  customerName    String
-  customerPhone   String
-  customerEmail   String?
-  userType        UserType @default(INDIVIDUAL)
-  companyName     String?
-  inn             String?
-  okpo            String?
-  deliveryAddress String?
-  comment         String?
-
-
-  totalAmount Decimal @db.Decimal(12, 2)
-  deliveryFee Decimal @default(0) @db.Decimal(12, 2)
-  currency    String  @default("KGS")
-
-  items OrderItem[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, createdAt])
-  @@index([status, createdAt])
-}
-
-model OrderItem {
-  id      String @id @default(uuid())
-  orderId String
-  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-
-
-  productName String
-  productSlug String
-  unitPrice   Decimal @db.Decimal(10, 2)
-  quantity    Int
-
-  createdAt DateTime @default(now())
-
-  @@index([orderId])
-  @@index([productId])
-}
-
-// ============ REVIEW ============
-
-model Review {
-  id          String  @id @default(uuid())
-  rating      Int // CHECK 1..5 задаётся SQL-миграцией
-  comment     String?
-  isPublished Boolean @default(false)
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([userId, productId])
-  @@index([productId, isPublished, createdAt])
-}
-
-// ============ BANNER ============
-
-model Banner {
-  id        String  @id @default(uuid())
-  title     String
-  image     String
-  alt       String?
-  link      String?
-  isActive  Boolean @default(false)
-  sortOrder Int     @default(0)
-
-  startsAt DateTime? @db.Timestamptz(3)
-  endsAt   DateTime? @db.Timestamptz(3)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([isActive, sortOrder])
 }
