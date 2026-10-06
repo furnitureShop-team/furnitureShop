@@ -1,30 +1,32 @@
 import Link from "next/link";
 
+export interface ProductImage {
+  id?: string;
+  url: string;
+  alt?: string | null;
+  isMain?: boolean;
+  sortOrder?: number;
+  type?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
-  slug: string;
-  description: string | null;
-  price: string;
-  oldPrice: string | null;
-  wholesalePrice: string | null;
-  currency: string;
+  slug?: string;
+  description?: string | null;
+  price: string | number;
+  oldPrice?: string | number | null;
+  wholesalePrice?: string | number | null;
+  currency?: string;
   stock: number;
-  isNew: boolean;
-  isHit: boolean;
-  isSale: boolean;
-  images: {
-    id: string;
-    url: string;
-    alt: string | null;
-    isMain: boolean;
-    sortOrder: number;
-    type: string;
-  }[];
-  category: {
+  isNew?: boolean;
+  isHit?: boolean;
+  isSale?: boolean;
+  images?: (ProductImage | string)[];
+  category?: {
     id: string;
     name: string;
-    slug: string;
+    slug?: string;
   };
 }
 
@@ -34,11 +36,17 @@ interface ProductCardProps {
 
 export const ProductCard = ({ product }: ProductCardProps) => {
   const mainImage =
-    product.images?.find((img) => img.isMain)?.url ||
-    product.images?.[0]?.url ||
+    product.images
+      ?.map((img) =>
+        typeof img === "string" ? { url: img, isMain: false } : img,
+      )
+      .find((img) => img.isMain)?.url ||
+    (typeof product.images?.[0] === "string"
+      ? product.images[0]
+      : product.images?.[0]?.url) ||
     "/demo/chair.png";
 
-  const price = Number(product.price);
+  const price = Number(product.price) || 0;
   const oldPrice = product.oldPrice ? Number(product.oldPrice) : null;
   const hasDiscount = Boolean(oldPrice && oldPrice > price);
   const discountPercent =
