@@ -1,6 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useCartStore } from "@/store/useCartStore";
 
 export const Header = () => {
+  const totalCount = useCartStore((state) => state.getTotalCount());
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
@@ -21,7 +32,6 @@ export const Header = () => {
           </div>
         </Link>
 
-        {/* Навигация */}
         <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
           <Link href="/catalog" className="hover:text-yellow-500 transition">
             Каталог
@@ -37,9 +47,11 @@ export const Header = () => {
           </Link>
         </nav>
 
-        {/* Иконки */}
         <div className="flex items-center gap-5 text-gray-700">
-          <button className="hover:text-yellow-500 transition">
+          <button
+            className="hover:text-yellow-500 transition"
+            aria-label="Поиск"
+          >
             <svg
               className="w-5 h-5"
               fill="none"
@@ -55,7 +67,10 @@ export const Header = () => {
             </svg>
           </button>
 
-          <button className="hover:text-yellow-500 transition">
+          <button
+            className="hover:text-yellow-500 transition"
+            aria-label="Избранное"
+          >
             <svg
               className="w-5 h-5"
               fill="none"
@@ -71,7 +86,11 @@ export const Header = () => {
             </svg>
           </button>
 
-          <button className="relative hover:text-yellow-500 transition">
+          <Link
+            href="/cart"
+            className="relative hover:text-yellow-500 transition"
+            aria-label="Корзина"
+          >
             <svg
               className="w-5 h-5"
               fill="none"
@@ -85,10 +104,12 @@ export const Header = () => {
                 d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
               />
             </svg>
-            <span className="absolute -top-2 -right-2 bg-yellow-500 text-black text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-              0
-            </span>
-          </button>
+            {mounted && totalCount > 0 && (
+              <span className="absolute -top-2 -right-2 bg-yellow-500 text-black text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-in fade-in zoom-in">
+                {totalCount}
+              </span>
+            )}
+          </Link>
         </div>
       </div>
     </header>
