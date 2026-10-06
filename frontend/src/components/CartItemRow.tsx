@@ -1,0 +1,64 @@
+"use client";
+
+import { CartItem, useCartStore } from "@/store/useCartStore";
+
+export const CartItemRow = ({ item }: { item: CartItem }) => {
+  const { updateQuantity, removeFromCart } = useCartStore();
+
+  const mainImage =
+    item.images?.map((img) => (typeof img === "string" ? { url: img } : img))[0]
+      ?.url ||
+    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600&auto=format&fit=crop";
+
+  const numPrice = Number(item.price) || 0;
+
+  return (
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4 border-b border-gray-100">
+      <div className="flex items-center gap-4">
+        <img
+          src={mainImage}
+          alt={item.name}
+          className="w-20 h-20 object-cover rounded-xl bg-gray-50"
+        />
+        <div>
+          <h4 className="font-semibold text-charcoal text-base">{item.name}</h4>
+          <p className="text-xs text-gray-400 mt-0.5">
+            {numPrice.toLocaleString("ru-RU")} сом / шт.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between w-full sm:w-auto gap-6">
+        <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden bg-white">
+          <button
+            onClick={() => updateQuantity(item.id, item.quantity - 1)}
+            className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition"
+          >
+            -
+          </button>
+          <span className="px-3 py-1 text-sm font-semibold text-charcoal min-w-[32px] text-center">
+            {item.quantity}
+          </span>
+          <button
+            onClick={() => updateQuantity(item.id, item.quantity + 1)}
+            className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition"
+          >
+            +
+          </button>
+        </div>
+
+        <span className="font-bold text-charcoal min-w-[100px] text-right">
+          {(numPrice * item.quantity).toLocaleString("ru-RU")} сом
+        </span>
+
+        <button
+          onClick={() => removeFromCart(item.id)}
+          className="text-gray-400 hover:text-red-500 transition text-sm p-1"
+          title="Удалить"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+  );
+};
