@@ -1,0 +1,79 @@
+{
+  "Hero": {
+    "title": "Furniture that creates space",
+    "subtitle": "Modern solutions for home and office. Premium materials, flawless design.",
+    "cta": "View catalog"
+  },
+  "Promo": {
+    "badge": "Limited offer",
+    "title": "20% off all sofas",
+    "promoLabel": "Time to refresh your interior. Promo code:",
+    "cta": "View deals"
+  },
+  "Categories": {
+    "title": "Popular categories"
+  },
+  "NewArrivals": {
+    "title": "New arrivals",
+    "subtitle": "Just arrived in stock",
+    "viewAll": "View all"
+  },
+  "Catalog": {
+    "title": "Product catalog",
+    "subtitle": "Choose the perfect furniture for your interior"
+  },
+  "Product": {
+    "addToCart": "Add to cart",
+    "outOfStock": "Out of stock",
+    "currency": "KGS"
+  },
+  "Cart": {
+    "emptyTitle": "Your cart is empty",
+    "emptyText": "Looks like you haven't added anything yet. Go to the catalog to pick furniture for your home.",
+    "emptyCta": "Start shopping",
+    "title": "Cart",
+    "clear": "Clear cart",
+    "orderDetails": "Order details",
+    "items": "Items",
+    "delivery": "Delivery",
+    "free": "Free",
+    "total": "Total",
+    "checkout": "Checkout"
+  },
+  "Empty": {
+    "message": "Failed to load data. Make sure the backend is running on port 3001."
+  },
+  "Nav": {
+    "catalog": "Catalog",
+    "about": "About",
+    "delivery": "Delivery",
+    "contacts": "Contacts",
+    "search": "Search",
+    "favorites": "Favorites",
+    "cart": "Cart",
+    "logoSubtitle": "Furniture store"
+  },
+  "Footer": {
+    "tagline": "Creating coziness and comfort in every home since 2010.",
+    "forCustomers": "For customers",
+    "catalog": "Catalog",
+    "delivery": "Delivery & payment",
+    "guarantee": "Warranty",
+    "company": "Company",
+    "about": "About us",
+    "contacts": "Contacts",
+    "vacancies": "Vacancies",
+    "contactsTitle": "Contacts",
+    "copyright": "© 2026 Baha. All rights reserved."
+  },
+  "Countdown": {
+    "days": "days",
+    "hours": "hours",
+    "minutes": "minutes",
+    "seconds": "seconds"
+  },
+  "CartItem": {
+    "perItem": "pcs",
+    "remove": "Remove"
+  }
+}

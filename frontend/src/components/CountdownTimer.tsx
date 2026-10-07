@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 
 export const CountdownTimer = () => {
+  const t = useTranslations("Countdown");
+
   const [timeLeft, setTimeLeft] = useState({
     days: "00",
     hours: "00",
@@ -48,7 +51,7 @@ export const CountdownTimer = () => {
           {timeLeft.days}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          дней
+          {t("days")}
         </span>
       </div>
       <div className="text-center">
@@ -56,7 +59,7 @@ export const CountdownTimer = () => {
           {timeLeft.hours}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          часов
+          {t("hours")}
         </span>
       </div>
       <div className="text-center">
@@ -64,7 +67,7 @@ export const CountdownTimer = () => {
           {timeLeft.minutes}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          минут
+          {t("minutes")}
         </span>
       </div>
       <div className="text-center">
@@ -72,7 +75,7 @@ export const CountdownTimer = () => {
           {timeLeft.seconds}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          секунд
+          {t("seconds")}
         </span>
       </div>
     </div>

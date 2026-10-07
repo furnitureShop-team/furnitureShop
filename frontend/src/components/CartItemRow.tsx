@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { CartItem, useCartStore } from "@/store/useCartStore";
 
 export const CartItemRow = ({ item }: { item: CartItem }) => {
+  const t = useTranslations("CartItem");
   const { updateQuantity, removeFromCart } = useCartStore();
 
   const mainImage =
@@ -23,7 +25,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         <div>
           <h4 className="font-semibold text-charcoal text-base">{item.name}</h4>
           <p className="text-xs text-gray-400 mt-0.5">
-            {numPrice.toLocaleString("ru-RU")} сом / шт.
+            {numPrice.toLocaleString("ru-RU")} сом / {t("perItem")}
           </p>
         </div>
       </div>
@@ -54,7 +56,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         <button
           onClick={() => removeFromCart(item.id)}
           className="text-gray-400 hover:text-red-500 transition text-sm p-1"
-          title="Удалить"
+          title={t("remove")}
         >
           ✕
         </button>

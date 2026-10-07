@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import type { Product } from "@/types/product";
@@ -32,7 +33,16 @@ async function getCategories(): Promise<Category[]> {
   }
 }
 
-export default async function Home() {
+export default async function Home({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
+  const t = await getTranslations();
+
   const [products, categories] = await Promise.all([
     getProducts(),
     getCategories(),
@@ -42,60 +52,57 @@ export default async function Home() {
 
   return (
     <div className="bg-bone text-charcoal min-h-screen">
-      {/* Hero */}
       <section className="relative h-[85vh] flex items-center justify-center overflow-hidden">
         <img
           src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000"
-          alt="Интерьер"
+          alt={t("Hero.title")}
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-black/50" />
         <div className="relative z-10 text-center text-white px-4 max-w-3xl mx-auto">
           <h1 className="text-5xl md:text-7xl font-bold leading-tight mb-6">
-            Мебель, которая создает пространство
+            {t("Hero.title")}
           </h1>
           <p className="text-lg md:text-xl mb-10 text-gray-200 font-light">
-            Современные решения для дома и офиса. Премиальные материалы, безупречный дизайн.
+            {t("Hero.subtitle")}
           </p>
           <Link
-            href="#catalog"
+            href="/#catalog"
             className="inline-block bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-medium transition-all transform hover:scale-105 shadow-lg"
           >
-            Смотреть каталог
+            {t("Hero.cta")}
           </Link>
         </div>
       </section>
 
-      {/* Скидка */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="bg-charcoal rounded-3xl p-8 md:p-12 flex flex-col md:flex-row items-center justify-between text-white shadow-2xl border-2 border-brand/40 relative overflow-hidden">
           <div className="relative z-10 mb-6 md:mb-0 md:mr-8 space-y-3">
             <span className="bg-brand/20 text-brand-light px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border border-brand/30 inline-block">
-              Ограниченное предложение
+              {t("Promo.badge")}
             </span>
             <h2 className="text-3xl md:text-4xl font-bold text-white">
-              Скидка 20% на все диваны
+              {t("Promo.title")}
             </h2>
             <p className="text-gray-300 text-lg">
-              Успейте обновить интерьер. Промокод:{" "}
+              {t("Promo.promoLabel")}{" "}
               <span className="font-bold text-brand-light">SOFA20</span>
             </p>
             <CountdownTimer />
           </div>
           <Link
-            href="#catalog"
+            href="/#catalog"
             className="relative z-10 bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-bold transition-all transform hover:scale-105 whitespace-nowrap shadow-lg"
           >
-            Смотреть акции
+            {t("Promo.cta")}
           </Link>
         </div>
       </section>
 
-      {/* Категории */}
       {categories.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <h2 className="text-3xl font-bold mb-10 text-center">
-            Популярные категории
+            {t("Categories.title")}
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
             {categories.slice(0, 4).map((cat, index) => {
@@ -124,19 +131,20 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Новинки */}
       {newProducts.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white rounded-3xl my-10 shadow-sm">
           <div className="flex justify-between items-end mb-10">
             <div>
-              <h2 className="text-3xl font-bold mb-2">Новинки</h2>
-              <p className="text-gray-500">Только что поступило на склад</p>
+              <h2 className="text-3xl font-bold mb-2">
+                {t("NewArrivals.title")}
+              </h2>
+              <p className="text-gray-500">{t("NewArrivals.subtitle")}</p>
             </div>
             <Link
               href="/catalog"
               className="text-brand font-medium hover:text-brand-dark hidden md:block"
             >
-              Смотреть все
+              {t("NewArrivals.viewAll")}
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -147,17 +155,14 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Каталог */}
       {products.length > 0 && (
         <section
           id="catalog"
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20"
         >
           <div className="mb-10">
-            <h2 className="text-3xl font-bold mb-2">Каталог товаров</h2>
-            <p className="text-gray-500">
-              Выберите идеальную мебель для вашего интерьера
-            </p>
+            <h2 className="text-3xl font-bold mb-2">{t("Catalog.title")}</h2>
+            <p className="text-gray-500">{t("Catalog.subtitle")}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {products.map((product) => (
@@ -167,12 +172,9 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Пусто */}
       {products.length === 0 && categories.length === 0 && (
         <section className="max-w-7xl mx-auto px-4 py-20 text-center">
-          <p className="text-gray-500 text-lg">
-            Не удалось загрузить данные. Проверьте, что бэкенд запущен на порту 3001.
-          </p>
+          <p className="text-gray-500 text-lg">{t("Empty.message")}</p>
         </section>
       )}
     </div>

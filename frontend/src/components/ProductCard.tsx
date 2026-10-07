@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
 import type { Product } from "@/types/product";
 
@@ -9,6 +10,7 @@ interface ProductCardProps {
 }
 
 export const ProductCard = ({ product }: ProductCardProps) => {
+  const t = useTranslations("Product");
   const addToCart = useCartStore((state) => state.addToCart);
 
   const mainImage =
@@ -62,11 +64,11 @@ export const ProductCard = ({ product }: ProductCardProps) => {
         <div className="flex flex-col">
           {hasDiscount && oldPrice && (
             <span className="text-xs text-gray-400 line-through">
-              {oldPrice.toLocaleString("ru-RU")} сом
+              {oldPrice.toLocaleString("ru-RU")} {t("currency")}
             </span>
           )}
           <span className="font-bold text-charcoal text-lg">
-            {price.toLocaleString("ru-RU")} сом
+            {price.toLocaleString("ru-RU")} {t("currency")}
           </span>
         </div>
         <button
@@ -74,7 +76,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           disabled={product.stock === 0}
           className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {product.stock === 0 ? "Нет в наличии" : "В корзину"}
+          {product.stock === 0 ? t("outOfStock") : t("addToCart")}
         </button>
       </div>
     </div>
