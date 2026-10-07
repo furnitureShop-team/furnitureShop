@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { Product } from "@/components/ProductCard";
+import { Product } from "@/types/product";
 
 export interface CartItem extends Product {
   quantity: number;

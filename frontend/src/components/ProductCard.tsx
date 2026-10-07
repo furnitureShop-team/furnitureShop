@@ -1,51 +1,22 @@
 "use client";
 
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
+import type { Product } from "@/types/product";
 
-export interface ProductImage {
-  id?: string;
-  url: string;
-  alt?: string | null;
-  isMain?: boolean;
-  sortOrder?: number;
-  type?: string;
+interface ProductCardProps {
+  product: Product;
 }
 
-export interface Product {
-  id: string;
-  name: string;
-  slug?: string;
-  description?: string | null;
-  price: string | number;
-  oldPrice?: string | number | null;
-  wholesalePrice?: string | number | null;
-  currency?: string;
-  stock: number;
-  isNew?: boolean;
-  isHit?: boolean;
-  isSale?: boolean;
-  images?: (ProductImage | string)[];
-  category?: {
-    id: string;
-    name: string;
-    slug?: string;
-  };
-}
-
-export const ProductCard = ({ product }: { product: Product }) => {
+export const ProductCard = ({ product }: ProductCardProps) => {
+  const t = useTranslations("Product");
   const addToCart = useCartStore((state) => state.addToCart);
 
   const mainImage =
-    product.images
-      ?.map((img) =>
-        typeof img === "string" ? { url: img, isMain: false } : img,
-      )
-      .find((img) => img.isMain)?.url ||
-    (typeof product.images?.[0] === "string"
-      ? product.images[0]
-      : product.images?.[0]?.url) ||
-    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600&auto=format&fit=crop";
+    product.images.find((img) => img.isMain)?.url ||
+    product.images[0]?.url ||
+    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600";
 
   const price = Number(product.price) || 0;
   const oldPrice = product.oldPrice ? Number(product.oldPrice) : null;
@@ -67,7 +38,7 @@ export const ProductCard = ({ product }: { product: Product }) => {
 
           <div className="absolute top-3 left-3 flex flex-col gap-1">
             {product.isNew && (
-              <span className="bg-gold-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow">
+              <span className="bg-brand text-charcoal text-[10px] font-bold px-2 py-1 rounded shadow">
                 NEW
               </span>
             )}
@@ -80,14 +51,12 @@ export const ProductCard = ({ product }: { product: Product }) => {
         </div>
 
         <Link href={`/catalog/${product.id}`}>
-          <h3 className="font-semibold text-charcoal text-lg hover:text-gold-600 transition">
+          <h3 className="font-semibold text-charcoal text-lg hover:text-brand-dark transition">
             {product.name}
           </h3>
         </Link>
         {product.category?.name && (
-          <p className="text-xs text-gray-400 mt-0.5">
-            {product.category.name}
-          </p>
+          <p className="text-xs text-gray-400 mt-0.5">{product.category.name}</p>
         )}
       </div>
 
@@ -95,19 +64,19 @@ export const ProductCard = ({ product }: { product: Product }) => {
         <div className="flex flex-col">
           {hasDiscount && oldPrice && (
             <span className="text-xs text-gray-400 line-through">
-              {oldPrice.toLocaleString("ru-RU")} сом
+              {oldPrice.toLocaleString("ru-RU")} {t("currency")}
             </span>
           )}
           <span className="font-bold text-charcoal text-lg">
-            {price.toLocaleString("ru-RU")} сом
+            {price.toLocaleString("ru-RU")} {t("currency")}
           </span>
         </div>
         <button
           onClick={() => addToCart(product)}
           disabled={product.stock === 0}
-          className="text-xs font-medium bg-gold-500 hover:bg-gold-600 text-white px-4 py-2.5 rounded-xl transition shadow-md shadow-gold-500/20 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {product.stock === 0 ? "Нет в наличии" : "В корзину"}
+          {product.stock === 0 ? t("outOfStock") : t("addToCart")}
         </button>
       </div>
     </div>

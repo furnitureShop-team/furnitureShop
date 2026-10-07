@@ -51,7 +51,7 @@ export const NewArrivals = () => {
         </div>
         <Link
           href="/catalog?sort=newest"
-          className="text-[#d4af37] hover:underline text-sm font-semibold"
+          className="text-brand hover:text-brand-dark hover:underline text-sm font-semibold"
         >
           Смотреть все
         </Link>
@@ -65,7 +65,7 @@ export const NewArrivals = () => {
           >
             <div>
               <div className="relative h-48 rounded-xl bg-gray-100 overflow-hidden mb-4">
-                <span className="absolute top-3 left-3 bg-[#eab308] text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase z-10">
+                <span className="absolute top-3 left-3 bg-brand text-charcoal text-[10px] font-bold px-2 py-0.5 rounded uppercase z-10">
                   NEW
                 </span>
                 <div
@@ -76,9 +76,9 @@ export const NewArrivals = () => {
 
               <Link
                 href={item.href}
-                className="hover:text-[#d4af37] transition-colors"
+                className="hover:text-brand transition-colors"
               >
-                <h3 className="font-semibold text-gray-800 text-base">
+                <h3 className="font-semibold text-charcoal text-base">
                   {item.title}
                 </h3>
               </Link>
@@ -92,11 +92,11 @@ export const NewArrivals = () => {
                 <span className="text-xs text-gray-400 line-through block">
                   {item.oldPrice.toLocaleString()} KGS
                 </span>
-                <span className="text-lg font-bold text-[#b8860b]">
+                <span className="text-lg font-bold text-brand-dark">
                   {item.price.toLocaleString()} KGS
                 </span>
               </div>
-              <button className="bg-[#d4af37] hover:bg-[#b8982e] text-black text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
+              <button className="bg-brand hover:bg-brand-hover text-charcoal text-xs font-semibold px-3 py-2 rounded-lg transition-colors">
                 В корзину
               </button>
             </div>

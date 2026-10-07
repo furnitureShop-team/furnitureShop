@@ -1,5 +1,6 @@
 import axiosApi from "@/axios";
-import type { Category, Product } from "@/types/product";
+import type { Product } from "@/types/product";
+import type { Category } from "@/types/category";
 
 export const getProducts = async (): Promise<Product[]> => {
   const { data } = await axiosApi.get<Product[]>("/products");

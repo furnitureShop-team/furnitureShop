@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
 import { CartItemRow } from "@/components/CartItemRow";
 
 export default function CartPage() {
+  const t = useTranslations("Cart");
   const { items, clearCart, getTotalPrice, getTotalCount } = useCartStore();
   const [mounted, setMounted] = useState(false);
 
@@ -25,17 +27,14 @@ export default function CartPage() {
           🛒
         </div>
         <h1 className="text-3xl font-bold text-charcoal mb-2">
-          Ваша корзина пуста
+          {t("emptyTitle")}
         </h1>
-        <p className="text-gray-500 mb-8 max-w-md">
-          Похоже, вы еще ничего не добавили. Перейдите в каталог, чтобы выбрать
-          мебель для вашего дома.
-        </p>
+        <p className="text-gray-500 mb-8 max-w-md">{t("emptyText")}</p>
         <Link
           href="/#catalog"
-          className="bg-gold-500 hover:bg-gold-600 text-white font-medium px-8 py-3.5 rounded-full transition shadow-lg shadow-gold-500/30"
+          className="bg-brand hover:bg-brand-hover text-charcoal font-medium px-8 py-3.5 rounded-full transition shadow-lg"
         >
-          Перейти к покупкам
+          {t("emptyCta")}
         </Link>
       </div>
     );
@@ -46,7 +45,7 @@ export default function CartPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-charcoal">
-            Корзина{" "}
+            {t("title")}{" "}
             <span className="text-gray-400 text-xl font-normal">
               ({totalCount})
             </span>
@@ -55,7 +54,7 @@ export default function CartPage() {
             onClick={clearCart}
             className="text-xs text-red-500 hover:underline font-medium"
           >
-            Очистить корзину
+            {t("clear")}
           </button>
         </div>
 
@@ -68,33 +67,39 @@ export default function CartPage() {
 
           <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 h-fit space-y-6">
             <h2 className="text-xl font-bold text-charcoal border-b border-gray-100 pb-4">
-              Детали заказа
+              {t("orderDetails")}
             </h2>
 
             <div className="space-y-3 text-sm">
               <div className="flex justify-between text-gray-600">
-                <span>Товары ({totalCount}):</span>
+                <span>
+                  {t("items")} ({totalCount}):
+                </span>
                 <span className="font-semibold text-charcoal">
                   {totalPrice.toLocaleString("ru-RU")} сом
                 </span>
               </div>
               <div className="flex justify-between text-gray-600">
-                <span>Доставка:</span>
-                <span className="text-emerald-600 font-medium">Бесплатно</span>
+                <span>{t("delivery")}:</span>
+                <span className="text-emerald-600 font-medium">
+                  {t("free")}
+                </span>
               </div>
             </div>
 
             <div className="border-t border-gray-100 pt-4 flex justify-between items-end">
               <div>
-                <span className="text-xs text-gray-400 block">К оплате:</span>
-                <span className="text-2xl font-bold text-gold-600">
+                <span className="text-xs text-gray-400 block">
+                  {t("total")}:
+                </span>
+                <span className="text-2xl font-bold text-brand-dark">
                   {totalPrice.toLocaleString("ru-RU")} сом
                 </span>
               </div>
             </div>
 
-            <button className="w-full bg-gold-500 hover:bg-gold-600 text-white font-bold py-4 rounded-2xl transition shadow-lg shadow-gold-500/30 active:scale-[0.98]">
-              Оформить заказ
+            <button className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]">
+              {t("checkout")}
             </button>
           </div>
         </div>

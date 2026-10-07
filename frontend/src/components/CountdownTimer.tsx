@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 
 export const CountdownTimer = () => {
+  const t = useTranslations("Countdown");
+
   const [timeLeft, setTimeLeft] = useState({
     days: "00",
     hours: "00",
@@ -44,35 +47,35 @@ export const CountdownTimer = () => {
   return (
     <div className="flex space-x-4 text-2xl font-bold">
       <div className="text-center">
-        <span className="bg-white/10 px-3 py-1 rounded text-gold-400 block min-w-[48px]">
+        <span className="bg-white/10 px-3 py-1 rounded text-brand-light block min-w-[48px]">
           {timeLeft.days}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          дней
+          {t("days")}
         </span>
       </div>
       <div className="text-center">
-        <span className="bg-white/10 px-3 py-1 rounded text-gold-400 block min-w-[48px]">
+        <span className="bg-white/10 px-3 py-1 rounded text-brand-light block min-w-[48px]">
           {timeLeft.hours}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          часов
+          {t("hours")}
         </span>
       </div>
       <div className="text-center">
-        <span className="bg-white/10 px-3 py-1 rounded text-gold-400 block min-w-[48px]">
+        <span className="bg-white/10 px-3 py-1 rounded text-brand-light block min-w-[48px]">
           {timeLeft.minutes}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          минут
+          {t("minutes")}
         </span>
       </div>
       <div className="text-center">
-        <span className="bg-white/10 px-3 py-1 rounded text-gold-400 block min-w-[48px]">
+        <span className="bg-white/10 px-3 py-1 rounded text-brand-light block min-w-[48px]">
           {timeLeft.seconds}
         </span>
         <span className="block text-xs font-normal mt-1 text-gray-400">
-          секунд
+          {t("seconds")}
         </span>
       </div>
     </div>
