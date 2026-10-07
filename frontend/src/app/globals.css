@@ -6,9 +6,10 @@
   --color-bone: #FAFAF8;
   --color-charcoal: #1A1A1A;
 
-  --color-gold-400: #D4AF37;
-  --color-gold-500: #C9A227;
-  --color-gold-600: #B08D1E;
+  --color-brand: #F0B429;
+  --color-brand-hover: #DE9E1F;
+  --color-brand-dark: #C78912;
+  --color-brand-light: #FFD75E;
 }
 
 :root {

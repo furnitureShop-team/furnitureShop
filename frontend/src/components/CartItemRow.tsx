@@ -6,9 +6,9 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
   const { updateQuantity, removeFromCart } = useCartStore();
 
   const mainImage =
-    item.images?.map((img) => (typeof img === "string" ? { url: img } : img))[0]
-      ?.url ||
-    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600&auto=format&fit=crop";
+    item.images.find((img) => img.isMain)?.url ||
+    item.images[0]?.url ||
+    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600";
 
   const numPrice = Number(item.price) || 0;
 

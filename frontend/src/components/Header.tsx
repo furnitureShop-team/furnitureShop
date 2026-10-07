@@ -23,7 +23,7 @@ export const Header = () => {
             className="h-14 w-14 rounded-full object-cover"
           />
           <div className="flex flex-col leading-tight">
-            <span className="text-xl font-extrabold text-gray-900 tracking-tight">
+            <span className="text-xl font-extrabold text-charcoal tracking-tight">
               Баха
             </span>
             <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600">
@@ -32,24 +32,24 @@ export const Header = () => {
           </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
-          <Link href="/catalog" className="hover:text-yellow-500 transition">
+        <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-charcoal">
+          <Link href="/catalog" className="hover:text-brand transition">
             Каталог
           </Link>
-          <Link href="/about" className="hover:text-yellow-500 transition">
+          <Link href="/about" className="hover:text-brand transition">
             О компании
           </Link>
-          <Link href="/delivery" className="hover:text-yellow-500 transition">
+          <Link href="/delivery" className="hover:text-brand transition">
             Доставка
           </Link>
-          <Link href="/contacts" className="hover:text-yellow-500 transition">
+          <Link href="/contacts" className="hover:text-brand transition">
             Контакты
           </Link>
         </nav>
 
         <div className="flex items-center gap-5 text-gray-700">
           <button
-            className="hover:text-yellow-500 transition"
+            className="hover:text-brand transition"
             aria-label="Поиск"
           >
             <svg
@@ -68,7 +68,7 @@ export const Header = () => {
           </button>
 
           <button
-            className="hover:text-yellow-500 transition"
+            className="hover:text-brand transition"
             aria-label="Избранное"
           >
             <svg
@@ -88,7 +88,7 @@ export const Header = () => {
 
           <Link
             href="/cart"
-            className="relative hover:text-yellow-500 transition"
+            className="relative hover:text-brand transition"
             aria-label="Корзина"
           >
             <svg
@@ -105,7 +105,7 @@ export const Header = () => {
               />
             </svg>
             {mounted && totalCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-yellow-500 text-black text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-in fade-in zoom-in">
+              <span className="absolute -top-2 -right-2 bg-brand text-charcoal text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                 {totalCount}
               </span>
             )}

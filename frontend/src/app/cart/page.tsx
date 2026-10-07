@@ -33,7 +33,7 @@ export default function CartPage() {
         </p>
         <Link
           href="/#catalog"
-          className="bg-gold-500 hover:bg-gold-600 text-white font-medium px-8 py-3.5 rounded-full transition shadow-lg shadow-gold-500/30"
+          className="bg-brand hover:bg-brand-hover text-charcoal font-medium px-8 py-3.5 rounded-full transition shadow-lg"
         >
           Перейти к покупкам
         </Link>
@@ -87,13 +87,13 @@ export default function CartPage() {
             <div className="border-t border-gray-100 pt-4 flex justify-between items-end">
               <div>
                 <span className="text-xs text-gray-400 block">К оплате:</span>
-                <span className="text-2xl font-bold text-gold-600">
+                <span className="text-2xl font-bold text-brand-dark">
                   {totalPrice.toLocaleString("ru-RU")} сом
                 </span>
               </div>
             </div>
 
-            <button className="w-full bg-gold-500 hover:bg-gold-600 text-white font-bold py-4 rounded-2xl transition shadow-lg shadow-gold-500/30 active:scale-[0.98]">
+            <button className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]">
               Оформить заказ
             </button>
           </div>
