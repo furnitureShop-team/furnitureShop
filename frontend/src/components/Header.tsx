@@ -22,7 +22,6 @@ export const Header = () => {
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        {/* Логотип */}
         <Link href="/" className="flex items-center gap-3">
           <img
             src="/baha_logo_dark.png"
@@ -40,22 +39,21 @@ export const Header = () => {
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
-          <Link href="/catalog" className="hover:text-brand transition">
+          <Link href="/#catalog" className="hover:text-brand transition">
             {t("catalog")}
           </Link>
-          <Link href="/about" className="hover:text-brand transition">
-            {t("about")}
+          <Link href="/#new-arrivals" className="hover:text-brand transition">
+            Новинки
           </Link>
-          <Link href="/delivery" className="hover:text-brand transition">
-            {t("delivery")}
+          <Link href="/#promo" className="hover:text-brand transition">
+            Акции
           </Link>
-          <Link href="/contacts" className="hover:text-brand transition">
+          <Link href="/#footer" className="hover:text-brand transition">
             {t("contacts")}
           </Link>
         </nav>
 
         <div className="flex items-center gap-4 text-gray-700">
-          {/* Переключатель языка */}
           <select
             value={locale}
             onChange={(e) =>
@@ -73,7 +71,6 @@ export const Header = () => {
             ))}
           </select>
 
-          {/* Поиск */}
           <button
             className="hover:text-brand transition"
             aria-label={t("search")}
@@ -93,7 +90,6 @@ export const Header = () => {
             </svg>
           </button>
 
-          {/* Избранное */}
           <button
             className="hover:text-brand transition"
             aria-label={t("favorites")}
@@ -113,7 +109,6 @@ export const Header = () => {
             </svg>
           </button>
 
-          {/* Корзина */}
           <Link
             href="/cart"
             className="relative hover:text-brand transition"

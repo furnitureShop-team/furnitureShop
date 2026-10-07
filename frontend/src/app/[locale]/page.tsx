@@ -1,4 +1,4 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { CountdownTimer } from "@/components/CountdownTimer";
@@ -33,14 +33,7 @@ async function getCategories(): Promise<Category[]> {
   }
 }
 
-export default async function Home({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
-  setRequestLocale(locale);
-
+export default async function Home() {
   const t = await getTranslations();
 
   const [products, categories] = await Promise.all([
@@ -75,7 +68,10 @@ export default async function Home({
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <section
+        id="promo"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
+      >
         <div className="bg-charcoal rounded-3xl p-8 md:p-12 flex flex-col md:flex-row items-center justify-between text-white shadow-2xl border-2 border-brand/40 relative overflow-hidden">
           <div className="relative z-10 mb-6 md:mb-0 md:mr-8 space-y-3">
             <span className="bg-brand/20 text-brand-light px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border border-brand/30 inline-block">
@@ -100,7 +96,10 @@ export default async function Home({
       </section>
 
       {categories.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <section
+          id="categories"
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
+        >
           <h2 className="text-3xl font-bold mb-10 text-center">
             {t("Categories.title")}
           </h2>
@@ -132,7 +131,10 @@ export default async function Home({
       )}
 
       {newProducts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white rounded-3xl my-10 shadow-sm">
+        <section
+          id="new-arrivals"
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white rounded-3xl my-10 shadow-sm"
+        >
           <div className="flex justify-between items-end mb-10">
             <div>
               <h2 className="text-3xl font-bold mb-2">
