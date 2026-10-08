@@ -1,7 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
+import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
+import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 
 @Injectable()
 export class ProductsService {
@@ -26,9 +29,7 @@ export class ProductsService {
     });
 
     if (!product) {
-      throw new NotFoundException(
-        `Product id "${id}" not found`,
-      );
+      throw new ResourceNotFoundException('Product', id);
     }
 
     return product;
@@ -40,9 +41,7 @@ export class ProductsService {
     });
 
     if (!category) {
-      throw new NotFoundException(
-        `Category id "${dto.categoryId}" not found`,
-      );
+      throw new ResourceNotFoundException('Category', dto.categoryId);
     }
 
     const existingProduct = await this.prisma.product.findUnique({
@@ -50,9 +49,7 @@ export class ProductsService {
     });
 
     if (existingProduct) {
-      throw new ConflictException(
-        `Product slug "${dto.slug}" already exists`,
-      );
+      throw new ResourceConflictException('Product', 'slug', dto.slug);
     }
 
     return this.prisma.product.create({
@@ -82,9 +79,7 @@ export class ProductsService {
     });
 
     if (!product) {
-      throw new NotFoundException(
-        `Product with id "${id}" not found`,
-      );
+      throw new ResourceNotFoundException('Product', id);
     }
 
     if (dto.categoryId) {
@@ -93,9 +88,7 @@ export class ProductsService {
       });
 
       if (!category) {
-        throw new NotFoundException(
-          `Category with id "${dto.categoryId}" not found`,
-        );
+        throw new ResourceNotFoundException('Category', dto.categoryId);
       }
     }
 
@@ -105,9 +98,7 @@ export class ProductsService {
       });
 
       if (existingProduct) {
-        throw new ConflictException(
-          `Product with slug "${dto.slug}" already exists`,
-        );
+        throw new ResourceConflictException('Product', 'slug', dto.slug);
       }
     }
 
@@ -141,9 +132,7 @@ export class ProductsService {
     });
 
     if (!product) {
-      throw new NotFoundException(
-        `Product with id "${id}" not found`,
-      );
+      throw new ResourceNotFoundException('Product', id);
     }
 
     const orderItemsCount = await this.prisma.orderItem.count({
@@ -151,9 +140,7 @@ export class ProductsService {
     });
 
     if (orderItemsCount > 0) {
-      throw new ConflictException(
-        `Product with id "${id}" cannot be deleted because it is used in orders`,
-      );
+      throw new ResourceInUseException('Product', 'orders');
     }
 
     await this.prisma.product.delete({

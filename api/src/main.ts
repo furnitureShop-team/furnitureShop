@@ -5,6 +5,7 @@ import { loadEnvFile } from 'node:process';
 import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
@@ -23,7 +24,10 @@ async function bootstrap() {
     }),
   );
 
+  app.useGlobalFilters(new HttpExceptionFilter());
+
   app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/static/' });
   await app.listen(process.env.PORT ?? 3001);
 }
+
 await bootstrap();

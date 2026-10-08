@@ -1,11 +1,10 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
+import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
+import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 
 @Injectable()
 export class CategoriesService {
@@ -30,7 +29,7 @@ export class CategoriesService {
     });
 
     if (!category) {
-      throw new NotFoundException(`Category id "${id}" not found`);
+      throw new ResourceNotFoundException('Category', id);
     }
 
     return category;
@@ -43,9 +42,7 @@ export class CategoriesService {
       });
 
       if (!parent) {
-        throw new NotFoundException(
-          `Parent category id "${dto.parentId}" not found`,
-        );
+        throw new ResourceNotFoundException('Parent category', dto.parentId);
       }
     }
 
@@ -54,7 +51,7 @@ export class CategoriesService {
     });
 
     if (existingCategory) {
-      throw new ConflictException(`Category slug "${dto.slug}" already exists`);
+      throw new ResourceConflictException('Category', 'slug', dto.slug);
     }
 
     return this.prisma.category.create({
@@ -78,7 +75,7 @@ export class CategoriesService {
     });
 
     if (!category) {
-      throw new NotFoundException(`Category id "${id}" not found`);
+      throw new ResourceNotFoundException('Category', id);
     }
 
     if (dto.parentId) {
@@ -91,9 +88,7 @@ export class CategoriesService {
       });
 
       if (!parent) {
-        throw new NotFoundException(
-          `Parent category id "${dto.parentId}" not found`,
-        );
+        throw new ResourceNotFoundException('Parent category', dto.parentId);
       }
     }
 
@@ -103,9 +98,7 @@ export class CategoriesService {
       });
 
       if (existingCategory) {
-        throw new ConflictException(
-          `Category slug "${dto.slug}" already exists`,
-        );
+        throw new ResourceConflictException('Category', 'slug', dto.slug);
       }
     }
 
@@ -131,7 +124,7 @@ export class CategoriesService {
     });
 
     if (!category) {
-      throw new NotFoundException(`Category id "${id}" not found`);
+      throw new ResourceNotFoundException('Category', id);
     }
 
     const childrenCount = await this.prisma.category.count({
@@ -139,9 +132,7 @@ export class CategoriesService {
     });
 
     if (childrenCount > 0) {
-      throw new ConflictException(
-        `Category id "${id}" cannot be deleted because it has subcategories`,
-      );
+      throw new ResourceInUseException('Category', 'subcategories');
     }
 
     const productsCount = await this.prisma.product.count({
@@ -149,9 +140,7 @@ export class CategoriesService {
     });
 
     if (productsCount > 0) {
-      throw new ConflictException(
-        `Category id "${id}" cannot be deleted because it contains products`,
-      );
+      throw new ResourceInUseException('Category', 'products');
     }
 
     await this.prisma.category.delete({
