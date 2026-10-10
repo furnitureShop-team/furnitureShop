@@ -18,6 +18,11 @@
     "subtitle": "Just arrived in stock",
     "viewAll": "View all"
   },
+  "PopularProducts": {
+    "title": "Popular products",
+    "subtitle": "Our store's top picks",
+    "viewAll": "View catalog"
+  },
   "Catalog": {
     "title": "Product catalog",
     "subtitle": "Choose the perfect furniture for your interior"
