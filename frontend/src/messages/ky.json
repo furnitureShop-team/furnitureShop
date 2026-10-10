@@ -18,6 +18,11 @@
     "subtitle": "Жаңы эле кампага келди",
     "viewAll": "Баарын көрүү"
   },
+  "PopularProducts": {
+    "title": "Популярдуу товарлар",
+    "subtitle": "Дүкөнүбүздүн хит товарлары",
+    "viewAll": "Каталогду көрүү"
+  },
   "Catalog": {
     "title": "Товарлардын каталогу",
     "subtitle": "Интерьериңиз үчүн идеалдуу эмеректи тандаңыз"
@@ -26,6 +31,28 @@
     "addToCart": "Себетке",
     "outOfStock": "Сатыкта жок",
     "currency": "сом"
+  },
+  "ProductDetails": {
+    "home": "Башкы бет",
+    "catalog": "Каталог",
+    "breadcrumbs": "Барактар боюнча навигация",
+    "hit": "Көп сатылган товар",
+    "new": "Жаңы",
+    "description": "Сүрөттөмө",
+    "characteristics": "Мүнөздөмөлөр",
+    "inStock": "Кампада бар · {count} даана",
+    "saving": "Үнөмдөөңүз: {amount}",
+    "quantity": "Саны",
+    "decrease": "Санын азайтуу",
+    "increase": "Санын көбөйтүү",
+    "addedToCart": "Себетке кошулду: {count} даана",
+    "cartLimit": "Кампадагы бардык товар себетте",
+    "noImage": "Сүрөт жок",
+    "showImage": "{number}-сүрөттү көрсөтүү",
+    "material": "Материал",
+    "assemblyRequired": "Чогултуу талап кылынат",
+    "yes": "Ооба",
+    "no": "Жок"
   },
   "Cart": {
     "emptyTitle": "Себетиңиз бош",
