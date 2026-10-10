@@ -32,6 +32,28 @@
     "outOfStock": "Out of stock",
     "currency": "KGS"
   },
+  "ProductDetails": {
+    "home": "Home",
+    "catalog": "Catalog",
+    "breadcrumbs": "Breadcrumb navigation",
+    "hit": "Bestseller",
+    "new": "New",
+    "description": "Description",
+    "characteristics": "Specifications",
+    "inStock": "In stock · {count} pcs",
+    "saving": "You save: {amount}",
+    "quantity": "Quantity",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "addedToCart": "Added to cart: {count} pcs",
+    "cartLimit": "All available stock is in your cart",
+    "noImage": "No image available",
+    "showImage": "Show image {number}",
+    "material": "Material",
+    "assemblyRequired": "Assembly required",
+    "yes": "Yes",
+    "no": "No"
+  },
   "Cart": {
     "emptyTitle": "Your cart is empty",
     "emptyText": "Looks like you haven't added anything yet. Go to the catalog to pick furniture for your home.",
