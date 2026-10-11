@@ -1,10 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ProductCard } from "@/components/ProductCard";
-import { CountdownTimer } from "@/components/CountdownTimer";
 import type { Product } from "@/types/product";
 import type { Category } from "@/types/category";
 import axiosApi from "@/axios";
+import Banner from "@/widgets/Banner/Banner";
+import { getActiveBanners } from "@/lib/api";
 
 const DEFAULT_CATEGORY_IMAGES = [
   "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=800",
@@ -36,9 +37,10 @@ async function getCategories(): Promise<Category[]> {
 export default async function Home() {
   const t = await getTranslations();
 
-  const [products, categories] = await Promise.all([
+  const [products, categories, banners] = await Promise.all([
     getProducts(),
     getCategories(),
+    getActiveBanners(),
   ]);
 
   const newProducts = products.filter((p) => p.isNew);
@@ -69,32 +71,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section
-        id="promo"
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
-      >
-        <div className="bg-charcoal rounded-3xl p-8 md:p-12 flex flex-col md:flex-row items-center justify-between text-white shadow-2xl border-2 border-brand/40 relative overflow-hidden">
-          <div className="relative z-10 mb-6 md:mb-0 md:mr-8 space-y-3">
-            <span className="bg-brand/20 text-brand-light px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border border-brand/30 inline-block">
-              {t("Promo.badge")}
-            </span>
-            <h2 className="text-3xl md:text-4xl font-bold text-white">
-              {t("Promo.title")}
-            </h2>
-            <p className="text-gray-300 text-lg">
-              {t("Promo.promoLabel")}{" "}
-              <span className="font-bold text-brand-light">SOFA20</span>
-            </p>
-            <CountdownTimer />
-          </div>
-          <Link
-            href="/#catalog"
-            className="relative z-10 bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-bold transition-all transform hover:scale-105 whitespace-nowrap shadow-lg"
-          >
-            {t("Promo.cta")}
-          </Link>
-        </div>
-      </section>
+      <Banner banners={banners} />
 
       {popularProducts.length > 0 && (
         <section
