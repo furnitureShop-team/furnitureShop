@@ -6,13 +6,7 @@ import type { Category } from "@/types/category";
 import axiosApi from "@/axios";
 import Banner from "@/widgets/Banner/Banner";
 import { getActiveBanners } from "@/lib/api";
-
-const DEFAULT_CATEGORY_IMAGES = [
-  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=800",
-  "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?q=80&w=800",
-  "https://images.unsplash.com/photo-1503602642458-232111445657?q=80&w=800",
-  "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?q=80&w=800",
-];
+import CategorySection from "@/widgets/CategorySection/CategorySection";
 
 async function getProducts(): Promise<Product[]> {
   try {
@@ -101,38 +95,10 @@ export default async function Home() {
       )}
 
       {categories.length > 0 && (
-        <section
-          id="categories"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
-        >
-          <h2 className="text-3xl font-bold mb-10 text-center">
-            {t("Categories.title")}
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {categories.slice(0, 4).map((cat, index) => {
-              const image =
-                cat.image ||
-                DEFAULT_CATEGORY_IMAGES[index % DEFAULT_CATEGORY_IMAGES.length];
-              return (
-                <Link
-                  key={cat.id}
-                  href={`/catalog?category=${cat.slug}`}
-                  className="group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300"
-                >
-                  <img
-                    src={image}
-                    alt={cat.name}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <span className="absolute bottom-4 left-4 text-white font-semibold text-xl tracking-wide">
-                    {cat.name}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+        <CategorySection
+          categories={categories}
+          title={t("Categories.title")}
+        />
       )}
 
       {newProducts.length > 0 && (
