@@ -282,7 +282,7 @@ try {
           isActive: true,
           sortOrder: 0,
           startsAt: null,
-          endsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
         }),
       );
       await db.banner.upsert(
@@ -294,7 +294,7 @@ try {
           isActive: true,
           sortOrder: 1,
           startsAt: null,
-          endsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
         }),
       );
       await db.banner.upsert(
@@ -306,7 +306,7 @@ try {
           isActive: true,
           sortOrder: 2,
           startsAt: null,
-          endsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
         }),
       );
       await db.banner.upsert(
@@ -318,7 +318,7 @@ try {
           isActive: false,
           sortOrder: 3,
           startsAt: null,
-          endsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
         }),
       );
     },

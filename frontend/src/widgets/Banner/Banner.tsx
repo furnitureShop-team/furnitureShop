@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import type { Banner as BannerData } from "@/types/banner";
+import Countdown from "@/widgets/Banner/Countdown";
 
 interface BannerProps {
   banners: BannerData[];
@@ -56,6 +57,8 @@ export default function Banner({ banners }: BannerProps) {
                   <h2 className="text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
                     {banner.title}
                   </h2>
+
+                  <Countdown endsAt={banner.endsAt} />
 
                   {banner.link && (
                     <span className="mt-6 inline-flex rounded-full bg-brand px-6 py-3 font-semibold text-charcoal transition hover:bg-brand-hover">
