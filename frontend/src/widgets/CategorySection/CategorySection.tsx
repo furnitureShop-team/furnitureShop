@@ -13,11 +13,12 @@ const DEFAULT_CATEGORY_IMAGES = [
   "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?q=80&w=800",
 ];
 
-export default function CategorySection({
-                                          categories,
-                                          title,
-                                        }: CategorySectionProps) {
-  if (categories.length === 0) {
+export default function CategorySection({ categories, title }: CategorySectionProps) {
+  const visibleCategories = categories
+    .filter((category) => category.name.trim() && category.slug.trim())
+    .slice(0, 4);
+
+  if (visibleCategories.length === 0) {
     return null;
   }
 
@@ -30,12 +31,9 @@ export default function CategorySection({
 
       ```
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
-        {categories.slice(0, 4).map((category, index) => {
-          const image =
-            category.image ||
-            DEFAULT_CATEGORY_IMAGES[
-            index % DEFAULT_CATEGORY_IMAGES.length
-              ];
+        {visibleCategories.map((category, index) => {
+          const image =  category.image ||
+            DEFAULT_CATEGORY_IMAGES [ index % DEFAULT_CATEGORY_IMAGES.length ];
 
           return (
             <Link
@@ -50,7 +48,7 @@ export default function CategorySection({
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
               />
 
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
 
               <span className="absolute bottom-4 left-4 text-xl font-semibold tracking-wide text-white">
             {category.name}
