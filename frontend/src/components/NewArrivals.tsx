@@ -41,7 +41,7 @@ const products = [
 
 export const NewArrivals = () => {
   return (
-    <section className="my-12 w-full max-w-7xl mx-auto px-4">
+    <section id="new-arrivals" className="my-12 w-full max-w-7xl mx-auto px-4">
       <div className="flex justify-between items-end mb-6">
         <div>
           <h2 className="text-2xl md:text-3xl font-bold">Новинки</h2>

@@ -30,6 +30,7 @@ export default function Banner({ banners }: BannerProps) {
 
   return (
     <section
+      id="promo"
       aria-label="Актуальные акции"
       className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
       onMouseEnter={() => setPaused(true)}

@@ -23,13 +23,10 @@ export default function CategorySection({ categories, title }: CategorySectionPr
   }
 
   return (
-    <section
-      id="categories"
-      className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8"
-    > <h2 className="mb-10 text-center text-3xl font-bold">
-      {title} </h2>
-
-      ```
+    <section id="categories" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <h2 className="mb-10 text-center text-3xl font-bold">
+        {title}
+      </h2>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
         {visibleCategories.map((category, index) => {
           const image =  category.image ||
@@ -49,10 +46,9 @@ export default function CategorySection({ categories, title }: CategorySectionPr
               />
 
               <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
-
               <span className="absolute bottom-4 left-4 text-xl font-semibold tracking-wide text-white">
-            {category.name}
-          </span>
+                {category.name}
+              </span>
             </Link>
           );
         })}

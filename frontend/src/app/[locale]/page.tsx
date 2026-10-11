@@ -1,33 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ProductCard } from "@/components/ProductCard";
-import type { Product } from "@/types/product";
-import type { Category } from "@/types/category";
-import axiosApi from "@/axios";
 import Banner from "@/widgets/Banner/Banner";
-import { getActiveBanners } from "@/lib/api";
 import CategorySection from "@/widgets/CategorySection/CategorySection";
 import NewArrivals from "@/widgets/NewArrivals/NewArrivals";
-
-async function getProducts(): Promise<Product[]> {
-  try {
-    const { data } = await axiosApi.get("/products");
-    return Array.isArray(data) ? data : [];
-  } catch (e) {
-    console.error("Failed to fetch products:", e);
-    return [];
-  }
-}
-
-async function getCategories(): Promise<Category[]> {
-  try {
-    const { data } = await axiosApi.get("/categories");
-    return Array.isArray(data) ? data : [];
-  } catch (e) {
-    console.error("Failed to fetch categories:", e);
-    return [];
-  }
-}
+import { getProducts, getCategories, getActiveBanners } from "@/lib/api";
 
 export default async function Home() {
   const t = await getTranslations();
@@ -67,6 +44,15 @@ export default async function Home() {
 
       <Banner banners={banners} />
 
+      <NewArrivals products={products} />
+
+      {categories.length > 0 && (
+        <CategorySection
+          categories={categories}
+          title={t("Categories.title")}
+        />
+      )}
+
       {popularProducts.length > 0 && (
         <section
           id="popular-products"
@@ -94,14 +80,24 @@ export default async function Home() {
         </section>
       )}
 
-      {categories.length > 0 && (
-        <CategorySection
-          categories={categories}
-          title={t("Categories.title")}
-        />
-      )}
-
-      <NewArrivals products={products} />
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="flex flex-col items-center justify-between gap-6 rounded-3xl bg-charcoal px-6 py-10 text-center text-white md:flex-row md:px-12 md:text-left">
+          <div>
+            <h2 className="text-2xl font-bold md:text-3xl">
+              {t("Catalog.title")}
+            </h2>
+            <p className="mt-2 text-sm text-gray-300">
+              {t("Hero.subtitle")}
+            </p>
+          </div>
+          <Link
+            href="/catalog"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand px-6 py-3 font-semibold text-charcoal transition hover:opacity-90"
+          >
+            {t("Hero.cta")}
+          </Link>
+        </div>
+      </section>
 
       {products.length > 0 && (
         <section
