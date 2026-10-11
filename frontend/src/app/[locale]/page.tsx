@@ -7,6 +7,7 @@ import axiosApi from "@/axios";
 import Banner from "@/widgets/Banner/Banner";
 import { getActiveBanners } from "@/lib/api";
 import CategorySection from "@/widgets/CategorySection/CategorySection";
+import NewArrivals from "@/widgets/NewArrivals/NewArrivals";
 
 async function getProducts(): Promise<Product[]> {
   try {
@@ -37,7 +38,6 @@ export default async function Home() {
     getActiveBanners(),
   ]);
 
-  const newProducts = products.filter((p) => p.isNew);
   const popularProducts = products.filter((p) => p.isHit).slice(0, 4);
 
   return (
@@ -101,32 +101,7 @@ export default async function Home() {
         />
       )}
 
-      {newProducts.length > 0 && (
-        <section
-          id="new-arrivals"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white rounded-3xl my-10 shadow-sm"
-        >
-          <div className="flex justify-between items-end mb-10">
-            <div>
-              <h2 className="text-3xl font-bold mb-2">
-                {t("NewArrivals.title")}
-              </h2>
-              <p className="text-gray-500">{t("NewArrivals.subtitle")}</p>
-            </div>
-            <Link
-              href="/catalog"
-              className="text-brand font-medium hover:text-brand-dark hidden md:block"
-            >
-              {t("NewArrivals.viewAll")}
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {newProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
-      )}
+      <NewArrivals products={products} />
 
       {products.length > 0 && (
         <section
