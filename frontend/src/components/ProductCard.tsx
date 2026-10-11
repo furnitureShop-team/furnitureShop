@@ -56,10 +56,16 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           </h3>
         </Link>
         {product.category?.name && (
-          <p className="text-xs text-gray-400 mt-0.5">{product.category.name}</p>
+          <p className="mt-0.5 text-xs text-gray-400">
+            {product.category.name}
+          </p>
         )}
+        <p className={`mt-2 text-xs font-medium ${product.stock > 0 ? "text-green-700" : "text-red-600"}`}>
+          {product.stock > 0
+            ? `В наличии: ${product.stock} шт.`
+            : "Нет в наличии"}
+        </p>
       </div>
-
       <div className="mt-4 flex items-center justify-between border-t border-gray-50 pt-3">
         <div className="flex flex-col">
           {hasDiscount && oldPrice && (
