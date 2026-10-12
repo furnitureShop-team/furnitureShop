@@ -25,12 +25,21 @@
   },
   "Catalog": {
     "title": "Каталог товаров",
-    "subtitle": "Выберите идеальную мебель для вашего интерьера"
+    "subtitle": "Выберите идеальную мебель для вашего интерьера",
+    "categoryTitle": "Товары категории",
+    "showAll": "Показать весь каталог",
+    "emptyCategory": "В этой категории пока нет товаров.",
+    "emptyCatalog": "Товары пока отсутствуют."
   },
   "Product": {
     "addToCart": "В корзину",
     "outOfStock": "Нет в наличии",
     "currency": "сом"
+  },
+  "ProductCard": {
+    "newBadge": "NEW",
+    "addToCart": "В корзину",
+    "defaultCategory": "Мебель"
   },
   "ProductDetails": {
     "home": "Главная",
