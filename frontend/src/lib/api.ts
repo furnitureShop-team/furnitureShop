@@ -3,9 +3,21 @@ import type { Product } from "@/types/product";
 import type { Category } from "@/types/category";
 import { Banner } from "@/types/banner";
 
-export const getProducts = async (): Promise<Product[]> => {
+export const getProducts = async (filters?: {
+  sale?: boolean;
+  new?: boolean;
+  hit?: boolean;
+  categoryId?: string;
+}): Promise<Product[]> => {
   try {
-    const { data } = await axiosApi.get<Product[]>("/products");
+    const params: Record<string, string> = {};
+
+    if (filters?.sale) params.sale = "true";
+    if (filters?.new) params.new = "true";
+    if (filters?.hit) params.hit = "true";
+    if (filters?.categoryId) params.categoryId = filters.categoryId;
+
+    const { data } = await axiosApi.get<Product[]>("/products", { params });
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error("Failed to fetch products:", error);

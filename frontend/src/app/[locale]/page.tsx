@@ -9,13 +9,12 @@ import { getProducts, getCategories, getActiveBanners } from "@/lib/api";
 export default async function Home() {
   const t = await getTranslations();
 
-  const [products, categories, banners] = await Promise.all([
-    getProducts(),
+  const [newProducts, saleProducts, categories, banners] = await Promise.all([
+    getProducts({ new: true }),
+    getProducts({ sale: true }),
     getCategories(),
     getActiveBanners(),
   ]);
-
-  const popularProducts = products.filter((p) => p.isHit).slice(0, 4);
 
   return (
     <div className="bg-bone text-charcoal min-h-screen">
@@ -34,7 +33,7 @@ export default async function Home() {
             {t("Hero.subtitle")}
           </p>
           <Link
-            href="/#catalog"
+            href="/catalog"
             className="inline-block bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-medium transition-all transform hover:scale-105 shadow-lg"
           >
             {t("Hero.cta")}
@@ -44,8 +43,6 @@ export default async function Home() {
 
       <Banner banners={banners} />
 
-      <NewArrivals products={products} />
-
       {categories.length > 0 && (
         <CategorySection
           categories={categories}
@@ -53,70 +50,31 @@ export default async function Home() {
         />
       )}
 
-      {popularProducts.length > 0 && (
-        <section
-          id="popular-products"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white rounded-3xl my-10 shadow-sm"
-        >
+      <NewArrivals products={newProducts} />
+
+      {saleProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-end mb-10">
             <div>
-              <h2 className="text-3xl font-bold mb-2">
-                {t("PopularProducts.title")}
-              </h2>
-              <p className="text-gray-500">{t("PopularProducts.subtitle")}</p>
+              <h2 className="text-3xl font-bold mb-2">{t("Sale.title")}</h2>
+              <p className="text-gray-500">{t("Sale.subtitle")}</p>
             </div>
             <Link
-              href="/#catalog"
+              href="/catalog?sale=true"
               className="text-brand font-medium hover:text-brand-dark"
             >
-              {t("PopularProducts.viewAll")}
+              {t("Sale.viewAll")}
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {popularProducts.map((product) => (
+            {saleProducts.slice(0, 4).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </section>
       )}
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center justify-between gap-6 rounded-3xl bg-charcoal px-6 py-10 text-center text-white md:flex-row md:px-12 md:text-left">
-          <div>
-            <h2 className="text-2xl font-bold md:text-3xl">
-              {t("Catalog.title")}
-            </h2>
-            <p className="mt-2 text-sm text-gray-300">
-              {t("Hero.subtitle")}
-            </p>
-          </div>
-          <Link
-            href="/catalog"
-            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand px-6 py-3 font-semibold text-charcoal transition hover:opacity-90"
-          >
-            {t("Hero.cta")}
-          </Link>
-        </div>
-      </section>
-
-      {products.length > 0 && (
-        <section
-          id="catalog"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20"
-        >
-          <div className="mb-10">
-            <h2 className="text-3xl font-bold mb-2">{t("Catalog.title")}</h2>
-            <p className="text-gray-500">{t("Catalog.subtitle")}</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {products.length === 0 && categories.length === 0 && (
+      {newProducts.length === 0 && saleProducts.length === 0 && (
         <section className="max-w-7xl mx-auto px-4 py-20 text-center">
           <p className="text-gray-500 text-lg">{t("Empty.message")}</p>
         </section>

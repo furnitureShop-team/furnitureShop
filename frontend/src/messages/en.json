@@ -10,6 +10,11 @@
     "promoLabel": "Time to refresh your interior. Promo code:",
     "cta": "View deals"
   },
+  "Sale": {
+    "title": "Sales",
+    "subtitle": "Discounted products",
+    "viewAll": "View all"
+  },
   "Categories": {
     "title": "Popular categories"
   },
@@ -17,11 +22,6 @@
     "title": "New arrivals",
     "subtitle": "Just arrived in stock",
     "viewAll": "View all"
-  },
-  "PopularProducts": {
-    "title": "Popular products",
-    "subtitle": "Our store's top picks",
-    "viewAll": "View catalog"
   },
   "Catalog": {
     "title": "Product catalog",
