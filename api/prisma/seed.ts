@@ -8,7 +8,7 @@ if (process.env.NODE_ENV === 'production') {
 const prisma = new PrismaClient();
 const assetBase = (
   process.env.DEMO_ASSET_BASE_URL ||
-  `http://localhost:${process.env.PORT || 3000}/static/demo`
+  `http://localhost:${process.env.PORT || 3001}/static/demo`
 ).replace(/\/$/, '');
 const id = (name: string): string => `demo-${name}`;
 const password = `scrypt:demo-fixtures:${scryptSync('DemoOnly-2026!', 'demo-fixtures', 64).toString('hex')}`;
@@ -89,14 +89,15 @@ try {
       }
 
       const products = [
-        ['sofa', 'Warmth Sofa', 'sofas', '32000.00', '38000.00', 8, true, true, true],
-        ['bed', 'Quiet Morning Bed', 'beds', '28000.00', null, 4, true, false, false],
-        ['table', 'Oak Dining Table', 'tables', '12500.00', null, 12, false, true, false],
-        ['chair', 'Workday Office Chair', 'chairs', '8900.00', '9900.00', 20, false, false, true],
-        ['desk', 'Focus Desk', 'tables', '16000.00', null, 0, false, false, false],
-        ['wardrobe', 'Classic Wardrobe', 'home', '45000.00', null, 15, false, false, false],
-        ['luxury-bed', 'Luxury King Bed', 'beds', '120000.00', '150000.00', 3, true, true, true],
-        ['office-sofa', 'Executive Office Sofa', 'office', '55000.00', '65000.00', 6, false, true, true],
+        // name, title, category, price, oldPrice, stock, isNew, isHit, isSale, imageFile
+        ['sofa', 'Warmth Sofa', 'sofas', '32000.00', '38000.00', 8, true, true, true, '02_sofa'],
+        ['bed', 'Quiet Morning Bed', 'beds', '28000.00', null, 4, true, false, false, '01_bed'],
+        ['table', 'Oak Dining Table', 'tables', '12500.00', null, 12, false, true, false, '14_dining_table_set'],
+        ['chair', 'Workday Office Chair', 'chairs', '8900.00', '9900.00', 20, false, false, true, '07_office_chair'],
+        ['desk', 'Focus Desk', 'tables', '16000.00', null, 0, false, false, false, '06_desk'],
+        ['wardrobe', 'Classic Wardrobe', 'home', '45000.00', null, 15, false, false, false, '03_wardrobe'],
+        ['luxury-bed', 'Luxury King Bed', 'beds', '120000.00', '150000.00', 3, true, true, true, '16_bed_frame'],
+        ['office-sofa', 'Executive Office Sofa', 'office', '55000.00', '65000.00', 6, false, true, true, '13_armchair'],
       ] as const;
 
       for (const [
@@ -109,6 +110,7 @@ try {
         isNew,
         isHit,
         isSale,
+        imageFile,
       ] of products) {
         await db.product.upsert(
           fixture(name, {
@@ -132,7 +134,7 @@ try {
         await db.productImage.upsert(
           fixture(`${name}-image`, {
             productId: id(name),
-            url: `${assetBase}/${name}.png`,
+            url: `${assetBase}/${imageFile}.png`,
             alt: title,
             type: 'IMAGE',
             isMain: true,
@@ -262,17 +264,18 @@ try {
       }
 
       const banners = [
-        ['banner-home', 'Furniture for a Cozy Home', 'banner.png', 'Cozy living room', '/catalog/demo-sofa', true, 0],
-        ['banner-sale', 'Special Offers on Furniture', '19_wall_tv_console.png', 'Special prices', '/catalog/demo-table', true, 1],
-        ['banner-new', 'Discover Our New Collection', 'desk.png', 'New collection', '/catalog/demo-desk', true, 2],
-        ['banner-draft', 'Upcoming Promotion', 'banner.png', 'Draft banner', null, false, 3],
+        // name, title, imageFile, alt, link, isActive, sortOrder
+        ['banner-home', 'Furniture for a Cozy Home', 'banner', 'Cozy living room', '/catalog/demo-sofa', true, 0],
+        ['banner-sale', 'Special Offers on Furniture', '19_wall_tv_console', 'Special prices', '/catalog/demo-table', true, 1],
+        ['banner-new', 'Discover Our New Collection', '06_desk', 'New collection', '/catalog/demo-desk', true, 2],
+        ['banner-draft', 'Upcoming Promotion', 'banner', 'Draft banner', null, false, 3],
       ] as const;
 
       for (const [name, title, image, alt, link, isActive, sortOrder] of banners) {
         await db.banner.upsert(
           fixture(name, {
             title,
-            image: `${assetBase}/${image}`,
+            image: `${assetBase}/${image}.png`,
             alt,
             link,
             isActive,
