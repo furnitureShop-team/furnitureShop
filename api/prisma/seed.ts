@@ -46,13 +46,37 @@ try {
           okpo: '00000000',
         }),
       );
+      await db.user.upsert(
+        fixture('manager', {
+          email: 'manager@example.test',
+          username: 'demo_manager',
+          displayName: 'Demo Manager',
+          password,
+          phone: '+996000000003',
+          role: 'MANAGER',
+          userType: 'INDIVIDUAL',
+        }),
+      );
+      await db.user.upsert(
+        fixture('admin', {
+          email: 'admin@example.test',
+          username: 'demo_admin',
+          displayName: 'Demo Admin',
+          password,
+          phone: '+996000000004',
+          role: 'ADMIN',
+          userType: 'INDIVIDUAL',
+        }),
+      );
 
       for (const [name, title, segment, parent] of [
         ['home', 'Home Furniture', 'HOME', null],
         ['sofas', 'Sofas', 'HOME', 'home'],
         ['beds', 'Beds', 'HOME', 'home'],
-        ['tables', 'Tables', 'COMMON', null],
         ['office', 'Office Furniture', 'OFFICE', null],
+        ['chairs', 'Office Chairs', 'OFFICE', 'office'],
+        ['tables', 'Tables', 'COMMON', null],
+        ['sale', 'On Sale', 'COMMON', null],
       ] as const) {
         await db.category.upsert(
           fixture(name, {
@@ -65,62 +89,16 @@ try {
       }
 
       const products = [
-        [
-          'sofa',
-          'Warmth Sofa',
-          'sofas',
-          '32000.00',
-          '38000.00',
-          8,
-          true,
-          true,
-          true,
-        ],
-        [
-          'bed',
-          'Quiet Morning Bed',
-          'beds',
-          '28000.00',
-          null,
-          4,
-          true,
-          false,
-          false,
-        ],
-        [
-          'table',
-          'Oak Dining Table',
-          'tables',
-          '12500.00',
-          null,
-          12,
-          false,
-          true,
-          false,
-        ],
-        [
-          'chair',
-          'Workday Office Chair',
-          'office',
-          '8900.00',
-          '9900.00',
-          20,
-          false,
-          false,
-          true,
-        ],
-        [
-          'desk',
-          'Focus Desk',
-          'office',
-          '16000.00',
-          null,
-          0,
-          false,
-          false,
-          false,
-        ],
+        ['sofa', 'Warmth Sofa', 'sofas', '32000.00', '38000.00', 8, true, true, true],
+        ['bed', 'Quiet Morning Bed', 'beds', '28000.00', null, 4, true, false, false],
+        ['table', 'Oak Dining Table', 'tables', '12500.00', null, 12, false, true, false],
+        ['chair', 'Workday Office Chair', 'chairs', '8900.00', '9900.00', 20, false, false, true],
+        ['desk', 'Focus Desk', 'tables', '16000.00', null, 0, false, false, false],
+        ['wardrobe', 'Classic Wardrobe', 'home', '45000.00', null, 15, false, false, false],
+        ['luxury-bed', 'Luxury King Bed', 'beds', '120000.00', '150000.00', 3, true, true, true],
+        ['office-sofa', 'Executive Office Sofa', 'office', '55000.00', '65000.00', 6, false, true, true],
       ] as const;
+
       for (const [
         name,
         title,
@@ -144,8 +122,7 @@ try {
             isNew,
             isHit,
             isSale,
-            description:
-              'Demo product for development. Not an offer for sale.',
+            description: 'Demo product for development. Not an offer for sale.',
             characteristics: {
               material: 'Sample material',
               assemblyRequired: true,
@@ -164,47 +141,34 @@ try {
         );
       }
 
+      await db.productImage.upsert(
+        fixture('sofa-video', {
+          productId: id('sofa'),
+          url: `${assetBase}/sofa.mp4`,
+          alt: 'Warmth Sofa — video review',
+          type: 'VIDEO',
+          isMain: false,
+          sortOrder: 1,
+        }),
+      );
+      await db.productImage.upsert(
+        fixture('sofa-pdf', {
+          productId: id('sofa'),
+          url: `${assetBase}/sofa-spec.pdf`,
+          alt: 'Warmth Sofa — specification',
+          type: 'PDF',
+          isMain: false,
+          sortOrder: 2,
+        }),
+      );
+
       const orders = [
-        [
-          'order-new',
-          'user',
-          'NEW',
-          'COURIER',
-          'CASH_ON_DELIVERY',
-          'sofa',
-          'Warmth Sofa',
-          '32000.00',
-          1,
-          '500.00',
-          '32500.00',
-        ],
-        [
-          'order-delivered',
-          'company',
-          'DELIVERED',
-          'PICKUP',
-          'BANK_TRANSFER',
-          'chair',
-          'Workday Office Chair',
-          '8900.00',
-          2,
-          '0.00',
-          '17800.00',
-        ],
-        [
-          'order-guest',
-          null,
-          'PROCESSING',
-          'PICKUP',
-          'MBANK',
-          'table',
-          'Oak Dining Table',
-          '12500.00',
-          1,
-          '0.00',
-          '12500.00',
-        ],
+        ['order-new', 'user', 'NEW', 'COURIER', 'CASH_ON_DELIVERY', 'sofa', 'Warmth Sofa', '32000.00', 1, '500.00', '32500.00'],
+        ['order-processing', null, 'PROCESSING', 'PICKUP', 'MBANK', 'table', 'Oak Dining Table', '12500.00', 1, '0.00', '12500.00'],
+        ['order-delivered', 'company', 'DELIVERED', 'PICKUP', 'BANK_TRANSFER', 'chair', 'Workday Office Chair', '8900.00', 2, '0.00', '17800.00'],
+        ['order-canceled', 'user', 'CANCELED', 'COURIER', 'ELKART', 'bed', 'Quiet Morning Bed', '28000.00', 1, '500.00', '28500.00'],
       ] as const;
+
       for (const [
         name,
         user,
@@ -224,19 +188,14 @@ try {
             status,
             deliveryMethod,
             paymentMethod,
-            customerName:
-              user === 'company' ? 'Demo Company' : 'Demo Customer',
-            customerPhone: '+996000000001',
-            customerEmail: 'buyer@example.test',
+            customerName: user === 'company' ? 'Demo Company' : 'Demo Customer',
+            customerPhone: user === 'company' ? '+996000000002' : '+996000000001',
+            customerEmail: user === 'company' ? 'company@example.test' : 'buyer@example.test',
             userType: user === 'company' ? 'COMPANY' : 'INDIVIDUAL',
-            companyName:
-              user === 'company' ? 'Demo Furniture Company' : null,
+            companyName: user === 'company' ? 'Demo Furniture Company' : null,
             inn: user === 'company' ? '00000000000000' : null,
             okpo: user === 'company' ? '00000000' : null,
-            deliveryAddress:
-              deliveryMethod === 'COURIER'
-                ? '1 Sample Street (do not deliver)'
-                : null,
+            deliveryAddress: deliveryMethod === 'COURIER' ? '1 Sample Street (do not deliver)' : null,
             totalAmount,
             deliveryFee,
             currency: 'KGS',
@@ -255,78 +214,78 @@ try {
         );
       }
 
-      await db.review.upsert(
-        fixture('review-published', {
-          userId: id('company'),
-          productId: id('chair'),
-          rating: 5,
-          comment: 'A comfortable chair with good back support. Easy to assemble.',
-          isPublished: true,
-        }),
-      );
-      await db.review.upsert(
-        fixture('review-pending', {
-          userId: id('user'),
-          productId: id('sofa'),
-          rating: 4,
-          comment: 'Soft fabric and a lovely neutral color. A good fit for our living room.',
-          isPublished: false,
-        }),
-      );
-      await db.banner.upsert(
-        fixture('banner-home', {
-          title: 'Furniture for a Cozy Home',
-          image: `${assetBase}/banner.png`,
-          alt: 'A bright living room with contemporary furniture',
-          link: '/catalog/demo-sofa',
-          isActive: true,
-          sortOrder: 0,
-          startsAt: null,
-          endsAt: '2026-12-31T23:59:59.000Z',
-        }),
-      );
-      await db.banner.upsert(
-        fixture('banner-sale', {
-          title: 'Special Offers on Furniture',
-          image: `${assetBase}/19_wall_tv_console.png`,
-          alt: 'Furniture available at special prices',
-          link: '/catalog/demo-table',
-          isActive: true,
-          sortOrder: 1,
-          startsAt: null,
-          endsAt: '2026-12-31T23:59:59.000Z',
-        }),
-      );
-      await db.banner.upsert(
-        fixture('banner-new', {
-          title: 'Discover Our New Collection',
-          image: `${assetBase}/desk.png`,
-          alt: 'New furniture collection for a modern home',
-          link: '/catalog/demo-desk',
-          isActive: true,
-          sortOrder: 2,
-          startsAt: null,
-          endsAt: '2026-12-31T23:59:59.000Z',
-        }),
-      );
-      await db.banner.upsert(
-        fixture('banner-draft', {
-          title: 'Upcoming Promotion',
-          image: `${assetBase}/banner.png`,
-          alt: 'Furniture promotion draft',
-          link: null,
-          isActive: false,
-          sortOrder: 3,
-          startsAt: null,
-          endsAt: '2026-12-31T23:59:59.000Z',
-        }),
-      );
+      const reviews = [
+        ['user', 'chair', 5, 'A comfortable chair with good back support.', true],
+        ['company', 'table', 4, 'Good table, but assembly took time.', true],
+        ['manager', 'sofa', 3, 'Soft sofa, but the color differs from the photo.', false],
+      ] as const;
+
+      for (const [userId, productId, rating, comment, isPublished] of reviews) {
+        await db.review.upsert({
+          where: {
+            userId_productId: {
+              userId: id(userId),
+              productId: id(productId),
+            },
+          },
+          update: { rating, comment, isPublished },
+          create: {
+            userId: id(userId),
+            productId: id(productId),
+            rating,
+            comment,
+            isPublished,
+          },
+        });
+      }
+
+      const wishlist = [
+        ['user', 'sofa'],
+        ['user', 'bed'],
+        ['company', 'office-sofa'],
+      ] as const;
+
+      for (const [userId, productId] of wishlist) {
+        await db.wishlist.upsert({
+          where: {
+            userId_productId: {
+              userId: id(userId),
+              productId: id(productId),
+            },
+          },
+          update: {},
+          create: {
+            userId: id(userId),
+            productId: id(productId),
+          },
+        });
+      }
+
+      const banners = [
+        ['banner-home', 'Furniture for a Cozy Home', 'banner.png', 'Cozy living room', '/catalog/demo-sofa', true, 0],
+        ['banner-sale', 'Special Offers on Furniture', '19_wall_tv_console.png', 'Special prices', '/catalog/demo-table', true, 1],
+        ['banner-new', 'Discover Our New Collection', 'desk.png', 'New collection', '/catalog/demo-desk', true, 2],
+        ['banner-draft', 'Upcoming Promotion', 'banner.png', 'Draft banner', null, false, 3],
+      ] as const;
+
+      for (const [name, title, image, alt, link, isActive, sortOrder] of banners) {
+        await db.banner.upsert(
+          fixture(name, {
+            title,
+            image: `${assetBase}/${image}`,
+            alt,
+            link,
+            isActive,
+            sortOrder,
+            startsAt: null,
+            endsAt: '2026-12-31T23:59:59.000Z',
+          }),
+        );
+      }
     },
     { timeout: 30000 },
   );
-  console.log(
-    'Fixtures ready: 2 users, 5 categories, 5 products, 5 images, 3 orders, 3 order items, 2 reviews, 2 banners.',
-  );
+  console.log('Seed completed successfully');
 } finally {
   await prisma.$disconnect();
 }
