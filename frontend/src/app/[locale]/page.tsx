@@ -1,47 +1,20 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ProductCard } from "@/components/ProductCard";
-import { CountdownTimer } from "@/components/CountdownTimer";
-import type { Product } from "@/types/product";
-import type { Category } from "@/types/category";
-import axiosApi from "@/axios";
-
-const DEFAULT_CATEGORY_IMAGES = [
-  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=800",
-  "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?q=80&w=800",
-  "https://images.unsplash.com/photo-1503602642458-232111445657?q=80&w=800",
-  "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?q=80&w=800",
-];
-
-async function getProducts(): Promise<Product[]> {
-  try {
-    const { data } = await axiosApi.get("/products");
-    return Array.isArray(data) ? data : [];
-  } catch (e) {
-    console.error("Failed to fetch products:", e);
-    return [];
-  }
-}
-
-async function getCategories(): Promise<Category[]> {
-  try {
-    const { data } = await axiosApi.get("/categories");
-    return Array.isArray(data) ? data : [];
-  } catch (e) {
-    console.error("Failed to fetch categories:", e);
-    return [];
-  }
-}
+import Banner from "@/widgets/Banner/Banner";
+import CategorySection from "@/widgets/CategorySection/CategorySection";
+import NewArrivals from "@/widgets/NewArrivals/NewArrivals";
+import { getProducts, getCategories, getActiveBanners } from "@/lib/api";
 
 export default async function Home() {
   const t = await getTranslations();
 
-  const [products, categories] = await Promise.all([
+  const [products, categories, banners] = await Promise.all([
     getProducts(),
     getCategories(),
+    getActiveBanners(),
   ]);
 
-  const newProducts = products.filter((p) => p.isNew);
   const popularProducts = products.filter((p) => p.isHit).slice(0, 4);
 
   return (
@@ -69,32 +42,16 @@ export default async function Home() {
         </div>
       </section>
 
-      <section
-        id="promo"
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
-      >
-        <div className="bg-charcoal rounded-3xl p-8 md:p-12 flex flex-col md:flex-row items-center justify-between text-white shadow-2xl border-2 border-brand/40 relative overflow-hidden">
-          <div className="relative z-10 mb-6 md:mb-0 md:mr-8 space-y-3">
-            <span className="bg-brand/20 text-brand-light px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border border-brand/30 inline-block">
-              {t("Promo.badge")}
-            </span>
-            <h2 className="text-3xl md:text-4xl font-bold text-white">
-              {t("Promo.title")}
-            </h2>
-            <p className="text-gray-300 text-lg">
-              {t("Promo.promoLabel")}{" "}
-              <span className="font-bold text-brand-light">SOFA20</span>
-            </p>
-            <CountdownTimer />
-          </div>
-          <Link
-            href="/#catalog"
-            className="relative z-10 bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-bold transition-all transform hover:scale-105 whitespace-nowrap shadow-lg"
-          >
-            {t("Promo.cta")}
-          </Link>
-        </div>
-      </section>
+      <Banner banners={banners} />
+
+      <NewArrivals products={products} />
+
+      {categories.length > 0 && (
+        <CategorySection
+          categories={categories}
+          title={t("Categories.title")}
+        />
+      )}
 
       {popularProducts.length > 0 && (
         <section
@@ -123,67 +80,24 @@ export default async function Home() {
         </section>
       )}
 
-      {categories.length > 0 && (
-        <section
-          id="categories"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
-        >
-          <h2 className="text-3xl font-bold mb-10 text-center">
-            {t("Categories.title")}
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {categories.slice(0, 4).map((cat, index) => {
-              const image =
-                cat.image ||
-                DEFAULT_CATEGORY_IMAGES[index % DEFAULT_CATEGORY_IMAGES.length];
-              return (
-                <Link
-                  key={cat.id}
-                  href={`/catalog?category=${cat.slug}`}
-                  className="group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300"
-                >
-                  <img
-                    src={image}
-                    alt={cat.name}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <span className="absolute bottom-4 left-4 text-white font-semibold text-xl tracking-wide">
-                    {cat.name}
-                  </span>
-                </Link>
-              );
-            })}
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="flex flex-col items-center justify-between gap-6 rounded-3xl bg-charcoal px-6 py-10 text-center text-white md:flex-row md:px-12 md:text-left">
+          <div>
+            <h2 className="text-2xl font-bold md:text-3xl">
+              {t("Catalog.title")}
+            </h2>
+            <p className="mt-2 text-sm text-gray-300">
+              {t("Hero.subtitle")}
+            </p>
           </div>
-        </section>
-      )}
-
-      {newProducts.length > 0 && (
-        <section
-          id="new-arrivals"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white rounded-3xl my-10 shadow-sm"
-        >
-          <div className="flex justify-between items-end mb-10">
-            <div>
-              <h2 className="text-3xl font-bold mb-2">
-                {t("NewArrivals.title")}
-              </h2>
-              <p className="text-gray-500">{t("NewArrivals.subtitle")}</p>
-            </div>
-            <Link
-              href="/catalog"
-              className="text-brand font-medium hover:text-brand-dark hidden md:block"
-            >
-              {t("NewArrivals.viewAll")}
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {newProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
-      )}
+          <Link
+            href="/catalog"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand px-6 py-3 font-semibold text-charcoal transition hover:opacity-90"
+          >
+            {t("Hero.cta")}
+          </Link>
+        </div>
+      </section>
 
       {products.length > 0 && (
         <section

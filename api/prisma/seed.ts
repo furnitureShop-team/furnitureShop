@@ -278,11 +278,35 @@ try {
           title: 'Furniture for a Cozy Home',
           image: `${assetBase}/banner.png`,
           alt: 'A bright living room with contemporary furniture',
-          link: '/catalog',
+          link: '/catalog/demo-sofa',
           isActive: true,
           sortOrder: 0,
           startsAt: null,
-          endsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
+        }),
+      );
+      await db.banner.upsert(
+        fixture('banner-sale', {
+          title: 'Special Offers on Furniture',
+          image: `${assetBase}/19_wall_tv_console.png`,
+          alt: 'Furniture available at special prices',
+          link: '/catalog/demo-table',
+          isActive: true,
+          sortOrder: 1,
+          startsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
+        }),
+      );
+      await db.banner.upsert(
+        fixture('banner-new', {
+          title: 'Discover Our New Collection',
+          image: `${assetBase}/desk.png`,
+          alt: 'New furniture collection for a modern home',
+          link: '/catalog/demo-desk',
+          isActive: true,
+          sortOrder: 2,
+          startsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
         }),
       );
       await db.banner.upsert(
@@ -292,9 +316,9 @@ try {
           alt: 'Furniture promotion draft',
           link: null,
           isActive: false,
-          sortOrder: 1,
+          sortOrder: 3,
           startsAt: null,
-          endsAt: null,
+          endsAt: '2026-12-31T23:59:59.000Z',
         }),
       );
     },
