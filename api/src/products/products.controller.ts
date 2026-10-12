@@ -10,7 +10,7 @@ import {
   Patch,
   Delete,
   HttpCode,
-  HttpStatus,
+  HttpStatus, Query,
 } from '@nestjs/common';
 
 @Controller('products')
@@ -18,8 +18,13 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  findAll() {
-    return this.productsService.findAll();
+  findAll(
+    @Query('sale') sale?: string,
+    @Query('new') isNew?: string,
+    @Query('hit') hit?: string,
+    @Query('categoryId') categoryId?: string,
+  ) {
+    return this.productsService.findAll({ sale, new: isNew, hit, categoryId });
   }
 
   @Get(':id')

@@ -10,8 +10,19 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
+  findAll(filters?: {
+    sale?: string;
+    new?: string;
+    hit?: string;
+    categoryId?: string;
+  }) {
     return this.prisma.product.findMany({
+      where: {
+        ...(filters?.sale === 'true' && { isSale: true }),
+        ...(filters?.new === 'true' && { isNew: true }),
+        ...(filters?.hit === 'true' && { isHit: true }),
+        ...(filters?.categoryId && { categoryId: filters.categoryId }),
+      },
       include: {
         category: true,
         images: true,
