@@ -65,7 +65,10 @@
     "delivery": "Delivery",
     "free": "Free",
     "total": "Total",
-    "checkout": "Checkout"
+    "checkout": "Checkout",
+    "loading": "Loading your cart…",
+    "loadError": "Unable to load products. Your cart items have been saved.",
+    "retry": "Try again"
   },
   "Empty": {
     "message": "Failed to load data. Make sure the backend is running on port 3001."

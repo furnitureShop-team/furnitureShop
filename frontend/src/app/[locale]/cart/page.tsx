@@ -1,21 +1,70 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useCartStore } from "@/store/useCartStore";
+import { CartItem, useCartHydrated, useCartStore } from "@/store/useCartStore";
 import { CartItemRow } from "@/components/CartItemRow";
 
 export default function CartPage() {
   const t = useTranslations("Cart");
-  const { items, clearCart, getTotalPrice, getTotalCount } = useCartStore();
-  const [mounted, setMounted] = useState(false);
+
+  const {
+    items: entries,
+    products,
+    status,
+    refreshCart,
+    clearCart,
+    getTotalPrice,
+    getTotalCount,
+  } = useCartStore();
+
+  const hydrated = useCartHydrated();
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (hydrated) {
+      void refreshCart();
+    }
+  }, [hydrated, refreshCart]);
 
-  if (!mounted) return null;
+  if (!hydrated) return null;
+
+  if (
+    entries.length > 0 &&
+    (status === "idle" || status === "loading")
+  ) {
+    return (
+      <div
+        className="min-h-[70vh] flex items-center justify-center px-4"
+        role="status"
+      >
+        {t("loading")}
+      </div>
+    );
+  }
+
+  if (entries.length > 0 && status === "error") {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <p role="alert">{t("loadError")}</p>
+
+        <button
+          onClick={() => void refreshCart()}
+          className="bg-brand hover:bg-brand-hover px-6 py-3 rounded-xl"
+        >
+          {t("retry")}
+        </button>
+      </div>
+    );
+  }
+
+  const items: CartItem[] = entries.flatMap((entry) => {
+    const product = products[entry.productId];
+
+    return product
+      ? [{...product, quantity: entry.quantity}]
+      : [];
+  });
 
   const totalPrice = getTotalPrice();
   const totalCount = getTotalCount();
