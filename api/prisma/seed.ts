@@ -53,7 +53,7 @@ try {
           displayName: 'Demo Manager',
           password,
           phone: '+996000000003',
-          role: 'MANAGER',
+          role: 'ADMIN',
           userType: 'INDIVIDUAL',
         }),
       );
@@ -89,15 +89,102 @@ try {
       }
 
       const products = [
-        // name, title, category, price, oldPrice, stock, isNew, isHit, isSale, imageFile
-        ['sofa', 'Warmth Sofa', 'sofas', '32000.00', '38000.00', 8, true, true, true, '02_sofa'],
-        ['bed', 'Quiet Morning Bed', 'beds', '28000.00', null, 4, true, false, false, '01_bed'],
-        ['table', 'Oak Dining Table', 'tables', '12500.00', null, 12, false, true, false, '14_dining_table_set'],
-        ['chair', 'Workday Office Chair', 'chairs', '8900.00', '9900.00', 20, false, false, true, '07_office_chair'],
-        ['desk', 'Focus Desk', 'tables', '16000.00', null, 0, false, false, false, '06_desk'],
-        ['wardrobe', 'Classic Wardrobe', 'home', '45000.00', null, 15, false, false, false, '03_wardrobe'],
-        ['luxury-bed', 'Luxury King Bed', 'beds', '120000.00', '150000.00', 3, true, true, true, '16_bed_frame'],
-        ['office-sofa', 'Executive Office Sofa', 'office', '55000.00', '65000.00', 6, false, true, true, '13_armchair'],
+        [
+          'sofa',
+          'Warmth Sofa',
+          'sofas',
+          '32000.00',
+          '38000.00',
+          8,
+          true,
+          true,
+          true,
+          '02_sofa',
+        ],
+        [
+          'bed',
+          'Quiet Morning Bed',
+          'beds',
+          '28000.00',
+          null,
+          4,
+          true,
+          false,
+          false,
+          '01_bed',
+        ],
+        [
+          'table',
+          'Oak Dining Table',
+          'tables',
+          '12500.00',
+          null,
+          12,
+          false,
+          true,
+          false,
+          '14_dining_table_set',
+        ],
+        [
+          'chair',
+          'Workday Office Chair',
+          'chairs',
+          '8900.00',
+          '9900.00',
+          20,
+          false,
+          false,
+          true,
+          '07_office_chair',
+        ],
+        [
+          'desk',
+          'Focus Desk',
+          'tables',
+          '16000.00',
+          null,
+          0,
+          false,
+          false,
+          false,
+          '06_desk',
+        ],
+        [
+          'wardrobe',
+          'Classic Wardrobe',
+          'home',
+          '45000.00',
+          null,
+          15,
+          false,
+          false,
+          false,
+          '03_wardrobe',
+        ],
+        [
+          'luxury-bed',
+          'Luxury King Bed',
+          'beds',
+          '120000.00',
+          '150000.00',
+          3,
+          true,
+          true,
+          true,
+          '16_bed_frame',
+        ],
+        [
+          'office-sofa',
+          'Executive Office Sofa',
+          'office',
+          '55000.00',
+          '65000.00',
+          6,
+          false,
+          true,
+          true,
+          '13_armchair',
+        ],
       ] as const;
 
       for (const [
@@ -165,10 +252,58 @@ try {
       );
 
       const orders = [
-        ['order-new', 'user', 'NEW', 'COURIER', 'CASH_ON_DELIVERY', 'sofa', 'Warmth Sofa', '32000.00', 1, '500.00', '32500.00'],
-        ['order-processing', null, 'PROCESSING', 'PICKUP', 'MBANK', 'table', 'Oak Dining Table', '12500.00', 1, '0.00', '12500.00'],
-        ['order-delivered', 'company', 'DELIVERED', 'PICKUP', 'BANK_TRANSFER', 'chair', 'Workday Office Chair', '8900.00', 2, '0.00', '17800.00'],
-        ['order-canceled', 'user', 'CANCELED', 'COURIER', 'ELKART', 'bed', 'Quiet Morning Bed', '28000.00', 1, '500.00', '28500.00'],
+        [
+          'order-new',
+          'user',
+          'NEW',
+          'COURIER',
+          'CASH_ON_DELIVERY',
+          'sofa',
+          'Warmth Sofa',
+          '32000.00',
+          1,
+          '500.00',
+          '32500.00',
+        ],
+        [
+          'order-processing',
+          null,
+          'PROCESSING',
+          'PICKUP',
+          'MBANK',
+          'table',
+          'Oak Dining Table',
+          '12500.00',
+          1,
+          '0.00',
+          '12500.00',
+        ],
+        [
+          'order-delivered',
+          'company',
+          'DELIVERED',
+          'PICKUP',
+          'BANK_TRANSFER',
+          'chair',
+          'Workday Office Chair',
+          '8900.00',
+          2,
+          '0.00',
+          '17800.00',
+        ],
+        [
+          'order-canceled',
+          'user',
+          'CANCELED',
+          'COURIER',
+          'ELKART',
+          'bed',
+          'Quiet Morning Bed',
+          '28000.00',
+          1,
+          '500.00',
+          '28500.00',
+        ],
       ] as const;
 
       for (const [
@@ -191,13 +326,20 @@ try {
             deliveryMethod,
             paymentMethod,
             customerName: user === 'company' ? 'Demo Company' : 'Demo Customer',
-            customerPhone: user === 'company' ? '+996000000002' : '+996000000001',
-            customerEmail: user === 'company' ? 'company@example.test' : 'buyer@example.test',
+            customerPhone:
+              user === 'company' ? '+996000000002' : '+996000000001',
+            customerEmail:
+              user === 'company'
+                ? 'company@example.test'
+                : 'buyer@example.test',
             userType: user === 'company' ? 'COMPANY' : 'INDIVIDUAL',
             companyName: user === 'company' ? 'Demo Furniture Company' : null,
             inn: user === 'company' ? '00000000000000' : null,
             okpo: user === 'company' ? '00000000' : null,
-            deliveryAddress: deliveryMethod === 'COURIER' ? '1 Sample Street (do not deliver)' : null,
+            deliveryAddress:
+              deliveryMethod === 'COURIER'
+                ? '1 Sample Street (do not deliver)'
+                : null,
             totalAmount,
             deliveryFee,
             currency: 'KGS',
@@ -217,9 +359,21 @@ try {
       }
 
       const reviews = [
-        ['user', 'chair', 5, 'A comfortable chair with good back support.', true],
+        [
+          'user',
+          'chair',
+          5,
+          'A comfortable chair with good back support.',
+          true,
+        ],
         ['company', 'table', 4, 'Good table, but assembly took time.', true],
-        ['manager', 'sofa', 3, 'Soft sofa, but the color differs from the photo.', false],
+        [
+          'manager',
+          'sofa',
+          3,
+          'Soft sofa, but the color differs from the photo.',
+          false,
+        ],
       ] as const;
 
       for (const [userId, productId, rating, comment, isPublished] of reviews) {
@@ -248,7 +402,7 @@ try {
       ] as const;
 
       for (const [userId, productId] of wishlist) {
-        await db.wishlist.upsert({
+        await (db as any).wishlist.upsert({
           where: {
             userId_productId: {
               userId: id(userId),
@@ -263,25 +417,56 @@ try {
         });
       }
 
+      await db.banner.deleteMany({});
+
+      const now = new Date();
+      function plusDays(days: number, hours = 0): string {
+        return new Date(
+          now.getTime() + (days * 24 + hours) * 60 * 60 * 1000,
+        ).toISOString();
+      }
+
       const banners = [
-        // name, title, imageFile, alt, link, isActive, sortOrder
-        ['banner-home', 'Furniture for a Cozy Home', 'banner', 'Cozy living room', '/catalog/demo-sofa', true, 0],
-        ['banner-sale', 'Special Offers on Furniture', '19_wall_tv_console', 'Special prices', '/catalog/demo-table', true, 1],
-        ['banner-new', 'Discover Our New Collection', '06_desk', 'New collection', '/catalog/demo-desk', true, 2],
-        ['banner-draft', 'Upcoming Promotion', 'banner', 'Draft banner', null, false, 3],
+        {
+          name: 'banner-living',
+          title: 'Furniture for a Cozy Home',
+          image: 'banner',
+          alt: 'Cozy living room sofa',
+          link: '/catalog/demo-sofa',
+          sortOrder: 0,
+          endsAt: plusDays(3, 8),
+        },
+        {
+          name: 'banner-dining',
+          title: 'Natural Wood Dining Spaces',
+          image: 'banner2',
+          alt: 'Warm wooden dining table and chairs',
+          link: '/catalog/demo-table',
+          sortOrder: 1,
+          endsAt: plusDays(1, 14),
+        },
+        {
+          name: 'banner-bedroom',
+          title: 'Serene Bedroom Collection',
+          image: 'banner3',
+          alt: 'Warm minimalist bedroom',
+          link: '/catalog/demo-bed',
+          sortOrder: 2,
+          endsAt: plusDays(5, 4),
+        },
       ] as const;
 
-      for (const [name, title, image, alt, link, isActive, sortOrder] of banners) {
+      for (const item of banners) {
         await db.banner.upsert(
-          fixture(name, {
-            title,
-            image: `${assetBase}/${image}.png`,
-            alt,
-            link,
-            isActive,
-            sortOrder,
+          fixture(item.name, {
+            title: item.title,
+            image: `${assetBase}/${item.image}.png`,
+            alt: item.alt,
+            link: item.link,
+            isActive: true,
+            sortOrder: item.sortOrder,
             startsAt: null,
-            endsAt: '2026-12-31T23:59:59.000Z',
+            endsAt: item.endsAt,
           }),
         );
       }
