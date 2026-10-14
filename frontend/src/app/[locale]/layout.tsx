@@ -1,9 +1,9 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { routing } from "@/i18n/routing";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
+import { isLocale, routing } from "@/i18n/routing";
+import { Header } from "@/widgets/Header/Header";
+import { Footer } from "@/widgets/Footer/Footer";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -19,7 +19,7 @@ export default async function RootLayout({
 }) {
   const { locale } = await params;
 
-  if (!routing.locales.includes(locale as any)) {
+  if (!isLocale(locale)) {
     notFound();
   }
 

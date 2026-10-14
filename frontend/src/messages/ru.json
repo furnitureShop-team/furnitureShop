@@ -84,6 +84,8 @@
   },
   "Nav": {
     "catalog": "Каталог",
+    "newArrivals": "Новинки",
+    "promotions": "Акции",
     "about": "О компании",
     "delivery": "Доставка",
     "contacts": "Контакты",
@@ -96,6 +98,8 @@
     "tagline": "Создаем уют и комфорт в каждом доме с 2010 года.",
     "forCustomers": "Покупателям",
     "catalog": "Каталог",
+    "categories": "Категории",
+    "promotions": "Акции и предложения",
     "delivery": "Доставка и оплата",
     "guarantee": "Гарантия",
     "company": "Компания",

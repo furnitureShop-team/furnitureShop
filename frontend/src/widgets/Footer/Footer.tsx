@@ -38,18 +38,18 @@ export const Footer = () => {
           </h4>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/#catalog" className="hover:text-white transition">
+              <Link href="/catalog" className="hover:text-white transition">
                 {t("catalog")}
               </Link>
             </li>
             <li>
-              <Link href="/#categories" className="hover:text-white transition">
-                Категории
+              <Link href="/catalog" className="hover:text-white transition">
+                {t("categories")}
               </Link>
             </li>
             <li>
-              <Link href="/#promo" className="hover:text-white transition">
-                Акции и предложения
+              <Link href="/catalog?sale=true" className="hover:text-white transition">
+                {t("promotions")}
               </Link>
             </li>
           </ul>
@@ -61,12 +61,12 @@ export const Footer = () => {
           </h4>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/#footer" className="hover:text-white transition">
+              <Link href="/about" className="hover:text-white transition">
                 {t("about")}
               </Link>
             </li>
             <li>
-              <Link href="/#footer" className="hover:text-white transition">
+              <Link href="/contacts" className="hover:text-white transition">
                 {t("contacts")}
               </Link>
             </li>
