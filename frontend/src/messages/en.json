@@ -75,6 +75,8 @@
   },
   "Nav": {
     "catalog": "Catalog",
+    "newArrivals": "New arrivals",
+    "promotions": "Promotions",
     "about": "About",
     "delivery": "Delivery",
     "contacts": "Contacts",
@@ -87,6 +89,8 @@
     "tagline": "Creating coziness and comfort in every home since 2010.",
     "forCustomers": "For customers",
     "catalog": "Catalog",
+    "categories": "Categories",
+    "promotions": "Promotions & deals",
     "delivery": "Delivery & payment",
     "guarantee": "Warranty",
     "company": "Company",

@@ -39,16 +39,16 @@ export const Header = () => {
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
-          <Link href="/#catalog" className="hover:text-brand transition">
+          <Link href="/catalog" className="hover:text-brand transition">
             {t("catalog")}
           </Link>
-          <Link href="/#new-arrivals" className="hover:text-brand transition">
-            Новинки
+          <Link href="/catalog?new=true" className="hover:text-brand transition">
+            {t("newArrivals")}
           </Link>
-          <Link href="/#promo" className="hover:text-brand transition">
-            Акции
+          <Link href="/catalog?sale=true" className="hover:text-brand transition">
+            {t("promotions")}
           </Link>
-          <Link href="/#footer" className="hover:text-brand transition">
+          <Link href="/contacts" className="hover:text-brand transition">
             {t("contacts")}
           </Link>
         </nav>
