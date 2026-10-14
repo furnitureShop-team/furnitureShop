@@ -5,6 +5,7 @@ import { CartItem, useCartStore } from "@/store/useCartStore";
 
 export const CartItemRow = ({ item }: { item: CartItem }) => {
   const t = useTranslations("CartItem");
+  const td = useTranslations("ProductDetails");
   const { updateQuantity, removeFromCart } = useCartStore();
 
   const mainImage =
@@ -43,7 +44,14 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
           </span>
           <button
             onClick={() => updateQuantity(item.id, item.quantity + 1)}
-            className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition"
+            disabled={item.quantity >= item.stock}
+            aria-label={td("increase")}
+            title={
+              item.quantity >= item.stock
+                ? td("cartLimit")
+                : undefined
+            }
+            className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
             +
           </button>
