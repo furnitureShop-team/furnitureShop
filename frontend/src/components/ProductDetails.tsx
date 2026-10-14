@@ -19,7 +19,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
   const addToCart = useCartStore((state) => state.addToCart);
   const cartQuantity = useCartStore(
     (state) =>
-      state.items.find((item) => item.id === product.id)?.quantity ?? 0,
+      state.items.find((item) => item.productId === product.id)?.quantity ?? 0,
   );
 
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
@@ -100,8 +100,9 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
 
   const handleAddToCart = () => {
     const currentQuantity =
-      useCartStore.getState().items.find((item) => item.id === product.id)
-        ?.quantity ?? 0;
+      useCartStore.getState().items.find(
+        (item) => item.productId === product.id,
+      )?.quantity ?? 0;
 
     const amount = Math.min(
       quantity,
