@@ -1,8 +1,14 @@
 import { getRequestConfig } from "next-intl/server";
-import { routing } from "./routing";
+import { routing, type Locale } from "./routing";
 
 export default getRequestConfig(async ({ requestLocale }) => {
-  const locale = (await requestLocale) ?? routing.defaultLocale;
+  const requested = await requestLocale;
+
+  let locale = routing.defaultLocale as Locale;
+
+  if (requested && routing.locales.includes(requested as any)) {
+    locale = requested as Locale;
+  }
 
   return {
     locale,

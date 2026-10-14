@@ -11,7 +11,17 @@ interface ProductCardProps {
 
 export const ProductCard = ({ product }: ProductCardProps) => {
   const t = useTranslations("Product");
+  const td = useTranslations("ProductDetails");
+
   const addToCart = useCartStore((state) => state.addToCart);
+
+  const cartQuantity = useCartStore(
+    (state) =>
+      state.items.find((item) => item.productId === product.id)
+        ?.quantity ?? 0,
+  );
+
+  const stockReached = cartQuantity >= product.stock;
 
   const mainImage =
     product.images.find((img) => img.isMain)?.url ||
@@ -79,10 +89,14 @@ export const ProductCard = ({ product }: ProductCardProps) => {
         </div>
         <button
           onClick={() => addToCart(product)}
-          disabled={product.stock === 0}
+          disabled={product.stock <= 0 || stockReached}
           className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {product.stock === 0 ? t("outOfStock") : t("addToCart")}
+          {product.stock <= 0
+            ? t("outOfStock")
+            : stockReached
+              ? td("cartLimit")
+              : t("addToCart")}
         </button>
       </div>
     </div>
