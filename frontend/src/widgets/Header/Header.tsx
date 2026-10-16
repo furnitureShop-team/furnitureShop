@@ -1,23 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations, useLocale, hasLocale } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
 import { routing } from "@/i18n/routing";
+import { useCartHydrated } from "@/store/useCartHydrated";
 
 export const Header = () => {
   const t = useTranslations("Nav");
   const totalCount = useCartStore((state) => state.getTotalCount());
-  const [mounted, setMounted] = useState(false);
+  const hydrated = useCartHydrated();
 
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
@@ -56,11 +52,12 @@ export const Header = () => {
         <div className="flex items-center gap-4 text-gray-700">
           <select
             value={locale}
-            onChange={(e) =>
-              router.replace(pathname, {
-                locale: e.target.value as "ru" | "ky" | "en",
-              })
-            }
+            onChange={(e) => {
+              const nextLocale = e.target.value;
+              if (hasLocale(routing.locales, nextLocale)) {
+                router.replace(pathname, { locale: nextLocale });
+              }
+            }}
             className="text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand focus:outline-none cursor-pointer"
             aria-label="Language"
           >
@@ -127,7 +124,7 @@ export const Header = () => {
                 d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
               />
             </svg>
-            {mounted && totalCount > 0 && (
+            {hydrated && totalCount > 0 && (
               <span className="absolute -top-2 -right-2 bg-brand text-charcoal text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                 {totalCount}
               </span>
