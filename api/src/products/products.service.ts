@@ -10,18 +10,36 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(filters?: {
+  async findAll(filters?: {
     sale?: string;
     new?: string;
     hit?: string;
-    categoryId?: string;
+    category?: string;
   }) {
+    let categoryIds: string[] | undefined;
+
+    if (filters?.category) {
+      const parent = await this.prisma.category.findUnique({
+        where: { slug: filters.category },
+        select: { id: true },
+      });
+
+      if (parent) {
+        const children = await this.prisma.category.findMany({
+          where: { parentId: parent.id },
+          select: { id: true },
+        });
+
+        categoryIds = [parent.id, ...children.map((c) => c.id)];
+      }
+    }
+
     return this.prisma.product.findMany({
       where: {
         ...(filters?.sale === 'true' && { isSale: true }),
         ...(filters?.new === 'true' && { isNew: true }),
         ...(filters?.hit === 'true' && { isHit: true }),
-        ...(filters?.categoryId && { categoryId: filters.categoryId }),
+        ...(categoryIds && { categoryId: { in: categoryIds } }),
       },
       include: {
         category: true,

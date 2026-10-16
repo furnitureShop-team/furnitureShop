@@ -22,9 +22,9 @@ export class ProductsController {
     @Query('sale') sale?: string,
     @Query('new') isNew?: string,
     @Query('hit') hit?: string,
-    @Query('categoryId') categoryId?: string,
+    @Query('category') category?: string,
   ) {
-    return this.productsService.findAll({ sale, new: isNew, hit, categoryId });
+    return this.productsService.findAll({ sale, new: isNew, hit, category });
   }
 
   @Get(':id')
