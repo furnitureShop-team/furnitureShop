@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module.js';
+import { HttpExceptionFilter } from './../src/common/filters/http-exception.filter.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
@@ -12,14 +13,32 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        forbidNonWhitelisted: true,
+      }),
+    );
+    app.useGlobalFilters(new HttpExceptionFilter());
+
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('/categories (GET) -> returns 200 and an array of categories', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/categories')
+      .expect(200);
+
+    expect(Array.isArray(response.body)).toBe(true);
+  });
+
+  it('/orders (POST) -> returns 400 Bad Request on empty or invalid payload', async () => {
+    await request(app.getHttpServer())
+      .post('/orders')
+      .send({ invalidField: 'unknown' })
+      .expect(400);
   });
 
   afterEach(async () => {
