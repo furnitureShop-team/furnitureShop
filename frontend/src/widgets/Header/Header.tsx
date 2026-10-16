@@ -21,12 +21,12 @@ export const Header = () => {
         <Link href="/" className="flex items-center gap-3">
           <img
             src="/baha_logo_dark.png"
-            alt="Баха"
+            alt={t("brandName")}
             className="h-14 w-14 rounded-full object-cover"
           />
           <div className="flex flex-col leading-tight">
             <span className="text-xl font-extrabold text-gray-900 tracking-tight">
-              Баха
+              {t("brandName")}
             </span>
             <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600">
               {t("logoSubtitle")}
@@ -59,7 +59,7 @@ export const Header = () => {
               }
             }}
             className="text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand focus:outline-none cursor-pointer"
-            aria-label="Language"
+            aria-label={t("language")}
           >
             {routing.locales.map((loc) => (
               <option key={loc} value={loc}>

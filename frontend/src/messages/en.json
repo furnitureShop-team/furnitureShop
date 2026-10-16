@@ -74,6 +74,8 @@
     "message": "Failed to load data. Make sure the backend is running on port 3001."
   },
   "Nav": {
+    "brandName": "Baha",
+    "language": "Language",
     "catalog": "Catalog",
     "newArrivals": "New arrivals",
     "promotions": "Promotions",

@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 
 export const Footer = () => {
   const t = useTranslations("Footer");
+  const tNav = useTranslations("Nav");
 
   return (
     <footer
@@ -14,12 +15,12 @@ export const Footer = () => {
           <Link href="/" className="flex items-center gap-3">
             <img
               src="/baha_logo_dark.png"
-              alt="Баха"
+              alt={tNav("brandName")}
               className="h-14 w-14 rounded-full object-cover"
             />
             <div className="flex flex-col leading-tight">
               <span className="text-xl font-extrabold text-white tracking-tight">
-                Баха
+                {tNav("brandName")}
               </span>
               <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
                 {t("contactsTitle")}
@@ -48,7 +49,10 @@ export const Footer = () => {
               </Link>
             </li>
             <li>
-              <Link href="/catalog?sale=true" className="hover:text-white transition">
+              <Link
+                href="/catalog?sale=true"
+                className="hover:text-white transition"
+              >
                 {t("promotions")}
               </Link>
             </li>
