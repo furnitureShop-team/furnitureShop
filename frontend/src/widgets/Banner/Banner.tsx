@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Banner as BannerData } from "@/types/banner";
 import Countdown from "@/widgets/Banner/Countdown";
@@ -10,6 +11,7 @@ interface BannerProps {
 }
 
 export default function Banner({ banners }: BannerProps) {
+  const t = useTranslations("Banner");
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -32,7 +34,7 @@ export default function Banner({ banners }: BannerProps) {
   return (
     <section
       id="promo"
-      aria-label="Актуальные акции"
+      aria-label={t("actualPromos")}
       className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -62,7 +64,7 @@ export default function Banner({ banners }: BannerProps) {
 
                   {banner.link && (
                     <span className="mt-6 inline-flex rounded-full bg-brand px-6 py-3 font-semibold text-charcoal transition hover:bg-brand-hover">
-                      Смотреть акцию
+                      {t("viewPromo")}
                       <span className="ml-2" aria-hidden="true">
                         →
                       </span>
@@ -104,7 +106,7 @@ export default function Banner({ banners }: BannerProps) {
             <button
               type="button"
               onClick={() => goTo(activeIndex - 1)}
-              aria-label="Предыдущий баннер"
+              aria-label={t("prevBanner")}
               className="absolute left-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-2xl text-white transition hover:bg-black/75 sm:left-5 sm:size-12"
             >
               ‹
@@ -113,7 +115,7 @@ export default function Banner({ banners }: BannerProps) {
             <button
               type="button"
               onClick={() => goTo(activeIndex + 1)}
-              aria-label="Следующий баннер"
+              aria-label={t("nextBanner")}
               className="absolute right-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-2xl text-white transition hover:bg-black/75 sm:right-5 sm:size-12"
             >
               ›
@@ -125,7 +127,7 @@ export default function Banner({ banners }: BannerProps) {
                   key={banner.id}
                   type="button"
                   onClick={() => goTo(index)}
-                  aria-label={`Перейти к баннеру ${index + 1}`}
+                  aria-label={t("goToBanner", { n: index + 1 })}
                   aria-current={index === activeIndex ? "true" : undefined}
                   className={`h-2.5 rounded-full transition-all ${
                     index === activeIndex

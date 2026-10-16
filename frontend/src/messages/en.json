@@ -25,12 +25,23 @@
   },
   "Catalog": {
     "title": "Product catalog",
-    "subtitle": "Choose the perfect furniture for your interior"
+    "subtitle": "Choose the perfect furniture for your interior",
+    "categoryTitle": "Category products",
+    "saleTitle": "Sales",
+    "showAll": "Show full catalog",
+    "emptyCategory": "No products in this category yet.",
+    "emptySale": "No discounted products.",
+    "emptyCatalog": "No products available yet."
   },
   "Product": {
     "addToCart": "Add to cart",
     "outOfStock": "Out of stock",
     "currency": "KGS"
+  },
+  "ProductCard": {
+    "newBadge": "NEW",
+    "addToCart": "Add to cart",
+    "defaultCategory": "Furniture"
   },
   "ProductDetails": {
     "home": "Home",
@@ -71,7 +82,7 @@
     "retry": "Try again"
   },
   "Empty": {
-    "message": "Failed to load data. Make sure the backend is running on port 3001."
+    "message": "Failed to load data. Please try refreshing the page later."
   },
   "Nav": {
     "brandName": "Baha",
@@ -111,5 +122,12 @@
   "CartItem": {
     "perItem": "pcs",
     "remove": "Remove"
+  },
+  "Banner": {
+    "actualPromos": "Current promotions",
+    "viewPromo": "View promo",
+    "prevBanner": "Previous banner",
+    "nextBanner": "Next banner",
+    "goToBanner": "Go to banner {n}"
   }
 }
