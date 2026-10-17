@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
+import { publicProductSelect } from '../products/public-product.select.js';
 
 @Injectable()
 export class OrdersService {
@@ -84,7 +85,9 @@ export class OrdersService {
       include: {
         items: {
           include: {
-            product: true,
+            product: {
+              select: publicProductSelect,
+            },
           },
         },
       },

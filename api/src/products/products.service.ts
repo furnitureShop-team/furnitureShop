@@ -5,6 +5,7 @@ import { UpdateProductDto } from './dto/update-product.dto.js';
 import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { publicProductSelect } from './public-product.select.js';
 
 @Injectable()
 export class ProductsService {
@@ -41,20 +42,14 @@ export class ProductsService {
         ...(filters?.hit === 'true' && { isHit: true }),
         ...(categoryIds && { categoryId: { in: categoryIds } }),
       },
-      include: {
-        category: true,
-        images: true,
-      },
+      select: publicProductSelect,
     });
   }
 
   async findOne(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
-      include: {
-        category: true,
-        images: true,
-      },
+      select: publicProductSelect,
     });
 
     if (!product) {
