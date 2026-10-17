@@ -53,7 +53,7 @@ try {
           displayName: 'Demo Manager',
           password,
           phone: '+996000000003',
-          role: 'ADMIN',
+          role: 'MANAGER',
           userType: 'INDIVIDUAL',
         }),
       );

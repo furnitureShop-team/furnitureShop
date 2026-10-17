@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 
 @Injectable()
 export class OrdersService {
@@ -122,5 +123,15 @@ export class OrdersService {
     }
 
     return order;
+  }
+  async updateStatus(id: string, dto: UpdateOrderStatusDto) {
+    await this.findOne(id);
+
+    return this.prisma.order.update({
+      where: { id },
+      data: {
+        status: dto.status,
+      },
+    });
   }
 }
