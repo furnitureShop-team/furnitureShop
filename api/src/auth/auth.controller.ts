@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { RegisterDto } from './dto/register.dto.js';
 import type { AuthRequest } from './types/auth-request.type.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
-import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/auth';
@@ -23,7 +23,14 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.login(dto.email, dto.password);
+    if (Boolean(dto.email) === Boolean(dto.username)) {
+      throw new BadRequestException('Provide either email or username');
+    }
+
+    const result = await this.authService.login(
+      dto.email ? { email: dto.email } : { username: dto.username },
+      dto.password,
+    );
     this.setRefreshCookie(response, result.refreshToken);
     return {
       accessToken: result.accessToken,

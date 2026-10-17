@@ -4,12 +4,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
+import { publicProductSelect } from '../products/public-product.select.js';
 import { maskAddress, maskEmail, maskName, maskPhone } from "../common/utils/pii.util.js";
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
     const productIds = dto.items.map((item) => item.productId);
@@ -87,7 +87,9 @@ export class OrdersService {
       include: {
         items: {
           include: {
-            product: true,
+            product: {
+              select: publicProductSelect,
+            },
           },
         },
       },
@@ -111,7 +113,7 @@ export class OrdersService {
 
   async findOne(id: string, user?: { id: string; role: Role }) {
     const order = await this.prisma.order.findUnique({
-      where: {id},
+      where: { id },
       include: {
         items: {
           include: {
@@ -146,15 +148,37 @@ export class OrdersService {
     };
   }
 
-  async updateStatus(id: string, dto: UpdateOrderStatusDto) {
-    const order = await this.prisma.order.findUnique({where: {id}});
+  async getPublicConfirmation(id: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        totalAmount: true,
+        items: {
+          select: {
+            productName: true,
+            productSlug: true,
+            unitPrice: true,
+            quantity: true,
+          },
+        },
+      },
+    });
 
     if (!order) {
       throw new ResourceNotFoundException('Order', id);
     }
 
+    return order;
+  }
+
+  async updateStatus(id: string, dto: UpdateOrderStatusDto) {
+    await this.findOne(id);
+
     return this.prisma.order.update({
-      where: {id},
+      where: { id },
       data: {
         status: dto.status,
       },
