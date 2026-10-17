@@ -1,133 +1,83 @@
-# Баха — Furniture Store Frontend
-
-Furniture catalog, product pages, and shopping cart. The interface supports Russian, Kyrgyz, and English.
-
-Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Zustand, next-intl, and Axios.
-
-## Setup
-
-Requires Node.js 20.9+ and npm.
-
-From the project root, open the frontend folder and install dependencies:
-
-```bash
-cd frontend
-npm install
-```
-
-Create a `.env.local` file inside `frontend`:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:3001
-```
-
-This is the store API URL. If omitted, it defaults to `http://localhost:3001`. The API must be running and accessible to load products, categories, and banners.
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Open http://localhost:3000. Russian is the default language.
-
-Restart the development server after changing `.env.local`.
-
-## Commands
-
-- `npm run dev` — start the development server.
-- `npm run lint` — check the code with ESLint.
-- `npm run build` — create a production build.
-- `npm run start` — run the production build after `npm run build`.
-
-## Project Structure
-
-```text
-src/
-├── app/[locale]/   # App Router pages: home, catalog, product, cart
-├── components/     # UI components
-├── widgets/        # Larger page sections
-├── store/          # Zustand cart persisted in localStorage
-├── i18n/           # Language and navigation configuration
-├── messages/       # Translations: ru, ky, en
-├── lib/api.ts      # API requests
-├── axios.ts        # HTTP client configuration
-└── types/          # Data types
-public/             # Static assets and logos
-```
-
-## Frontend Development
-
-Edit pages in `src/app/[locale]`, shared components in `src/components`, and styles in `src/app/globals.css`.
-
-Add new text to all three language files in `src/messages`. Use `Link` from `@/i18n/navigation` to preserve the selected language when navigating.
-
-Add API requests to `src/lib/api.ts` and cart logic to `src/store/useCartStore.ts`.
-
----
-
 # Баха — фронтенд мебельного магазина
 
-Каталог мебели, страницы товаров и корзина. Интерфейс поддерживает русский, кыргызский и английский языки.
+- Каталог, карточки товаров, корзина.
+- Языки: русский, кыргызский, английский.
 
-Стек: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Zustand, next-intl и Axios.
+## Быстрый запуск
 
-## Установка и запуск
+- `cd frontend`
+- `npm ci`
+- Создать `.env.local`:
+- `NEXT_PUBLIC_API_URL=http://localhost:3001`
+- `npm run dev`
 
-Требуются Node.js 20.9+ и npm.
+- Сайт: `http://localhost:3000` (открыть `/ru`, `/ky` или `/en`).
+- API должен быть запущен на `http://localhost:3001`.
 
-Из корня проекта перейдите в папку фронтенда и установите зависимости:
+## Требования
 
-```bash
-cd frontend
-npm install
-```
+- Node.js >= 22.18
+- npm
 
-Создайте файл `.env.local` в папке `frontend`:
+## Стек
 
-```env
-NEXT_PUBLIC_API_URL=http://localhost:3001
-```
+- Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Zustand, next-intl, Axios.
 
-Это адрес API магазина. Если переменная не задана, используется `http://localhost:3001`. Для загрузки товаров, категорий и баннеров API должен быть запущен и доступен по этому адресу.
+## Переменные окружения (.env.local)
 
-Запустите сервер разработки:
+- `NEXT_PUBLIC_API_URL` — URL бэкенда (по умолчанию `http://localhost:3001`).
+- `.env.local` не коммитится (в `.gitignore`). После изменения — перезапустить сервер.
 
-```bash
-npm run dev
-```
+## Скрипты
 
-Откройте http://localhost:3000. По умолчанию используется русский язык.
+- `npm run dev` — Запуск dev-сервера с hot-reload.
+- `npm run build` — Сборка для production.
+- `npm run start` — Запуск прод-сборки (после build).
+- `npm run lint` — Проверка кода ESLint.
 
-После изменения `.env.local` перезапустите сервер разработки.
+## Структура
 
-## Команды
-
-- `npm run dev` — запуск для разработки.
-- `npm run lint` — проверка кода ESLint.
-- `npm run build` — сборка для production.
-- `npm run start` — запуск готовой сборки после `npm run build`.
-
-## Структура проекта
-
-```text
-src/
-├── app/[locale]/   # Страницы App Router: главная, каталог, товар, корзина
-├── components/     # Компоненты интерфейса
-├── widgets/        # Крупные блоки страниц
-├── store/          # Корзина на Zustand с сохранением в localStorage
-├── i18n/           # Настройка языков и навигации
-├── messages/       # Переводы: ru, ky, en
-├── lib/api.ts      # Запросы к API
-├── axios.ts        # Настройка HTTP-клиента
-└── types/          # Типы данных
-public/             # Статические файлы и логотипы
-```
+- `src/app/[locale]/` — Страницы.
+- `src/components/` — UI-компоненты.
+- `src/widgets/` — Крупные блоки.
+- `src/store/` — Zustand.
+- `useCartStore.ts` — Корзина (localStorage).
+- `useCartHydrated.ts` — Хук гидратации.
+- `src/i18n/` — Языки.
+- `routing.ts`, `request.ts`, `navigation.ts`.
+- `src/messages/` — ru.json, ky.json, en.json.
+- `src/lib/api.ts` — Запросы к API.
+- `src/lib/format.ts` — usePriceFormatter.
+- `src/types/` — product, category, banner.
+- `src/axios.ts` — HTTP-клиент.
+- `src/proxy.ts` — Middleware локализации.
+- `public/` — Логотип и статика.
 
 ## Работа с фронтендом
 
-Страницы редактируются в `src/app/[locale]`, общие компоненты — в `src/components`, стили — в `src/app/globals.css`.
+**Страницы:**
+- `src/app/[locale]/page.tsx` — Главная.
+- `src/app/[locale]/catalog/page.tsx` — Каталог.
+- `src/app/[locale]/catalog/[id]/page.tsx` — Карточка.
+- `src/app/[locale]/cart/page.tsx` — Корзина.
 
-Новые тексты добавляйте в файлы всех трёх языков в `src/messages`. Для переходов между страницами используйте `Link` из `@/i18n/navigation`, чтобы сохранять выбранный язык.
+**Локализация:**
+- Тексты — в `src/messages/ru.json`, `ky.json`, `en.json`.
+- При добавлении нового текста — добавьте ключ во все три файла.
+- Иначе при переключении языка будет ошибка `MISSING_MESSAGE`.
+- Для навигации — `Link` из `@/i18n/navigation` (сохраняет язык).
 
-Запросы к серверу добавляйте в `src/lib/api.ts`, логику корзины — в `src/store/useCartStore.ts`.
+**API (`src/lib/api.ts`):**
+- `getProducts(filters?)` — принимает `sale`, `new`, `hit`, `category`.
+- `getProductById(id)`.
+- `getCategories()`.
+- `getActiveBanners()`.
+
+**Формат цены (`src/lib/format.ts` — `usePriceFormatter`):**
+- `ru` / `ky` → `28 000 сом`.
+- `en` → `KGS 28,000`.
+- Почему вручную валюту: Chrome не знает валюту `ky` → fallback на `en`. Ручная валюта решает проблему Hydration.
+
+**Корзина:**
+- `useCartStore.ts` — Zustand + `localStorage`.
+- `useCartHydrated.ts` — хук гидратации (без сдвига макета).
