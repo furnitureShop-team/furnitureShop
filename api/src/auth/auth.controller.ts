@@ -1,0 +1,81 @@
+import { LoginDto } from './dto/login.dto.js';
+import { AuthService } from './auth.service.js';
+import type { Request, Response } from 'express';
+import { RegisterDto } from './dto/register.dto.js';
+import type { AuthRequest } from './types/auth-request.type.js';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
+
+const REFRESH_COOKIE = 'refresh_token';
+const REFRESH_COOKIE_PATH = '/auth';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  @Post('login')
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.login(dto.email, dto.password);
+    this.setRefreshCookie(response, result.refreshToken);
+    return {
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      user: result.user,
+    };
+  }
+
+  @Post('refresh')
+  async refresh(
+    @Req() request: Request,
+  ) {
+    const result = await this.authService.refresh(this.readRefreshCookie(request));
+    return result;
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@Req() request: AuthRequest) {
+    return this.authService.getCurrentUser(request.user!.id);
+  }
+
+  private readRefreshCookie(request: Request): string | undefined {
+    const cookieHeader = request.headers.cookie;
+    if (!cookieHeader) return undefined;
+
+    const entry = cookieHeader
+      .split(';')
+      .map((value) => value.trim())
+      .find((value) => value.startsWith(`${REFRESH_COOKIE}=`));
+    if (!entry) return undefined;
+
+    try {
+      return decodeURIComponent(entry.slice(REFRESH_COOKIE.length + 1));
+    } catch {
+      return undefined;
+    }
+  }
+
+  private setRefreshCookie(response: Response, token: string) {
+    const configuredExpiry = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
+    const match = configuredExpiry.match(/^(\d+)(s|m|h|d)$/);
+    const maxAge = match
+      ? Number(match[1]) * ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[match[2] as 's' | 'm' | 'h' | 'd']
+      : undefined;
+
+    response.cookie(REFRESH_COOKIE, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: REFRESH_COOKIE_PATH,
+      ...(maxAge && { maxAge }),
+    });
+  }
+}

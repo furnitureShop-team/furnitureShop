@@ -8,7 +8,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 
 async function bootstrap() {
-  if (existsSync('.env')) loadEnvFile('.env');
+  if (process.env.NODE_ENV !== 'production' && existsSync('.env.example')) {
+    loadEnvFile('.env.example');
+  }
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.enableCors({
