@@ -1,4 +1,5 @@
 import { ProductsService } from './products.service.js';
+import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import {
@@ -24,13 +25,8 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  findAll(
-    @Query('sale') sale?: string,
-    @Query('new') isNew?: string,
-    @Query('hit') hit?: string,
-    @Query('category') category?: string,
-  ) {
-    return this.productsService.findAll({ sale, new: isNew, hit, category });
+  findAll(@Query() query: FindProductsDto) {
+    return this.productsService.findAll(query);
   }
 
   @Get(':id')

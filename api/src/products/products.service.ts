@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
@@ -11,36 +12,18 @@ import { publicProductSelect } from './public-product.select.js';
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(filters?: {
-    sale?: string;
-    new?: string;
-    hit?: string;
-    category?: string;
-  }) {
-    let categoryIds: string[] | undefined;
-
-    if (filters?.category) {
-      const parent = await this.prisma.category.findUnique({
-        where: { slug: filters.category },
-        select: { id: true },
-      });
-
-      if (parent) {
-        const children = await this.prisma.category.findMany({
-          where: { parentId: parent.id },
-          select: { id: true },
-        });
-
-        categoryIds = [parent.id, ...children.map((c) => c.id)];
-      }
-    }
-
+  async findAll(filters: FindProductsDto = {}) {
     return this.prisma.product.findMany({
       where: {
-        ...(filters?.sale === 'true' && { isSale: true }),
-        ...(filters?.new === 'true' && { isNew: true }),
-        ...(filters?.hit === 'true' && { isHit: true }),
-        ...(categoryIds && { categoryId: { in: categoryIds } }),
+        ...(filters.sale !== undefined && { isSale: filters.sale === 'true' }),
+        ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
+        ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
+        ...(filters.categoryId && {
+          OR: [
+            { categoryId: filters.categoryId },
+            { category: { parentId: filters.categoryId } },
+          ],
+        }),
       },
       select: publicProductSelect,
     });
