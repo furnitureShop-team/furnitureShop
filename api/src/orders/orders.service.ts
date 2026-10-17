@@ -124,6 +124,33 @@ export class OrdersService {
 
     return order;
   }
+
+  async getPublicConfirmation(id: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        totalAmount: true,
+        items: {
+          select: {
+            productName: true,
+            productSlug: true,
+            unitPrice: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new ResourceNotFoundException('Order', id);
+    }
+
+    return order;
+  }
+
   async updateStatus(id: string, dto: UpdateOrderStatusDto) {
     await this.findOne(id);
 

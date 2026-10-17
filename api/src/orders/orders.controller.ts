@@ -31,6 +31,11 @@ export class OrdersController {
     return this.ordersService.findAll();
   }
 
+  @Get(':id/confirmation')
+  getPublicConfirmation(@Param('id') id: string) {
+    return this.ordersService.getPublicConfirmation(id);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.MANAGER, Role.ADMIN)
