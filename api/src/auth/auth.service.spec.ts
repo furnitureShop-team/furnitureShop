@@ -9,6 +9,7 @@ describe('AuthService', () => {
   const usersService = {
     create: vi.fn(),
     findByEmail: vi.fn(),
+    findByUsername: vi.fn(),
     findPublicById: vi.fn(),
     findAuthIdentity: vi.fn(),
   };
@@ -71,7 +72,7 @@ describe('AuthService', () => {
     jwtService.sign.mockReturnValue('access-token');
     jwtService.signAsync.mockResolvedValue('refresh-token');
 
-    const result = await service.login(' PERSON@EXAMPLE.COM ', password);
+    const result = await service.login({ email: ' PERSON@EXAMPLE.COM ' }, password);
 
     expect(usersService.findByEmail).toHaveBeenCalledWith('person@example.com');
     expect(result).toEqual({

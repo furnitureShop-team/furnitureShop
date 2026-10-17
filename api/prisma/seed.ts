@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { scryptSync } from 'node:crypto';
+import bcrypt from 'bcrypt';
 
 if (process.env.NODE_ENV === 'production') {
   throw new Error('Demo fixtures cannot be populated in production mode!');
@@ -12,6 +13,7 @@ const assetBase = (
 ).replace(/\/$/, '');
 const id = (name: string): string => `demo-${name}`;
 const password = `scrypt:demo-fixtures:${scryptSync('DemoOnly-2026!', 'demo-fixtures', 64).toString('hex')}`;
+const adminPassword = await bcrypt.hash('1234', 12);
 
 function fixture<const T extends object>(name: string, data: T) {
   const key = id(name);
@@ -62,7 +64,7 @@ try {
           email: 'admin@example.test',
           username: 'demo_admin',
           displayName: 'Demo Admin',
-          password,
+          password: adminPassword,
           phone: '+996000000004',
           role: 'ADMIN',
           userType: 'INDIVIDUAL',

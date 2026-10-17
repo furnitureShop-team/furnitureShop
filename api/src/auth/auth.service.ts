@@ -50,15 +50,19 @@ export class AuthService {
     });
   }
 
-  async login(emailInput: string, password: string) {
+  async login(identifier: { email?: string; username?: string }, password: string) {
     if (Buffer.byteLength(password, 'utf8') > 72) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email/username or password');
     }
-    const user = await this.usersService.findByEmail(emailInput.trim().toLowerCase());
+    const user = identifier.email
+      ? await this.usersService.findByEmail(identifier.email.trim().toLowerCase())
+      : identifier.username
+        ? await this.usersService.findByUsername(identifier.username.trim())
+        : null;
     const validPassword = user ? await bcrypt.compare(password, user.password) : false;
 
     if (!user || !validPassword) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email/username or password');
     }
 
     return {
