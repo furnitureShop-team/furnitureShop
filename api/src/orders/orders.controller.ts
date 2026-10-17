@@ -4,7 +4,7 @@ import {
   Get,
   Param,
   Patch,
-  Post,
+  Post, Req,
   UseGuards,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
@@ -14,14 +14,18 @@ import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
+import { OptionalJwtAuthGuard } from "../common/guards/optional-jwt-auth.guard.js";
+import type { AuthRequest } from '../auth/types/auth-request.type.js';
 
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(private readonly ordersService: OrdersService) {
+  }
 
   @Post()
-  create(@Body() dto: CreateOrderDto) {
-    return this.ordersService.create(dto);
+  @UseGuards(OptionalJwtAuthGuard)
+  create(@Body() dto: CreateOrderDto, @Req() req: AuthRequest) {
+    return this.ordersService.create(dto, req.user);
   }
 
   @Get()
@@ -32,10 +36,9 @@ export class OrdersController {
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.ADMIN)
-  findOne(@Param('id') id: string) {
-    return this.ordersService.findOne(id);
+  @UseGuards(OptionalJwtAuthGuard)
+  findOne(@Param('id') id: string, @Req() req: AuthRequest) {
+    return this.ordersService.findOne(id, req.user);
   }
 
   @Patch(':id')

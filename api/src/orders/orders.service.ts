@@ -1,15 +1,17 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
+import { maskAddress, maskEmail, maskName, maskPhone } from "../common/utils/pii.util.js";
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {
+  }
 
-  async create(dto: CreateOrderDto) {
+  async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
     const productIds = dto.items.map((item) => item.productId);
     const uniqueProductIds = new Set(productIds);
 
@@ -69,6 +71,7 @@ export class OrdersService {
 
     return this.prisma.order.create({
       data: {
+        userId: user?.id ?? null,
         customerName: dto.customerName,
         customerPhone: dto.customerPhone,
         customerEmail: dto.customerEmail,
@@ -106,9 +109,9 @@ export class OrdersService {
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, user?: { id: string; role: Role }) {
     const order = await this.prisma.order.findUnique({
-      where: { id },
+      where: {id},
       include: {
         items: {
           include: {
@@ -122,13 +125,36 @@ export class OrdersService {
       throw new ResourceNotFoundException('Order', id);
     }
 
-    return order;
+    const isStaff = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
+    const isOwner = !!user && order.userId === user.id;
+
+    if (isStaff || isOwner) {
+      return order;
+    }
+
+    return {
+      ...order,
+      userId: null,
+      customerName: maskName(order.customerName),
+      customerPhone: maskPhone(order.customerPhone),
+      customerEmail: maskEmail(order.customerEmail),
+      deliveryAddress: maskAddress(order.deliveryAddress),
+      companyName: order.companyName ? '***' : null,
+      inn: order.inn ? '***' : null,
+      okpo: order.okpo ? '***' : null,
+      comment: null,
+    };
   }
+
   async updateStatus(id: string, dto: UpdateOrderStatusDto) {
-    await this.findOne(id);
+    const order = await this.prisma.order.findUnique({where: {id}});
+
+    if (!order) {
+      throw new ResourceNotFoundException('Order', id);
+    }
 
     return this.prisma.order.update({
-      where: { id },
+      where: {id},
       data: {
         status: dto.status,
       },
