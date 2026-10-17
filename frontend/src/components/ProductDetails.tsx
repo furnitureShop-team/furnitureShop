@@ -2,19 +2,20 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
+import { usePriceFormatter } from "@/lib/format";
 import type { Product } from "@/types/product";
 
 interface ProductDetailsProps {
   product: Product;
 }
 
-export const ProductDetails = ({product}: ProductDetailsProps) => {
+export const ProductDetails = ({ product }: ProductDetailsProps) => {
   const t = useTranslations("ProductDetails");
   const tp = useTranslations("Product");
-  const locale = useLocale();
+  const formatPrice = usePriceFormatter();
 
   const addToCart = useCartStore((state) => state.addToCart);
   const cartQuantity = useCartStore(
@@ -45,15 +46,13 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
   const price = Number(product.price);
   const oldPrice = product.oldPrice ? Number(product.oldPrice) : 0;
   const hasDiscount = oldPrice > price;
-  const discountPercent = hasDiscount ? Math.round((1 - price / oldPrice) * 100) : 0;
+  const discountPercent = hasDiscount
+    ? Math.round((1 - price / oldPrice) * 100)
+    : 0;
 
   const inStock = product.stock > 0;
   const remaining = Math.max(0, product.stock - cartQuantity);
   const selectedQuantity = Math.min(quantity, remaining);
-
-  const currency = product.currency === "KGS" ? tp("currency") : product.currency;
-
-  const formatPrice = (value: number) => `${value.toLocaleString(locale)} ${currency}`;
 
   const labels: Record<string, string> = {
     material: t("material"),
@@ -112,7 +111,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
     if (amount === 0) return;
 
     addToCart(product, amount);
-    setMessage(t("addedToCart", {count: amount}));
+    setMessage(t("addedToCart", { count: amount }));
   };
 
   return (
@@ -125,14 +124,11 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
           {t("home")}
         </Link>
         <span aria-hidden="true">/</span>
-        <Link href="/#catalog" className="hover:text-brand-dark">
+        <Link href="/catalog" className="hover:text-brand-dark">
           {t("catalog")}
         </Link>
         <span aria-hidden="true">/</span>
-        <span
-          aria-current="page"
-          className="text-charcoal break-words"
-        >
+        <span aria-current="page" className="text-charcoal break-words">
           {product.name}
         </span>
       </nav>
@@ -164,7 +160,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
                 <button
                   key={image.id}
                   type="button"
-                  aria-label={t("showImage", {number: index + 1})}
+                  aria-label={t("showImage", { number: index + 1 })}
                   aria-pressed={selectedImage?.id === image.id}
                   onClick={() => setSelectedImageId(image.id)}
                   className={`relative w-20 h-20 rounded-xl overflow-hidden bg-white border-2 transition ${
@@ -241,7 +237,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
             }`}
           >
             {inStock
-              ? t("inStock", {count: product.stock})
+              ? t("inStock", { count: product.stock })
               : tp("outOfStock")}
           </p>
 
@@ -298,10 +294,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
             </button>
           </div>
 
-          <p
-            role="status"
-            className="min-h-6 mt-3 text-sm text-green-700"
-          >
+          <p role="status" className="min-h-6 mt-3 text-sm text-green-700">
             {message}
           </p>
         </div>
@@ -311,9 +304,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 mt-12 pt-10 border-t border-gray-200">
           {product.description?.trim() && (
             <div>
-              <h2 className="text-2xl font-bold mb-5">
-                {t("description")}
-              </h2>
+              <h2 className="text-2xl font-bold mb-5">{t("description")}</h2>
               <p className="text-gray-600 leading-relaxed whitespace-pre-line break-words">
                 {product.description}
               </p>
@@ -331,9 +322,7 @@ export const ProductDetails = ({product}: ProductDetailsProps) => {
                     key={item.key}
                     className="grid grid-cols-2 gap-4 py-3 border-b border-gray-200"
                   >
-                    <dt className="text-gray-500 break-words">
-                      {item.label}
-                    </dt>
+                    <dt className="text-gray-500 break-words">{item.label}</dt>
                     <dd className="text-charcoal font-medium text-right break-words">
                       {item.value}
                     </dd>

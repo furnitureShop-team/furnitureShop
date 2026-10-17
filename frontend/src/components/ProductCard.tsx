@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
+import { usePriceFormatter } from "@/lib/format";
 import type { Product } from "@/types/product";
 
 interface ProductCardProps {
@@ -12,6 +13,8 @@ interface ProductCardProps {
 export const ProductCard = ({ product }: ProductCardProps) => {
   const t = useTranslations("Product");
   const td = useTranslations("ProductDetails");
+  const tc = useTranslations("ProductCard");
+  const formatPrice = usePriceFormatter();
 
   const addToCart = useCartStore((state) => state.addToCart);
 
@@ -49,7 +52,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           <div className="absolute top-3 left-3 flex flex-col gap-1">
             {product.isNew && (
               <span className="bg-brand text-charcoal text-[10px] font-bold px-2 py-1 rounded shadow">
-                NEW
+                {tc("newBadge")}
               </span>
             )}
             {hasDiscount && (
@@ -70,21 +73,25 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             {product.category.name}
           </p>
         )}
-        <p className={`mt-2 text-xs font-medium ${product.stock > 0 ? "text-green-700" : "text-red-600"}`}>
+        <p
+          className={`mt-2 text-xs font-medium ${
+            product.stock > 0 ? "text-green-700" : "text-red-600"
+          }`}
+        >
           {product.stock > 0
-            ? `В наличии: ${product.stock} шт.`
-            : "Нет в наличии"}
+            ? td("inStock", { count: product.stock })
+            : t("outOfStock")}
         </p>
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-gray-50 pt-3">
         <div className="flex flex-col">
           {hasDiscount && oldPrice && (
             <span className="text-xs text-gray-400 line-through">
-              {oldPrice.toLocaleString("ru-RU")} {t("currency")}
+              {formatPrice(oldPrice)}
             </span>
           )}
           <span className="font-bold text-charcoal text-lg">
-            {price.toLocaleString("ru-RU")} {t("currency")}
+            {formatPrice(price)}
           </span>
         </div>
         <button

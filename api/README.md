@@ -1,102 +1,186 @@
-# Backend интернет-магазина мебели
+# Backend — интернет-магазин мебели «Баха»
 
-Backend проекта создан на NestJS и TypeScript. Сейчас это начальная основа приложения. PostgreSQL, ORM, миграции, авторизация и модули магазина будут добавляться отдельными задачами.
+- Backend на NestJS + TypeScript + Prisma + PostgreSQL.
 
+## Быстрый запуск
 
-Напишу инструкцию на русском, на англ можно будет потом перевести )
+- `cd api`
+- `npm ci`
+- `cp .env.example .env`
+- Заполнить `DATABASE_URL` в `.env`
+- `npm run db:deploy`
+- `npm run db:generate`
+- `npm run db:seed`
+- `npm run start:dev`
 
-Откройте Консоль в папке `api` проекта. Например, из корневой папки проекта выполните:
+- API: `http://localhost:3001`
+- Статика: `http://localhost:3001/static/demo/sofa.png`
 
-```powershell
-cd api
-```
+## Требования
 
-## Первый запуск
+- Node.js >= 22.18
+- npm
+- PostgreSQL 18
 
-1. Установите зависимости проекта:
+## Переменные окружения (.env)
 
-   ```powershell
-   npm run db:deploy
-   npm run db:generate
-   npm run db:seed
-   npm run start:dev
-   ```
+- `PORT` — Порт сервера (по умолчанию `3001`).
+- `DATABASE_URL` — Строка подключения PostgreSQL.
+- `DEMO_ASSET_BASE_URL` — Базовый URL для картинок фикстур.
+- `.env` читается при запуске через `loadEnvFile` в `main.ts`. После изменения — перезапустить сервер.
 
-   API: http://localhost:3001. Картинки: http://localhost:3001/static/demo/sofa.png. Backend читает `.env` при запуске; после его изменения перезапустите сервер. Переменные, уже заданные в терминале, имеют приоритет.
+## Работа с базой данных
 
-7. Для frontend откройте второй терминал из корня проекта:
+**Первый запуск на чистой базе:**
+- `npm run db:deploy` — применить все миграции.
+- `npm run db:generate` — сгенерировать Prisma Client.
+- `npm run db:seed` — заполнить тестовыми данными.
 
-   ```powershell
-   cd frontend
-   npm ci
-   npm run dev
-   ```
+**Изменение схемы (новая миграция):**
+- 1. Откройте `prisma/schema.prisma`.
+- 2. Внесите изменения.
+- 3. Создайте и примените миграцию: `npm run db:migrate -- --name describe_your_change`
+- `db:migrate` — создаёт новую папку миграции в `prisma/migrations/` и применяет её. Обновляет Prisma Client.
+- 4. Проверьте SQL в `prisma/migrations/.../migration.sql`. Убедитесь, что нет потери данных (`DROP COLUMN`, `DROP TABLE`).
+- 5. Перезапустите сервер: `npm run start:dev`
 
-3. Откройте в браузере http://localhost:3000. Остановить сервер можно сочетанием `Ctrl+C` в терминале.
+**Посмотреть SQL без применения:**
+- `npx prisma migrate dev --create-only --name describe_your_change`
 
-Файл `.env.example` — безопасный пример настроек для следующих этапов. Чтение `.env` приложением пока не подключено. Для временного изменения порта в PowerShell задайте переменную перед запуском:
+**Применение существующих миграций:**
+- `npm run db:deploy` — Применяет только уже существующие миграции. Безопасно для продакшена.
 
-```powershell
-cd api
-npm ci
-npm run db:deploy
-npm run db:generate
-npm run start:dev
-```
+**Проверка состояния миграций:**
+- `npx prisma migrate status` — Покажет: какие миграции применены, какие — нет.
 
-Настоящие секреты храните только в локальном `.env` - создадите его сами
+**Reset базы (только для разработки):**
+- `npx prisma migrate reset` — Удаляет всю БД, создаёт заново, применяет все миграции, запускает seed. ВНИМАНИЕ: Все данные теряются.
 
-## Как начинать каждую задачу в отдельной ветке
+**Prisma Studio (визуальный редактор БД):**
+- `npm run db:studio` — Открывает веб-интерфейс на `http://localhost:5555`. Можно просматривать и редактировать данные.
 
-## Изменение моделей
+**Фикстуры (seed) создают:**
+- `Users` — 4
+- `Categories` — 7
+- `Products` — 8
+- `ProductImages` — 10
+- `Orders` — 4
+- `OrderItems` — 4
+- `Reviews` — 3
+- `Wishlist` — 3
+- `Banners` — 4
+- После изменения `seed.ts` — просто запустите `db:seed` снова. Он идемпотентный (`upsert`) — не создаёт дубликаты.
 
-В корне репозитория сначала проверьте `git status`, затем создайте ветку от актуальной командной основной ветки (в текущем репозитории — `master`):
+**Правила работы с миграциями:**
+- Не редактируйте применённые миграции.
+- Не используйте `db push`.
+- Не используйте `migrate reset` на продакшене.
+- Коммитьте `schema.prisma` и новые папки миграций вместе.
 
-```powershell
-git switch -c feature/your-task
-cd api
-```
+## Скрипты
 
-Измените `prisma/schema.prisma`, затем:
+- `npm run start:dev` — Запуск в dev-режиме (watch).
+- `npm run start:prod` — Запуск прод-сборки (`dist/main`).
+- `npm run build` — Сборка NestJS в `dist/`.
+- `npm run format` — Форматирование Prettier.
+- `npm run lint` — Проверка oxlint.
+- `npm test` — Запуск vitest.
+- `npm run db:generate` — Сгенерировать Prisma Client.
+- `npm run db:migrate -- --name ...` — Создать новую миграцию.
+- `npm run db:deploy` — Применить все миграции.
+- `npm run db:seed` — Заполнить БД фикстурами.
+- `npm run db:studio` — Открыть Prisma Studio.
 
-```powershell
-npm run db:migrate -- --name describe_change
-npm run db:generate
-npm run build
-npm run lint
-npm test
-```
+## Модели
 
-`db:migrate` создаёт новую миграцию и применяет её к вашей локальной базе. `db:deploy` только применяет уже сохранённые миграции, поэтому подходит новому разработчику и не требует shadow database. Не редактируйте уже применённые миграции. Коммитьте схему и новые папки миграций вместе. Не заменяйте историю миграций командой `db push`: SQL CHECK-ограничения не описаны в Prisma-схеме. `migrate reset` удаляет данные — для обычного запуска он не нужен.
+- `User` — Физлицо или компания. Роли: USER / MANAGER / ADMIN. `password` — хеш.
+- `Category` — Дерево категорий. `slug` уникален. `parentId` — подкатегории.
+- `Product` — Каталог. Цены в KGS. Флаги `isNew`, `isHit`, `isSale`.
+- `ProductImage` — Медиа (IMAGE / VIDEO / PDF). `isMain` — главное фото.
+- `Order` — Заказ. Статус, оплата, доставка. Гостевой — `userId = null`.
+- `OrderItem` — Позиция. Снимок `productName`, `productSlug`, `unitPrice`.
+- `Review` — Отзыв. `@@unique([userId, productId])`.
+- `Banner` — Баннер с расписанием показа.
+- `Wishlist` — Избранное. `@@unique([userId, productId])`.
 
-## Модели и принятые правила
+## API Endpoints
 
-| Модель | Назначение |
-| --- | --- |
-| User | Аккаунт физлица или компании. `password` хранит хеш, не открытый пароль. |
-| Category | Дерево категорий; товар принадлежит одной категории. Добавлен индекс `parentId`. |
-| Product | Каталог, Decimal-цены в KGS, остаток и признаки новинки/хита/скидки. |
-| ProductImage | Медиа товара; существующее название сохранено, хотя `type` допускает также видео и PDF. |
-| Order | Заказ, статус, способ оплаты/доставки, снимок контактов и реквизитов, итоговая сумма. Допускается гостевой заказ. |
-| OrderItem | Позиция заказа с количеством и снимком названия, slug и цены. Изменение каталога не меняет историю. |
-| Review | Один отзыв пользователя на товар, оценка 1–5. По умолчанию скрыт до модерации. |
-| Banner | Изображение, ссылка, порядок, активность и необязательный период показа. |
+**Products:**
+- `GET /products` — Все товары.
+- `GET /products?sale=true` — Со скидкой.
+- `GET /products?new=true` — Новинки.
+- `GET /products?hit=true` — Хиты.
+- `GET /products?category=sofas` — Товары категории (с подкатегориями).
+- `GET /products/:id` — По id или slug.
+- `POST /products` — Создать.
+- `PATCH /products/:id` — Обновить.
+- `DELETE /products/:id` — Удалить (204).
 
-`Order` и `OrderItem` нужны для продаж. `Review` нужен при наличии отзывов, `Banner` — для управления промоблоками из админки. Если эти функции не войдут в первую версию, таблицы могут оставаться пустыми. Все четыре модели добавлены по запросу.
+**Categories:**
+- `GET /categories` — Все категории.
+- `GET /categories/:id` — Одна.
+- `POST /categories` — Создать.
+- `PATCH /categories/:id` — Обновить.
+- `DELETE /categories/:id` — Удалить (204).
 
-Связи существующих моделей корректны: удаление категории с товарами запрещено, удаление родительской категории оставляет дочерние без родителя, удаление товара удаляет его медиа. Заказы сохраняются при удалении пользователя; позиции сохраняются при удалении товара, связь с ним становится `null`. Удаление заказа удаляет его позиции. Отзывы удаляются вместе с пользователем или товаром.
+**Orders:**
+- `POST /orders` — Создать заказ.
+- `GET /orders` — Все заказы.
+- `GET /orders/:id` — Один заказ.
 
-Новая SQL-миграция ограничивает рейтинг 1–5, количество позиции > 0, цену позиции >= 0, неотрицательную доставку, итог >= доставки и корректный интервал баннера.
+**Banners:**
+- `GET /banners` — Активные баннеры.
 
+## Формат ошибок
 
-Скрипт `prisma/seed.ts` создаёт 2 пользователя, 5 категорий, 5 товаров, 5 изображений, 3 заказа с 3 позициями, 2 отзыва и 2 баннера. Есть товар без остатка, скидки, гостевой заказ, заказ компании, опубликованный и скрытый отзывы, активный баннер и черновик.
+- `HttpExceptionFilter` возвращает единый JSON:
+- `statusCode` — HTTP-код (например, 404).
+- `message` — Текст ошибки.
+- `path` — URL запроса.
+- `timestamp` — Время (ISO).
+- Пример: `{ "statusCode": 404, "message": "...", "path": "/products/abc", "timestamp": "..." }`
 
+## Работа с задачами
 
-```powershell
-npx nest g res products --no-spec
-npx nest g module orders
-npx nest g service orders --no-spec
-npx nest g controller orders --no-spec
-```
+- `git switch -c feature/task-name`
+- `cd api`
+- После изменения `schema.prisma`:
+- `npm run db:migrate -- --name describe_change`
+- `npm run db:generate`
+- `npm run build`
+- `npm run lint`
+- `npm test`
+- 
+## TASK-16
 
 Для ресурса выберите REST API. Сгенерированный класс entity не создаёт таблицу: источником структуры базы остаётся Prisma-схема.
+
+## Проверка доступа по ролям
+
+Для запуска нужен JWT_SECRET в локальном .env.
+
+Публичные маршруты:
+- GET /products
+- GET /products/:id
+- GET /categories
+- GET /categories/:id
+- GET /banners
+- POST /orders
+
+MANAGER и ADMIN:
+- GET /orders
+- GET /orders/:id
+- PATCH /orders/:id — изменение статуса
+
+Только ADMIN:
+- POST/PATCH/DELETE товаров, категорий и баннеров
+
+Без токена защищённые маршруты возвращают 401.
+При недостаточных правах — 403.
+
+Роль пользователя читается из базы данных по sub проверенного JWT.
+Передача role в теле запроса не изменяет права.
+
+Регистрация и обновление профиля пока не реализованы.
+Проверку запрета изменения роли через эти маршруты нужно выполнить
+при подключении модуля регистрации и профиля.

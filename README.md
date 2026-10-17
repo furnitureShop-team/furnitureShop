@@ -1,0 +1,85 @@
+# Баха — интернет-магазин мебели
+
+- Интернет-магазин мебели для дома и офиса (B2C + B2B).
+- Интерфейс поддерживает русский, кыргызский и английский языки.
+
+## Быстрый запуск
+
+**Backend:**
+- `cd api`
+- `npm ci`
+- `cp .env.example .env`
+- Заполнить `DATABASE_URL` в `.env`
+- `npm run db:deploy`
+- `npm run db:generate`
+- `npm run db:seed`
+- `npm run start:dev`
+
+**Frontend:**
+- `cd frontend`
+- `npm ci`
+- Создать `.env.local` с `NEXT_PUBLIC_API_URL=http://localhost:3001`
+- `npm run dev`
+
+## Требования
+
+- Node.js >= 22.18
+- npm
+- PostgreSQL 18
+
+## Технологический стек
+
+**Backend:**
+- NestJS — фреймворк для Node.js
+- Prisma — ORM для PostgreSQL
+- PostgreSQL 18 — база данных
+
+**Frontend:**
+- Next.js 16 (App Router) — React-фреймворк
+- Tailwind CSS 4 — стили
+- next-intl — локализация (ru, ky, en)
+- Zustand — стейт-менеджер (корзина)
+- Axios — HTTP-клиент
+
+## Структура проекта
+
+- `furnitureShop/`
+- `├── api/` — NestJS backend
+- `└── frontend/` — Next.js frontend
+
+## Подробная инструкция
+
+**1. Клонировать репозиторий**
+- `git clone https://github.com/furnitureShop-team/furnitureShop.git`
+- `cd furnitureShop`
+
+**2. Настройка Backend**
+- `cd api`
+- `npm ci` — чистая установка зависимостей строго по `package-lock.json`.
+- `cp .env.example .env` — копирует пример `.env`. Заполните `DATABASE_URL`. Не коммитится.
+- `npm run db:deploy` — применяет все существующие миграции к базе.
+- `npm run db:generate` — генерирует Prisma Client из схемы.
+- `npm run db:seed` — заполняет БД тестовыми данными (фикстуры).
+- `npm run start:dev` — запускает NestJS в dev-режиме. API: `http://localhost:3001`.
+
+**3. Настройка Frontend (второй терминал)**
+- `cd frontend`
+- `npm ci` — чистая установка зависимостей фронтенда.
+- Создайте файл `.env.local` в папке `frontend`:
+- `NEXT_PUBLIC_API_URL=http://localhost:3001` — URL бэкенда. Переменные с `NEXT_PUBLIC_` доступны в браузере. Не коммитится.
+- `npm run dev` — запускает Next.js. Сайт: `http://localhost:3000`.
+
+## Полезные команды
+
+- `npm ci` — Чистая установка по `package-lock.json`.
+- `npm install` — Установка + обновление `package-lock.json`.
+- `npm run lint` — Проверка кода линтером.
+- `npm run build` — Сборка для production.
+- `npm test` — Запуск тестов.
+- `npm run format` — Форматирование Prettier (только api).
+
+## Работа с задачами
+
+- Каждая задача — в отдельной ветке от `dev`.
+- `git switch -c feature/task-name`
+- После завершения — Pull Request `feature/...` → `dev`.

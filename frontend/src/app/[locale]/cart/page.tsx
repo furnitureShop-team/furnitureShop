@@ -5,9 +5,11 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { CartItem, useCartHydrated, useCartStore } from "@/store/useCartStore";
 import { CartItemRow } from "@/components/CartItemRow";
+import { usePriceFormatter } from "@/lib/format";
 
 export default function CartPage() {
   const t = useTranslations("Cart");
+  const formatPrice = usePriceFormatter();
 
   const {
     items: entries,
@@ -27,7 +29,17 @@ export default function CartPage() {
     }
   }, [hydrated, refreshCart]);
 
-  if (!hydrated) return null;
+  if (!hydrated) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center">
+        <div
+          className="w-12 h-12 border-4 border-brand border-t-transparent rounded-full animate-spin"
+          role="status"
+          aria-label="Loading cart"
+        />
+      </div>
+    );
+  }
 
   if (
     entries.length > 0 &&
@@ -62,7 +74,7 @@ export default function CartPage() {
     const product = products[entry.productId];
 
     return product
-      ? [{...product, quantity: entry.quantity}]
+      ? [{ ...product, quantity: entry.quantity }]
       : [];
   });
 
@@ -80,7 +92,7 @@ export default function CartPage() {
         </h1>
         <p className="text-gray-500 mb-8 max-w-md">{t("emptyText")}</p>
         <Link
-          href="/#catalog"
+          href="/catalog"
           className="bg-brand hover:bg-brand-hover text-charcoal font-medium px-8 py-3.5 rounded-full transition shadow-lg"
         >
           {t("emptyCta")}
@@ -125,7 +137,7 @@ export default function CartPage() {
                   {t("items")} ({totalCount}):
                 </span>
                 <span className="font-semibold text-charcoal">
-                  {totalPrice.toLocaleString("ru-RU")} сом
+                  {formatPrice(totalPrice)}
                 </span>
               </div>
               <div className="flex justify-between text-gray-600">
@@ -142,7 +154,7 @@ export default function CartPage() {
                   {t("total")}:
                 </span>
                 <span className="text-2xl font-bold text-brand-dark">
-                  {totalPrice.toLocaleString("ru-RU")} сом
+                  {formatPrice(totalPrice)}
                 </span>
               </div>
             </div>

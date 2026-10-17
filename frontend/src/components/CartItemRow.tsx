@@ -2,10 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { CartItem, useCartStore } from "@/store/useCartStore";
+import { usePriceFormatter } from "@/lib/format";
 
 export const CartItemRow = ({ item }: { item: CartItem }) => {
   const t = useTranslations("CartItem");
   const td = useTranslations("ProductDetails");
+  const formatPrice = usePriceFormatter();
   const { updateQuantity, removeFromCart } = useCartStore();
 
   const mainImage =
@@ -26,7 +28,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         <div>
           <h4 className="font-semibold text-charcoal text-base">{item.name}</h4>
           <p className="text-xs text-gray-400 mt-0.5">
-            {numPrice.toLocaleString("ru-RU")} сом / {t("perItem")}
+            {formatPrice(numPrice)} / {t("perItem")}
           </p>
         </div>
       </div>
@@ -46,11 +48,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
             onClick={() => updateQuantity(item.id, item.quantity + 1)}
             disabled={item.quantity >= item.stock}
             aria-label={td("increase")}
-            title={
-              item.quantity >= item.stock
-                ? td("cartLimit")
-                : undefined
-            }
+            title={item.quantity >= item.stock ? td("cartLimit") : undefined}
             className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
             +
@@ -58,7 +56,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         </div>
 
         <span className="font-bold text-charcoal min-w-[100px] text-right">
-          {(numPrice * item.quantity).toLocaleString("ru-RU")} сом
+          {formatPrice(numPrice * item.quantity)}
         </span>
 
         <button

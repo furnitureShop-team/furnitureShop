@@ -10,8 +10,14 @@ import {
   Patch,
   Delete,
   HttpCode,
-  HttpStatus, Query,
+  HttpStatus,
+  Query,
+  UseGuards,
 } from '@nestjs/common';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../common/guards/roles.guard.js';
+import { Roles } from '../common/decorators/roles.decorator.js';
+import { Role } from '@prisma/client';
 
 @Controller('products')
 export class ProductsController {
@@ -22,9 +28,9 @@ export class ProductsController {
     @Query('sale') sale?: string,
     @Query('new') isNew?: string,
     @Query('hit') hit?: string,
-    @Query('categoryId') categoryId?: string,
+    @Query('category') category?: string,
   ) {
-    return this.productsService.findAll({ sale, new: isNew, hit, categoryId });
+    return this.productsService.findAll({ sale, new: isNew, hit, category });
   }
 
   @Get(':id')
@@ -32,16 +38,20 @@ export class ProductsController {
     return this.productsService.findOne(id);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   @Post()
   create(@Body() dto: CreateProductDto) {
     return this.productsService.create(dto);
   }
-
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
     return this.productsService.update(id, dto);
   }
-
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id') id: string) {
