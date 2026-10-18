@@ -3,7 +3,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
-import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { publicProductSelect } from './public-product.select.js';
@@ -15,6 +14,7 @@ export class ProductsService {
   async findAll(filters: FindProductsDto = {}) {
     return this.prisma.product.findMany({
       where: {
+        isActive: true,
         ...(filters.sale !== undefined && { isSale: filters.sale === 'true' }),
         ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
         ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
@@ -30,8 +30,11 @@ export class ProductsService {
   }
 
   async findOne(id: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id },
+    const product = await this.prisma.product.findFirst({
+      where: {
+        id,
+        isActive: true,
+      },
       select: publicProductSelect,
     });
 
@@ -73,6 +76,7 @@ export class ProductsService {
         isNew: dto.isNew,
         isHit: dto.isHit,
         isSale: dto.isSale,
+        isActive: true,
         category: {
           connect: { id: dto.categoryId },
         },
@@ -142,16 +146,12 @@ export class ProductsService {
       throw new ResourceNotFoundException('Product', id);
     }
 
-    const orderItemsCount = await this.prisma.orderItem.count({
-      where: { productId: id },
-    });
-
-    if (orderItemsCount > 0) {
-      throw new ResourceInUseException('Product', 'orders');
-    }
-
-    await this.prisma.product.delete({
+    // Мягкое удаление: переводим в неактивный статус без удаления записей из БД
+    return this.prisma.product.update({
       where: { id },
+      data: {
+        isActive: false,
+      },
     });
   }
 }
