@@ -462,7 +462,7 @@ try {
         await db.banner.upsert(
           fixture(item.name, {
             title: item.title,
-            image: `${assetBase}/${item.image}.png`,
+            image: `${assetBase}/${item.image}.webp`,
             alt: item.alt,
             link: item.link,
             isActive: true,
