@@ -41,7 +41,7 @@ const getErrorMessage = (error: unknown): string => {
   return "Authentication request failed";
 };
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   accessToken: null,
   isLoading: false,
@@ -87,6 +87,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   restoreSession: async () => {
+    if (get().isInitialized || get().isLoading) {
+      return;
+    }
+
     set({
       isLoading: true,
       error: null,
