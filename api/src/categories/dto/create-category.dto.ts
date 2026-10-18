@@ -6,6 +6,7 @@ import {
   IsString,
   MaxLength,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateCategoryDto {
@@ -34,7 +35,8 @@ export class CreateCategoryDto {
   segment?: CategorySegment;
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsString({ message: 'Parent ID must be a string' })
   @IsNotEmpty({ message: 'Parent ID cannot be empty' })
-  parentId?: string;
+  parentId?: string | null;
 }
