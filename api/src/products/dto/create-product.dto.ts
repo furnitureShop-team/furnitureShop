@@ -38,7 +38,6 @@ export class CreateProductDto {
     { maxDecimalPlaces: 2 },
     { message: 'Product price must be a number with up to 2 decimal places' },
   )
-  @Min(0, { message: 'Product price must be greater than or equal to 0' })
   @IsPositive()
   @Max(99_999_999.99, {
     message: 'Product price must not exceed 99999999.99',
@@ -50,7 +49,6 @@ export class CreateProductDto {
     { maxDecimalPlaces: 2 },
     { message: 'Old price must be a number with up to 2 decimal places' },
   )
-  @Min(0, { message: 'Old price must be greater than or equal to 0' })
   @IsPositive()
   @Max(99_999_999.99, {
     message: 'Product old price must not exceed 99999999.99',
@@ -62,7 +60,6 @@ export class CreateProductDto {
     { maxDecimalPlaces: 2 },
     { message: 'Wholesale price must be a number with up to 2 decimal places' },
   )
-  @Min(0, { message: 'Wholesale price must be greater than or equal to 0' })
   @IsPositive()
   @Max(99_999_999.99, {
     message: 'Product Wholesale price must not exceed 99999999.99',

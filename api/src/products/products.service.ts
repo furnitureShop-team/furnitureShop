@@ -25,6 +25,7 @@ export class ProductsService {
           ],
         }),
       },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       select: publicProductSelect,
     });
   }

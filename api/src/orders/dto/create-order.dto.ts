@@ -23,7 +23,7 @@ export class CreateOrderItemDto {
   @IsInt()
   @Min(1, { message: 'Quantity must be greater than or equal to 1' })
   @Max(99_999_999, {
-    message: 'Stock must not exceed 99999999',
+    message: 'Quantity must not exceed 99999999',
   })
   quantity: number;
 }

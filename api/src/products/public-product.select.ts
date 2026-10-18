@@ -17,5 +17,7 @@ export const publicProductSelect = {
   createdAt: true,
   updatedAt: true,
   category: true,
-  images: true,
+  images: {
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+  },
 } satisfies Prisma.ProductSelect;
