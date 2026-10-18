@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client';
-import { scryptSync } from 'node:crypto';
 import bcrypt from 'bcrypt';
 
 if (process.env.NODE_ENV === 'production') {
@@ -12,7 +11,7 @@ const assetBase = (
   `http://localhost:${process.env.PORT || 3001}/static/demo`
 ).replace(/\/$/, '');
 const id = (name: string): string => `demo-${name}`;
-const password = `scrypt:demo-fixtures:${scryptSync('DemoOnly-2026!', 'demo-fixtures', 64).toString('hex')}`;
+const password = await bcrypt.hash('DemoOnly-2026!', 12);
 const adminPassword = await bcrypt.hash('1234', 12);
 
 function fixture<const T extends object>(name: string, data: T) {
