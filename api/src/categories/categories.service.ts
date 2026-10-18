@@ -16,9 +16,12 @@ export class CategoriesService {
 
   findAll() {
     return this.prisma.category.findMany({
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       include: {
         parent: true,
-        children: true,
+        children: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        },
       },
     });
   }
@@ -28,7 +31,9 @@ export class CategoriesService {
       where: { id },
       include: {
         parent: true,
-        children: true,
+        children: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        },
       },
     });
 
