@@ -204,5 +204,24 @@
     "saveError": "Failed to save product",
     "productLoadError": "Failed to load product",
     "loadingProduct": "Loading product..."
+  },
+  "AdminProductImages": {
+    "title": "Product images",
+    "description": "Upload images, manage their order and select the main image",
+    "upload": "Upload",
+    "uploading": "Uploading...",
+    "uploadError": "Failed to upload image",
+    "fileTooLarge": "Image size must not exceed 5 MB",
+    "empty": "This product has no images yet",
+    "preview": "Product image",
+    "main": "Main",
+    "sortOrder": "Order",
+    "save": "Save",
+    "saveError": "Failed to save image data",
+    "setMain": "Set as main",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "deleteConfirm": "Delete this image?",
+    "deleteError": "Failed to delete image"
   }
 }

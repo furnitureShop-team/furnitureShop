@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getAdminProduct, type AdminProduct } from "@/lib/adminProductsApi";
 import AdminProductForm from "@/widgets/AdminProductForm/AdminProductForm";
+import AdminProductImages from "@/widgets/AdminProductImages/AdminProductImages";
 
 export default function EditProductPage() {
   const t = useTranslations("AdminProducts");
@@ -54,7 +55,13 @@ export default function EditProductPage() {
         {t("editProduct")}
       </h1>
 
-      <AdminProductForm product={product} />
+      <>
+        <AdminProductForm product={product} />
+        <AdminProductImages
+          productId={product.id}
+          initialImages={product.images ?? []}
+        />
+      </>
     </div>
   );
 }

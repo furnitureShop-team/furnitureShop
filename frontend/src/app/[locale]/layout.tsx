@@ -2,10 +2,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { isLocale, routing } from "@/i18n/routing";
-import { Header } from "@/widgets/Header/Header";
-import { Footer } from "@/widgets/Footer/Footer";
 import "../globals.css";
 import AuthProvider from "@/providers/AuthProvider";
+import SiteLayout from "@/providers/SiteLayout";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -32,7 +31,9 @@ export default async function RootLayout({
       <body className="bg-bone text-charcoal antialiased flex flex-col min-h-screen">
         <NextIntlClientProvider messages={messages}>
           <AuthProvider>
-            {children}
+            <SiteLayout>
+              {children}
+            </SiteLayout>
           </AuthProvider>
         </NextIntlClientProvider>
       </body>

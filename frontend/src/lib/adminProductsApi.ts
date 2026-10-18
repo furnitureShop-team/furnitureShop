@@ -10,7 +10,11 @@ export interface AdminProductImage {
   id: string;
   url: string;
   alt: string | null;
+  isMain: boolean;
   sortOrder: number;
+  type: "IMAGE" | "VIDEO";
+  productId: string;
+  createdAt: string;
 }
 
 export interface AdminProduct {
@@ -100,4 +104,52 @@ export const updateAdminProduct = async (
   );
 
   return response.data;
+};
+
+export interface UpdateProductImagePayload {
+  alt?: string;
+  isMain?: boolean;
+  sortOrder?: number;
+}
+
+export const uploadAdminProductImage = async (
+  productId: string,
+  file: File,
+) => {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const response = await axiosApi.post<AdminProductImage>(
+    `/products/${productId}/images`,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    },
+  );
+
+  return response.data;
+};
+
+export const updateAdminProductImage = async (
+  productId: string,
+  imageId: string,
+  payload: UpdateProductImagePayload,
+) => {
+  const response = await axiosApi.patch<AdminProductImage>(
+    `/products/${productId}/images/${imageId}`,
+    payload,
+  );
+
+  return response.data;
+};
+
+export const deleteAdminProductImage = async (
+  productId: string,
+  imageId: string,
+) => {
+  await axiosApi.delete(
+    `/products/${productId}/images/${imageId}`,
+  );
 };
