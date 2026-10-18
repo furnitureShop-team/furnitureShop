@@ -144,5 +144,25 @@
     "welcome": "Welcome, {name}",
     "dashboardPlaceholder": "The management panel is ready for further setup.",
     "role": "Role: {role}"
+  },
+  "AdminOrders": {
+    "title": "Orders",
+    "description": "View orders and manage their statuses",
+    "loading": "Loading orders...",
+    "empty": "There are no orders yet",
+    "refresh": "Refresh",
+    "loadError": "Failed to load orders",
+    "updateError": "Failed to update order status",
+    "order": "Order",
+    "customer": "Customer",
+    "date": "Date",
+    "total": "Total",
+    "status": "Status",
+    "statuses": {
+      "NEW": "New",
+      "PROCESSING": "Processing",
+      "DELIVERED": "Delivered",
+      "CANCELED": "Canceled"
+    }
   }
 }
