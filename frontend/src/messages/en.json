@@ -129,5 +129,20 @@
     "prevBanner": "Previous banner",
     "nextBanner": "Next banner",
     "goToBanner": "Go to banner {n}"
+  },
+  "AdminAuth": {
+    "panel": "Management panel",
+    "title": "Staff sign in",
+    "description": "Sign in to access store management",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in...",
+    "accessDenied": "You do not have access to the management panel",
+    "checkingSession": "Checking session...",
+    "dashboard": "Admin panel",
+    "welcome": "Welcome, {name}",
+    "dashboardPlaceholder": "The management panel is ready for further setup.",
+    "role": "Role: {role}"
   }
 }

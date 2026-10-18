@@ -129,5 +129,20 @@
     "prevBanner": "Мурунку баннер",
     "nextBanner": "Кийинки баннер",
     "goToBanner": "{n}-баннерге өтүү"
+  },
+  "AdminAuth": {
+    "panel": "Башкаруу панели",
+    "title": "Кызматкерлер үчүн кирүү",
+    "description": "Дүкөндү башкаруу үчүн системага кириңиз",
+    "email": "Email",
+    "password": "Сырсөз",
+    "signIn": "Кирүү",
+    "signingIn": "Кирүүдө...",
+    "accessDenied": "Башкаруу панелине кирүүгө укугуңуз жок",
+    "checkingSession": "Сессия текшерилүүдө...",
+    "dashboard": "Админ-панель",
+    "welcome": "Кош келиңиз, {name}",
+    "dashboardPlaceholder": "Башкаруу панели кийинки жөндөөлөргө даяр.",
+    "role": "Роль: {role}"
   }
 }
