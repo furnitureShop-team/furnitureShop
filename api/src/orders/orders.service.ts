@@ -1,11 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { OrderStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import { maskAddress, maskEmail, maskName, maskPhone } from "../common/utils/pii.util.js";
+import {
+  maskAddress,
+  maskEmail,
+  maskName,
+  maskPhone,
+} from '../common/utils/pii.util.js';
 
 @Injectable()
 export class OrdersService {
@@ -27,72 +32,89 @@ export class OrdersService {
       );
     }
 
-    const products = await this.prisma.product.findMany({
-      where: {
-        id: {
-          in: productIds,
-        },
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      for (const item of dto.items) {
+        const product = await tx.product.findUnique({
+          where: { id: item.productId },
+        });
 
-    const productsMap = new Map(
-      products.map((product) => [product.id, product]),
-    );
+        if (!product) {
+          throw new ResourceNotFoundException('Product', item.productId);
+        }
 
-    for (const item of dto.items) {
-      const product = productsMap.get(item.productId);
+        const updateResult = await tx.product.updateMany({
+          where: {
+            id: item.productId,
+            stock: {
+              gte: item.quantity,
+            },
+          },
+          data: {
+            stock: {
+              decrement: item.quantity,
+            },
+          },
+        });
 
-      if (!product) {
-        throw new ResourceNotFoundException('Product', item.productId);
+        if (updateResult.count === 0) {
+          throw new BadRequestException(
+            `Not enough stock for product "${product.name}"`,
+          );
+        }
       }
 
-      if (item.quantity > product.stock) {
-        throw new BadRequestException(
-          `Not enough stock for product "${product.name}"`,
-        );
-      }
-    }
-
-    let totalAmount = new Prisma.Decimal(0);
-
-    const orderItems = dto.items.map((item) => {
-      const product = productsMap.get(item.productId)!;
-
-      totalAmount = totalAmount.plus(product.price.mul(item.quantity));
-
-      return {
-        productId: product.id,
-        productName: product.name,
-        productSlug: product.slug,
-        unitPrice: product.price,
-        quantity: item.quantity,
-      };
-    });
-
-    return this.prisma.order.create({
-      data: {
-        userId: user?.id ?? null,
-        customerName: dto.customerName,
-        customerPhone: dto.customerPhone,
-        customerEmail: dto.customerEmail,
-        paymentMethod: dto.paymentMethod,
-        deliveryMethod: dto.deliveryMethod,
-        deliveryAddress: dto.deliveryAddress,
-        comment: dto.comment,
-        totalAmount,
-        items: {
-          create: orderItems,
+      const products = await tx.product.findMany({
+        where: {
+          id: {
+            in: productIds,
+          },
         },
-      },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: publicProductSelect,
+      });
+
+      const productsMap = new Map(
+        products.map((product) => [product.id, product]),
+      );
+
+      let totalAmount = new Prisma.Decimal(0);
+
+      const orderItems = dto.items.map((item) => {
+        const product = productsMap.get(item.productId)!;
+        totalAmount = totalAmount.plus(product.price.mul(item.quantity));
+
+        return {
+          productId: product.id,
+          productName: product.name,
+          productSlug: product.slug,
+          unitPrice: product.price,
+          quantity: item.quantity,
+        };
+      });
+
+      return tx.order.create({
+        data: {
+          userId: user?.id ?? null,
+          customerName: dto.customerName,
+          customerPhone: dto.customerPhone,
+          customerEmail: dto.customerEmail,
+          paymentMethod: dto.paymentMethod,
+          deliveryMethod: dto.deliveryMethod,
+          deliveryAddress: dto.deliveryAddress,
+          comment: dto.comment,
+          totalAmount,
+          items: {
+            create: orderItems,
+          },
+        },
+        include: {
+          items: {
+            include: {
+              product: {
+                select: publicProductSelect,
+              },
             },
           },
         },
-      },
+      });
     });
   }
 
@@ -175,7 +197,43 @@ export class OrdersService {
   }
 
   async updateStatus(id: string, dto: UpdateOrderStatusDto) {
-    await this.findOne(id);
+    const existingOrder = await this.prisma.order.findUnique({
+      where: { id },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!existingOrder) {
+      throw new ResourceNotFoundException('Order', id);
+    }
+
+    if (
+      dto.status === OrderStatus.CANCELED &&
+      existingOrder.status !== OrderStatus.CANCELED
+    ) {
+      return this.prisma.$transaction(async (tx) => {
+        for (const item of existingOrder.items) {
+          if (item.productId) {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: {
+                stock: {
+                  increment: item.quantity,
+                },
+              },
+            });
+          }
+        }
+
+        return tx.order.update({
+          where: { id },
+          data: {
+            status: dto.status,
+          },
+        });
+      });
+    }
 
     return this.prisma.order.update({
       where: { id },

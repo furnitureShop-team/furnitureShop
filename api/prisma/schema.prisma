@@ -53,18 +53,19 @@ model Product {
   slug            String         @unique
   description     String?
 
-  price           Decimal        @db.Decimal(10, 2) // текущая
-  oldPrice        Decimal?       @db.Decimal(10, 2) // старая
-  wholesalePrice  Decimal?       @db.Decimal(10, 2) // оптовая
+  price           Decimal        @db.Decimal(10, 2)
+  oldPrice        Decimal?       @db.Decimal(10, 2)
+  wholesalePrice  Decimal?       @db.Decimal(10, 2)
   currency        String         @default("KGS")
 
-  stock           Int            @default(0) // количество на складе
+  stock           Int            @default(0)
 
   characteristics Json?
 
-  isNew           Boolean        @default(false) // новинка
-  isHit           Boolean        @default(false) // хит продаж
-  isSale          Boolean        @default(false) // акция
+  isNew           Boolean        @default(false)
+  isHit           Boolean        @default(false)
+  isSale          Boolean        @default(false)
+  isActive        Boolean        @default(true) // <--- Добавили поле Soft Delete
 
   categoryId      String
   category        Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -79,6 +80,7 @@ model Product {
 
   @@index([categoryId])
   @@index([isNew, isHit, isSale])
+  @@index([isActive])
 }
 
 // галерея товара
