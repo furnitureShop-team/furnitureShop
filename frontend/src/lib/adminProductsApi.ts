@@ -18,6 +18,7 @@ export interface AdminProduct {
   name: string;
   slug: string;
   description: string | null;
+  characteristics: Record<string, unknown> | null;
 
   price: string;
   oldPrice: string | null;
@@ -50,4 +51,53 @@ export const deleteAdminProduct = async (
   productId: string,
 ) => {
   await axiosApi.delete(`/products/${productId}`);
+};
+
+export interface AdminProductPayload {
+  name: string;
+  slug: string;
+  description?: string;
+  price: number;
+  oldPrice?: number | null;
+  wholesalePrice?: number | null;
+  currency: string;
+  stock: number;
+  characteristics?: Record<string, unknown>;
+  isNew: boolean;
+  isHit: boolean;
+  isSale: boolean;
+  categoryId: string;
+}
+
+export const getAdminProduct = async (
+  productId: string,
+) => {
+  const response = await axiosApi.get<AdminProduct>(
+    `/products/${productId}`,
+  );
+
+  return response.data;
+};
+
+export const createAdminProduct = async (
+  payload: AdminProductPayload,
+) => {
+  const response = await axiosApi.post<AdminProduct>(
+    "/products",
+    payload,
+  );
+
+  return response.data;
+};
+
+export const updateAdminProduct = async (
+  productId: string,
+  payload: AdminProductPayload,
+) => {
+  const response = await axiosApi.patch<AdminProduct>(
+    `/products/${productId}`,
+    payload,
+  );
+
+  return response.data;
 };

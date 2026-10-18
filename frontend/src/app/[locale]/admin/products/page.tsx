@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { deleteAdminProduct, getAdminProducts, type AdminProduct } from "@/lib/adminProductsApi";
+import { Link } from "@/i18n/navigation";
 
 const formatPrice = (
   value: string,
@@ -119,14 +120,22 @@ export default function AdminProductsPage() {
             {t("description")}
           </p>
         </div>
+        <div className="flex gap-3">
+          <Link
+            href="/admin/products/new"
+            className="rounded-xl bg-gray-300 px-4 py-2 text-sm font-medium text-dark"
+          >
+            {t("create")}
+          </Link>
 
-        <button
-          type="button"
-          onClick={() => void loadProducts()}
-          className="self-start rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
-        >
-          {t("refresh")}
-        </button>
+          <button
+            type="button"
+            onClick={() => void loadProducts()}
+            className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700"
+          >
+            {t("refresh")}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -232,19 +241,19 @@ export default function AdminProductsPage() {
                       {product.isNew && (
                         <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
                             NEW
-                          </span>
+                        </span>
                       )}
 
                       {product.isHit && (
                         <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
                             HIT
-                          </span>
+                        </span>
                       )}
 
                       {product.isSale && (
                         <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
                             SALE
-                          </span>
+                        </span>
                       )}
 
                       {!product.isNew &&
@@ -252,12 +261,18 @@ export default function AdminProductsPage() {
                         !product.isSale && (
                           <span className="text-xs text-gray-400">
                               —
-                            </span>
+                          </span>
                         )}
                     </div>
                   </td>
 
                   <td className="whitespace-nowrap px-5 py-4 text-right">
+                    <Link
+                      href={`/admin/products/${product.id}/edit`}
+                      className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                    >
+                      {t("edit")}
+                    </Link>
                     <button
                       type="button"
                       disabled={
