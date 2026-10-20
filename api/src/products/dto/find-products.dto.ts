@@ -16,4 +16,8 @@ export class FindProductsDto {
   @IsOptional()
   @IsString({ message: 'categoryId must be a string' })
   categoryId?: string;
+
+  @IsOptional()
+  @IsString({ message: 'categorySlug must be a string' })
+  categorySlug?: string;
 }

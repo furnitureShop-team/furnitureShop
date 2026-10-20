@@ -11,8 +11,10 @@ const assetBase = (
   `http://localhost:${process.env.PORT || 3001}/static/demo`
 ).replace(/\/$/, '');
 const id = (name: string): string => `demo-${name}`;
-const password = await bcrypt.hash('DemoOnly-2026!', 12);
+
+const userPassword = await bcrypt.hash('1234', 12);
 const adminPassword = await bcrypt.hash('1234', 12);
+const managerPassword = await bcrypt.hash('DemoOnly-2026!', 12);
 
 function fixture<const T extends object>(name: string, data: T) {
   const key = id(name);
@@ -27,7 +29,7 @@ try {
           email: 'buyer@example.test',
           username: 'demo_buyer',
           displayName: 'Demo Customer',
-          password,
+          password: userPassword,
           phone: '+996000000001',
           role: 'USER',
           userType: 'INDIVIDUAL',
@@ -38,7 +40,7 @@ try {
           email: 'company@example.test',
           username: 'demo_company',
           displayName: 'Demo Company',
-          password,
+          password: userPassword,
           phone: '+996000000002',
           role: 'USER',
           userType: 'COMPANY',
@@ -52,9 +54,9 @@ try {
           email: 'manager@example.test',
           username: 'demo_manager',
           displayName: 'Demo Manager',
-          password,
+          password: managerPassword,
           phone: '+996000000003',
-          role: 'MANAGER',
+          role: 'ADMIN', // В БД поддерживаются только USER и ADMIN
           userType: 'INDIVIDUAL',
         }),
       );
