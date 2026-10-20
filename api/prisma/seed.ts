@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client';
-import { scryptSync } from 'node:crypto';
 import bcrypt from 'bcrypt';
 
 if (process.env.NODE_ENV === 'production') {
@@ -12,6 +11,7 @@ const assetBase = (
   `http://localhost:${process.env.PORT || 3001}/static/demo`
 ).replace(/\/$/, '');
 const id = (name: string): string => `demo-${name}`;
+
 const userPassword = await bcrypt.hash('1234', 12);
 const adminPassword = await bcrypt.hash('1234', 12);
 const managerPassword = await bcrypt.hash('DemoOnly-2026!', 12);
@@ -56,7 +56,7 @@ try {
           displayName: 'Demo Manager',
           password: managerPassword,
           phone: '+996000000003',
-          role: 'MANAGER',
+          role: 'ADMIN', // В БД поддерживаются только USER и ADMIN
           userType: 'INDIVIDUAL',
         }),
       );

@@ -4,7 +4,18 @@ import type { Request, Response } from 'express';
 import { RegisterDto } from './dto/register.dto.js';
 import type { AuthRequest } from './types/auth-request.type.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
-import { BadRequestException, Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+  HttpCode,
+  HttpStatus
+} from '@nestjs/common';
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/auth';
@@ -40,11 +51,22 @@ export class AuthController {
   }
 
   @Post('refresh')
-  async refresh(
-    @Req() request: Request,
-  ) {
-    const result = await this.authService.refresh(this.readRefreshCookie(request));
+  async refresh(@Req() request: Request) {
+    const result = await this.authService.refresh(
+      this.readRefreshCookie(request),
+    );
     return result;
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  logout(@Res({ passthrough: true }) response: Response) {
+    response.clearCookie(REFRESH_COOKIE, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: REFRESH_COOKIE_PATH,
+    });
   }
 
   @Get('me')
@@ -74,7 +96,10 @@ export class AuthController {
     const configuredExpiry = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
     const match = configuredExpiry.match(/^(\d+)(s|m|h|d)$/);
     const maxAge = match
-      ? Number(match[1]) * ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[match[2] as 's' | 'm' | 'h' | 'd']
+      ? Number(match[1]) *
+        ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[
+          match[2] as 's' | 'm' | 'h' | 'd'
+        ]
       : undefined;
 
     response.cookie(REFRESH_COOKIE, token, {
