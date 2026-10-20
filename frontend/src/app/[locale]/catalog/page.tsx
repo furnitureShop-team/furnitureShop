@@ -4,30 +4,46 @@ import { ProductCard } from "@/components/ProductCard";
 import { Link } from "@/i18n/navigation";
 
 interface CatalogPageProps {
-  searchParams: Promise<{ category?: string; sale?: string }>;
+  searchParams: Promise<{
+    categorySlug?: string;
+    categoryId?: string;
+    sale?: string;
+    new?: string;
+    hit?: string
+  }>;
 }
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
-  const { category, sale } = await searchParams;
+  const { categorySlug, categoryId, sale, new: isNew, hit } = await searchParams;
   const t = await getTranslations("Catalog");
 
+  const isSale = sale === "true";
+  const isNewParam = isNew === "true";
+  const isHit = hit === "true";
+
   const products = await getProducts({
-    category,
-    sale: sale === "true",
+    categoryId,
+    categorySlug,
+    sale: isSale,
+    new: isNewParam,
+    hit: isHit,
   });
 
-  const isSale = sale === "true";
+  const hasCategory = categoryId || categorySlug;
+
   const title = isSale
     ? t("saleTitle")
-    : category
+    : hasCategory
       ? t("categoryTitle")
       : t("title");
 
   const emptyText = isSale
     ? t("emptySale")
-    : category
+    : hasCategory
       ? t("emptyCategory")
       : t("emptyCatalog");
+
+  const hasActiveFilters = Boolean(categorySlug || categoryId || isSale || isNewParam || isHit);
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -35,7 +51,8 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         <h1 className="text-3xl font-bold text-charcoal sm:text-4xl">
           {title}
         </h1>
-        {(category || isSale) && (
+
+        {hasActiveFilters && (
           <Link
             href="/catalog"
             className="mt-3 inline-block text-sm text-gray-500 underline hover:text-charcoal"
@@ -43,6 +60,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             {t("showAll")}
           </Link>
         )}
+
       </div>
       {products.length === 0 ? (
         <p className="text-gray-500">{emptyText}</p>
