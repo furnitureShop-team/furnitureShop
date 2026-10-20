@@ -12,16 +12,31 @@ export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filters: FindProductsDto = {}) {
+    let categoryId = filters.categoryId;
+
+    if (filters.categorySlug) {
+      const category = await this.prisma.category.findUnique({
+        where: { slug: filters.categorySlug },
+        select: { id: true }
+      });
+
+      if (category) {
+        categoryId = category.id;
+      } else {
+        return [];
+      }
+    }
+
     return this.prisma.product.findMany({
       where: {
         isActive: true,
         ...(filters.sale !== undefined && { isSale: filters.sale === 'true' }),
         ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
         ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
-        ...(filters.categoryId && {
+        ...(categoryId && {
           OR: [
-            { categoryId: filters.categoryId },
-            { category: { parentId: filters.categoryId } },
+            { categoryId: categoryId },
+            { category: { parentId: categoryId } },
           ],
         }),
       },
