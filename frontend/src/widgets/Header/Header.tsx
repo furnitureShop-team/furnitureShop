@@ -5,6 +5,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
 import { routing } from "@/i18n/routing";
 import { useCartHydrated } from "@/store/useCartHydrated";
+import { AuthButtons } from "@/components/AuthButtons";
 
 export const Header = () => {
   const t = useTranslations("Nav");
@@ -105,6 +106,8 @@ export const Header = () => {
               />
             </svg>
           </button>
+
+          <AuthButtons/>
 
           <Link
             href="/cart"

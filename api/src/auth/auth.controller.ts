@@ -25,8 +25,17 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.register(dto);
+    this.setRefreshCookie(response, result.refreshToken);
+    return {
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      user: result.user,
+    };
   }
 
   @Post('login')

@@ -16,5 +16,5 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     void restoreSession();
   }, [restoreSession]);
 
-  return children;
+  return <>{children}</>;
 }
