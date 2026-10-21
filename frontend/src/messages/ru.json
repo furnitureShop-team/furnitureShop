@@ -223,5 +223,44 @@
     "deleting": "Удаление...",
     "deleteConfirm": "Удалить это изображение?",
     "deleteError": "Не удалось удалить изображение"
+  },
+  "Auth": {
+    "login": "Войти",
+    "register": "Регистрация",
+    "logout": "Выйти",
+    "admin": "Админка"
+  },
+  "auth": {
+    "register": {
+      "title": "Создать аккаунт",
+      "email": "Email",
+      "username": "Имя пользователя",
+      "displayName": "Отображаемое имя (необязательно)",
+      "displayNamePlaceholder": "Иван Иванов",
+      "password": "Пароль",
+      "confirmPassword": "Подтвердите пароль",
+      "submit": "Зарегистрироваться",
+      "submitting": "Регистрация...",
+      "hasAccount": "Уже есть аккаунт?",
+      "loginLink": "Войти"
+    },
+    "login": {
+      "title": "Вход",
+      "identifier": "Email или имя пользователя",
+      "identifierPlaceholder": "example@mail.com или username",
+      "password": "Пароль",
+      "submit": "Войти",
+      "submitting": "Вход...",
+      "noAccount": "Нет аккаунта?",
+      "registerLink": "Зарегистрироваться"
+    },
+    "validation": {
+      "email": "Введите корректный email",
+      "usernameMin": "Минимум 3 символа",
+      "usernameMax": "Максимум 64 символа",
+      "passwordMin": "Минимум 8 символов",
+      "passwordMismatch": "Пароли не совпадают",
+      "required": "Обязательное поле"
+    }
   }
 }

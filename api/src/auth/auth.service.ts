@@ -41,13 +41,19 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const password = await bcrypt.hash(dto.password, this.saltRounds);
 
-    return this.usersService.create({
+    const user = await this.usersService.create({
       email,
       username: dto.username.trim(),
       password,
       displayName: dto.displayName?.trim(),
       role: Role.USER,
     });
+
+    return {
+      ...this.issueAccessToken(user.id, user.role),
+      refreshToken: await this.issueRefreshToken(user.id),
+      user: await this.usersService.findPublicById(user.id),
+    };
   }
 
   async login(identifier: { email?: string; username?: string }, password: string) {

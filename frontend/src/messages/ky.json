@@ -223,5 +223,44 @@
     "deleting": "Өчүрүлүүдө...",
     "deleteConfirm": "Бул сүрөттү өчүрөсүзбү?",
     "deleteError": "Сүрөттү өчүрүү мүмкүн болгон жок"
+  },
+  "Auth": {
+    "login": "Кирүү",
+    "register": "Каттоо",
+    "logout": "Чыгуу",
+    "admin": "Админка"
+  },
+  "auth": {
+    "register": {
+      "title": "Аккаунт түзүү",
+      "email": "Email",
+      "username": "Колдонуучунун аты",
+      "displayName": "Көрсөтүлүүчү ат (милдеттүү эмес)",
+      "displayNamePlaceholder": "Асан Асанов",
+      "password": "Сырсөз",
+      "confirmPassword": "Сырсөздү ырастоо",
+      "submit": "Каттоо",
+      "submitting": "Каттоо жүрүп жатат...",
+      "hasAccount": "Аккаунтуңуз барбы?",
+      "loginLink": "Кирүү"
+    },
+    "login": {
+      "title": "Аккаунтка кирүү",
+      "identifier": "Email же колдонуучунун аты",
+      "identifierPlaceholder": "example@mail.com же username",
+      "password": "Сырсөз",
+      "submit": "Кирүү",
+      "submitting": "Кирүү жүрүп жатат...",
+      "noAccount": "Аккаунтуңуз жокпу?",
+      "registerLink": "Каттоо"
+    },
+    "validation": {
+      "email": "Туура email киргизиңиз",
+      "usernameMin": "Кеминде 3 белги",
+      "usernameMax": "Эң көп 64 белги",
+      "passwordMin": "Кеминде 8 белги",
+      "passwordMismatch": "Сырсөздөр дал келбейт",
+      "required": "Милдеттүү талаа"
+    }
   }
 }

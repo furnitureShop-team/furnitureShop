@@ -223,5 +223,44 @@
     "deleting": "Deleting...",
     "deleteConfirm": "Delete this image?",
     "deleteError": "Failed to delete image"
+  },
+  "Auth": {
+    "login": "Login",
+    "register": "Register",
+    "logout": "Logout",
+    "admin": "Admin"
+  },
+  "auth": {
+    "register": {
+      "title": "Create an account",
+      "email": "Email",
+      "username": "Username",
+      "displayName": "Display name (optional)",
+      "displayNamePlaceholder": "John Doe",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "submit": "Register",
+      "submitting": "Registering...",
+      "hasAccount": "Already have an account?",
+      "loginLink": "Login"
+    },
+    "login": {
+      "title": "Login",
+      "identifier": "Email or username",
+      "identifierPlaceholder": "example@mail.com or username",
+      "password": "Password",
+      "submit": "Login",
+      "submitting": "Logging in...",
+      "noAccount": "Don't have an account?",
+      "registerLink": "Register"
+    },
+    "validation": {
+      "email": "Enter a valid email",
+      "usernameMin": "Minimum 3 characters",
+      "usernameMax": "Maximum 64 characters",
+      "passwordMin": "Minimum 8 characters",
+      "passwordMismatch": "Passwords do not match",
+      "required": "Required field"
+    }
   }
 }

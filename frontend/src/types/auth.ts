@@ -17,6 +17,13 @@ export interface AuthUser {
   updatedAt: string;
 }
 
+export interface RegisterCredentials {
+  email: string;
+  username: string;
+  password: string;
+  displayName?: string;
+}
+
 export interface LoginCredentials {
   email?: string;
   username?: string;

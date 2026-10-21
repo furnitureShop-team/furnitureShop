@@ -6,6 +6,7 @@ import type {
   LoginCredentials,
   LoginResponse,
   RefreshResponse,
+  RegisterCredentials,
 } from "@/types/auth";
 
 interface AuthState {
@@ -16,6 +17,7 @@ interface AuthState {
   error: string | null;
 
   login: (credentials: LoginCredentials) => Promise<boolean>;
+  register: (credentials: RegisterCredentials) => Promise<boolean>;
   restoreSession: () => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
@@ -82,6 +84,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         error: getErrorMessage(error),
       });
 
+      return false;
+    }
+  },
+
+  register: async (credentials) => {
+    set({ isLoading: true, error: null });
+
+    try {
+      const response = await axiosApi.post<LoginResponse>(
+        "/auth/register",
+        credentials,
+      );
+
+      setAccessToken(response.data.accessToken);
+
+      set({
+        user: response.data.user,
+        accessToken: response.data.accessToken,
+        isLoading: false,
+        isInitialized: true,
+        error: null,
+      });
+
+      return true;
+    } catch (error) {
+      setAccessToken(null);
+      set({
+        user: null,
+        accessToken: null,
+        isLoading: false,
+        isInitialized: true,
+        error: getErrorMessage(error),
+      });
       return false;
     }
   },
