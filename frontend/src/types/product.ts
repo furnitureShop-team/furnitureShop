@@ -21,7 +21,6 @@ export interface Product {
 
   price: string;
   oldPrice: string | null;
-  wholesalePrice: string | null;
   currency: string;
 
   stock: number;
