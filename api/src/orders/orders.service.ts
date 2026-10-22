@@ -5,12 +5,8 @@ import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import {
-  maskAddress,
-  maskEmail,
-  maskName,
-  maskPhone,
-} from '../common/utils/pii.util.js';
+import { OrderWithProduct, toPublicOrderResponse } from "./orders.mapper.js";
+import { PublicOrderResponseDto } from "./dto/public-order-response.dto.js";
 
 @Injectable()
 export class OrdersService {
@@ -133,41 +129,37 @@ export class OrdersService {
     });
   }
 
-  async findOne(id: string, user?: { id: string; role: Role }) {
+  async findOne(
+    id: string,
+    user?: { id: string; role: Role },
+    ): Promise<OrderWithProduct | PublicOrderResponseDto> {
+    const isStaff = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
+
+    if (isStaff) {
+      const order = await this.prisma.order.findUnique({
+        where: { id },
+        include: { items: { include: { product: true } } },
+      });
+
+      if (!order) {
+        throw new ResourceNotFoundException('Order', id);
+      }
+
+      return order;
+    }
+
     const order = await this.prisma.order.findUnique({
       where: { id },
-      include: {
-        items: {
-          include: {
-            product: true,
-          },
-        },
-      },
+      include: { items: true },
     });
 
     if (!order) {
       throw new ResourceNotFoundException('Order', id);
     }
 
-    const isStaff = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
     const isOwner = !!user && order.userId === user.id;
 
-    if (isStaff || isOwner) {
-      return order;
-    }
-
-    return {
-      ...order,
-      userId: null,
-      customerName: maskName(order.customerName),
-      customerPhone: maskPhone(order.customerPhone),
-      customerEmail: maskEmail(order.customerEmail),
-      deliveryAddress: maskAddress(order.deliveryAddress),
-      companyName: order.companyName ? '***' : null,
-      inn: order.inn ? '***' : null,
-      okpo: order.okpo ? '***' : null,
-      comment: null,
-    };
+    return toPublicOrderResponse(order, isOwner);
   }
 
   async getPublicConfirmation(id: string) {
