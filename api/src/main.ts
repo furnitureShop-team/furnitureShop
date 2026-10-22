@@ -1,15 +1,14 @@
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
-import { NestFactory } from '@nestjs/core';
 import { loadEnvFile } from 'node:process';
-import { AppModule } from './app.module.js';
-import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { AppModule } from './app.module.js';
+import { configureApp } from './configure-app.js';
 
 async function bootstrap() {
-  if (existsSync('.env')) {
-    loadEnvFile('.env');
+  if (process.env.NODE_ENV !== 'production' && existsSync('.env.example')) {
+    loadEnvFile('.env.example');
   }
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -19,17 +18,12 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-      forbidNonWhitelisted: true,
-    }),
-  );
+  configureApp(app);
 
-  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useStaticAssets(join(process.cwd(), 'public'), {
+    prefix: '/static/',
+  });
 
-  app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/static/' });
   await app.listen(process.env.PORT ?? 3001);
 }
 

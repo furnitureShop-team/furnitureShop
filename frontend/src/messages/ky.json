@@ -256,7 +256,9 @@
     "register": {
       "title": "Аккаунт түзүү",
       "email": "Email",
+      "emailPlaceholder": "example@mail.com",
       "username": "Колдонуучунун аты",
+      "usernamePlaceholder": "asan_asanov",
       "displayName": "Көрсөтүлүүчү ат (милдеттүү эмес)",
       "displayNamePlaceholder": "Асан Асанов",
       "password": "Сырсөз",
