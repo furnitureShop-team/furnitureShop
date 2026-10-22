@@ -2,34 +2,47 @@ import { getTranslations } from "next-intl/server";
 import { getProducts } from "@/lib/api";
 import { ProductCard } from "@/components/ProductCard";
 import { Link } from "@/i18n/navigation";
+import type { Product } from "@/types/product";
 
 interface CatalogPageProps {
   searchParams: Promise<{
     categorySlug?: string;
+    category?: string;
     categoryId?: string;
     sale?: string;
     new?: string;
-    hit?: string
+    hit?: string;
   }>;
 }
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
-  const { categorySlug, categoryId, sale, new: isNew, hit } = await searchParams;
+  const params = await searchParams;
   const t = await getTranslations("Catalog");
 
-  const isSale = sale === "true";
-  const isNewParam = isNew === "true";
-  const isHit = hit === "true";
+  const activeCategorySlug = params.categorySlug || params.category;
+  const categoryId = params.categoryId;
 
-  const products = await getProducts({
-    categoryId,
-    categorySlug,
-    sale: isSale,
-    new: isNewParam,
-    hit: isHit,
-  });
+  const isSale = params.sale === "true" || params.sale === "1";
+  const isNewParam = params.new === "true" || params.new === "1";
+  const isHit = params.hit === "true" || params.hit === "1";
 
-  const hasCategory = categoryId || categorySlug;
+  let products: Product[] = [];
+  let hasError = false;
+
+  try {
+    products = await getProducts({
+      categoryId,
+      categorySlug: activeCategorySlug,
+      sale: isSale,
+      new: isNewParam,
+      hit: isHit,
+    });
+  } catch (error) {
+    console.error("Failed to load catalog products:", error);
+    hasError = true;
+  }
+
+  const hasCategory = Boolean(categoryId || activeCategorySlug);
 
   const title = isSale
     ? t("saleTitle")
@@ -43,7 +56,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
       ? t("emptyCategory")
       : t("emptyCatalog");
 
-  const hasActiveFilters = Boolean(categorySlug || categoryId || isSale || isNewParam || isHit);
+  const hasActiveFilters = Boolean(
+    activeCategorySlug || categoryId || isSale || isNewParam || isHit,
+  );
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -60,9 +75,16 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             {t("showAll")}
           </Link>
         )}
-
       </div>
-      {products.length === 0 ? (
+
+      {hasError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
+          <p className="font-medium">Не удалось загрузить товары каталога.</p>
+          <p className="mt-1 text-sm text-red-600">
+            Пожалуйста, проверьте подключение к API или повторите попытку позже.
+          </p>
+        </div>
+      ) : products.length === 0 ? (
         <p className="text-gray-500">{emptyText}</p>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
