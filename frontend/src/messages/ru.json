@@ -256,7 +256,9 @@
     "register": {
       "title": "Создать аккаунт",
       "email": "Email",
+      "emailPlaceholder": "example@mail.com",
       "username": "Имя пользователя",
+      "usernamePlaceholder": "ivan_ivanov",
       "displayName": "Отображаемое имя (необязательно)",
       "displayNamePlaceholder": "Иван Иванов",
       "password": "Пароль",

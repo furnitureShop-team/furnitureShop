@@ -256,7 +256,9 @@
     "register": {
       "title": "Create an account",
       "email": "Email",
+      "emailPlaceholder": "example@mail.com",
       "username": "Username",
+      "usernamePlaceholder": "john_doe",
       "displayName": "Display name (optional)",
       "displayNamePlaceholder": "John Doe",
       "password": "Password",
