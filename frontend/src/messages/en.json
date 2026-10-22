@@ -33,6 +33,28 @@
     "emptySale": "No discounted products.",
     "emptyCatalog": "No products available yet."
   },
+  "About": {
+    "title": "About Our Furniture Store",
+    "description": "We craft cozy and contemporary furniture for your home. High quality materials, thoughtful ergonomics, and Japandi aesthetics in every detail.",
+    "feature1Title": "Quality",
+    "feature1Desc": "Only durable and eco-friendly materials.",
+    "feature2Title": "Design",
+    "feature2Desc": "Modern minimalism built for everyday comfort.",
+    "feature3Title": "Warranty",
+    "feature3Desc": "Full warranty coverage and dedicated support."
+  },
+  "Contacts": {
+    "title": "Contact Us",
+    "subtitle": "Reach out to our team or visit our showroom.",
+    "addressLabel": "Showroom Address",
+    "addressValue": "Bishkek, Kievskaya st. 120",
+    "phoneLabel": "Phone",
+    "phoneValue": "+996 (555) 01-23-45",
+    "emailLabel": "Email",
+    "emailValue": "support@furnitureshop.kg",
+    "hoursLabel": "Opening Hours",
+    "hoursValue": "Mon-Sun: 10:00 AM - 08:00 PM"
+  },
   "Product": {
     "addToCart": "Add to cart",
     "outOfStock": "Out of stock",
