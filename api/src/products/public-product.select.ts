@@ -13,6 +13,7 @@ export const publicProductSelect = {
   isNew: true,
   isHit: true,
   isSale: true,
+  isActive: true,
   categoryId: true,
   createdAt: true,
   updatedAt: true,
