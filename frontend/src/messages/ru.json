@@ -30,7 +30,7 @@
     "saleTitle": "Акции",
     "showAll": "Показать весь каталог",
     "emptyCategory": "В этой категории пока нет товаров.",
-    "emptySale": "Товаров со скидкой нет.",
+    "emptySale": "Товаров со скидкой пока нет.",
     "emptyCatalog": "Товары пока отсутствуют."
   },
   "About": {
@@ -99,12 +99,34 @@
     "free": "Бесплатно",
     "total": "К оплате",
     "checkout": "Оформить заказ",
-    "loading": "Загружаем корзину…",
-    "loadError": "Не удалось загрузить товары. Содержимое корзины сохранено.",
-    "retry": "Повторить"
+    "loading": "Загрузка корзины…",
+    "loadError": "Не удалось загрузить данные товаров. Содержимое вашей корзины сохранено.",
+    "retry": "Повторить",
+    "nameLabel": "Ваше имя *",
+    "phoneLabel": "Телефон *",
+    "addressLabel": "Адрес доставки",
+    "namePlaceholder": "Али Исаков",
+    "phonePlaceholder": "+996 555 12-34-56",
+    "addressPlaceholder": "Бишкек, ул. Киевская 120",
+    "submitOrder": "Подтвердить заказ",
+    "submitting": "Оформление...",
+    "validationError": "Пожалуйста, заполните имя и номер телефона",
+    "submitError": "Не удалось оформить заказ. Попробуйте еще раз или свяжитесь с нами."
+  },
+  "OrderConfirmation": {
+    "title": "Спасибо за заказ!",
+    "orderNumber": "Номер заказа:",
+    "status": "Статус:",
+    "itemsTitle": "Состав заказа:",
+    "total": "Итого к оплате:",
+    "continueShopping": "Продолжить покупки",
+    "loading": "Загрузка данных заказа...",
+    "fallbackTitle": "Заказ оформлен",
+    "fallbackMessage": "Ваш заказ успешно принят в обработку. Наш менеджер свяжется с вами в ближайшее время.",
+    "returnToCatalog": "Вернуться в каталог"
   },
   "Empty": {
-    "message": "Не удалось загрузить данные. Попробуйте обновить страницу позже."
+    "message": "Не удалось загрузить данные. Проверьте, что бэкенд запущен."
   },
   "Nav": {
     "brandName": "Баха",
@@ -125,7 +147,7 @@
     "forCustomers": "Покупателям",
     "catalog": "Каталог",
     "categories": "Категории",
-    "promotions": "Акции и предложения",
+    "promotions": "Акции и скидки",
     "delivery": "Доставка и оплата",
     "guarantee": "Гарантия",
     "company": "Компания",
@@ -155,16 +177,16 @@
   "AdminAuth": {
     "panel": "Панель управления",
     "title": "Вход для сотрудников",
-    "description": "Войдите в систему для доступа к управлению магазином",
-    "email": "Email",
+    "description": "Войдите в систему для управления магазином",
+    "email": "Электронная почта",
     "password": "Пароль",
     "signIn": "Войти",
-    "signingIn": "Вход...",
+    "signingIn": "Выполняется вход...",
     "accessDenied": "У вас нет доступа к панели управления",
     "checkingSession": "Проверка сессии...",
-    "dashboard": "Админ-панель",
+    "dashboard": "Панель управления",
     "welcome": "Добро пожаловать, {name}",
-    "dashboardPlaceholder": "Панель управления готова к дальнейшей настройке.",
+    "dashboardPlaceholder": "Панель управления готова к настройке.",
     "role": "Роль: {role}"
   },
   "AdminOrders": {
@@ -174,9 +196,9 @@
     "empty": "Заказов пока нет",
     "refresh": "Обновить",
     "loadError": "Не удалось загрузить заказы",
-    "updateError": "Не удалось изменить статус заказа",
+    "updateError": "Не удалось обновить статус заказа",
     "order": "Заказ",
-    "customer": "Покупатель",
+    "customer": "Клиент",
     "date": "Дата",
     "total": "Сумма",
     "status": "Статус",
@@ -184,7 +206,7 @@
       "NEW": "Новый",
       "PROCESSING": "В обработке",
       "DELIVERED": "Доставлен",
-      "CANCELED": "Отменён"
+      "CANCELED": "Отменен"
     }
   },
   "AdminProducts": {
@@ -211,15 +233,15 @@
     "name": "Название",
     "descriptionField": "Описание",
     "basicInformation": "Основная информация",
-    "pricingAndStock": "Цены и остатки",
+    "pricingAndStock": "Цена и остаток",
     "oldPrice": "Старая цена",
-    "wholesalePrice": "Скидочная цена",
+    "wholesalePrice": "Оптовая цена",
     "characteristics": "Характеристики",
-    "characteristicsHint": "Введите характеристики в формате JSON, например: '{\"material\":\"wood\"}'",
+    "characteristicsHint": "Введите характеристики в формате JSON, например: '{\"материал\":\"дерево\"}'",
     "selectCategory": "Выберите категорию",
     "categoriesLoading": "Загрузка категорий...",
     "categoriesLoadError": "Не удалось загрузить категории",
-    "invalidCharacteristics": "Характеристики должны быть корректным JSON-объектом",
+    "invalidCharacteristics": "Характеристики должны быть валидным JSON-объектом",
     "save": "Сохранить",
     "saving": "Сохранение...",
     "cancel": "Отмена",
@@ -228,13 +250,13 @@
     "loadingProduct": "Загрузка товара..."
   },
   "AdminProductImages": {
-    "title": "Фотографии товара",
-    "description": "Добавляйте фотографии, настраивайте порядок и главное изображение",
+    "title": "Изображения товара",
+    "description": "Загрузка изображений, управление их порядком и выбор главного изображения",
     "upload": "Загрузить",
     "uploading": "Загрузка...",
     "uploadError": "Не удалось загрузить изображение",
-    "fileTooLarge": "Размер изображения не должен превышать 5 МБ",
-    "empty": "У товара пока нет фотографий",
+    "fileTooLarge": "Размер файла не должен превышать 5 МБ",
+    "empty": "У этого товара пока нет изображений",
     "preview": "Изображение товара",
     "main": "Главное",
     "sortOrder": "Порядок",
@@ -250,27 +272,27 @@
     "login": "Войти",
     "register": "Регистрация",
     "logout": "Выйти",
-    "admin": "Админка"
+    "admin": "Панель управления"
   },
   "auth": {
     "register": {
-      "title": "Создать аккаунт",
-      "email": "Email",
+      "title": "Регистрация аккаунта",
+      "email": "Электронная почта",
       "emailPlaceholder": "example@mail.com",
       "username": "Имя пользователя",
       "usernamePlaceholder": "ivan_ivanov",
       "displayName": "Отображаемое имя (необязательно)",
       "displayNamePlaceholder": "Иван Иванов",
       "password": "Пароль",
-      "confirmPassword": "Подтвердите пароль",
+      "confirmPassword": "Подтверждение пароля",
       "submit": "Зарегистрироваться",
       "submitting": "Регистрация...",
       "hasAccount": "Уже есть аккаунт?",
       "loginLink": "Войти"
     },
     "login": {
-      "title": "Вход",
-      "identifier": "Email или имя пользователя",
+      "title": "Вход в систему",
+      "identifier": "Почта или имя пользователя",
       "identifierPlaceholder": "example@mail.com или username",
       "password": "Пароль",
       "submit": "Войти",
