@@ -3,16 +3,17 @@
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export function AuthButtons() {
   const t = useTranslations("Auth");
   const { user, isInitialized, logout } = useAuthStore();
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   if (!mounted || !isInitialized) {
     return <div className="w-32 h-9 animate-pulse bg-gray-200 rounded-lg" />;
