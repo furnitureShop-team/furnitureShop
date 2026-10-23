@@ -39,5 +39,3 @@ export interface Product {
   category: Category;
   images: ProductImage[];
 }
-
-// не меняйте структуру типов
