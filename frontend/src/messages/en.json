@@ -58,7 +58,7 @@
   "Product": {
     "addToCart": "Add to cart",
     "outOfStock": "Out of stock",
-    "currency": "KGS"
+    "currency": "сом"
   },
   "ProductCard": {
     "newBadge": "NEW",
@@ -101,7 +101,29 @@
     "checkout": "Checkout",
     "loading": "Loading your cart…",
     "loadError": "Unable to load products. Your cart items have been saved.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "nameLabel": "Your Name *",
+    "phoneLabel": "Phone Number *",
+    "addressLabel": "Delivery Address",
+    "namePlaceholder": "John Doe",
+    "phonePlaceholder": "+996 555 12-34-56",
+    "addressPlaceholder": "120 Kievskaya st., Bishkek",
+    "submitOrder": "Confirm Order",
+    "submitting": "Processing...",
+    "validationError": "Please provide your name and phone number",
+    "submitError": "Failed to place order. Please try again or contact support."
+  },
+  "OrderConfirmation": {
+    "title": "Thank you for your order!",
+    "orderNumber": "Order Number:",
+    "status": "Status:",
+    "itemsTitle": "Order Summary:",
+    "total": "Total Amount:",
+    "continueShopping": "Continue Shopping",
+    "loading": "Loading order details...",
+    "fallbackTitle": "Order Placed",
+    "fallbackMessage": "Your order has been received. Our manager will contact you shortly.",
+    "returnToCatalog": "Return to Catalog"
   },
   "Empty": {
     "message": "Failed to load data. Please try refreshing the page later."
