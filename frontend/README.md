@@ -28,6 +28,12 @@
 - `NEXT_PUBLIC_API_URL` — URL бэкенда (по умолчанию `http://localhost:3001`).
 - `.env.local` не коммитится (в `.gitignore`). После изменения — перезапустить сервер.
 
+**Изображения API:**
+- `next/image` разрешает изображения только с протоколом, доменом и портом из `NEXT_PUBLIC_API_URL` и путём `/static/**`.
+- Для production укажите абсолютный HTTPS URL вашего API, например `NEXT_PUBLIC_API_URL=https://api.example.com`. URL изображений, возвращаемые API, должны использовать этот же адрес и путь `/static/`.
+- После изменения `NEXT_PUBLIC_API_URL` для production заново выполните `npm run build`, затем перезапустите приложение. Конфигурация изображений применяется при сборке.
+- Доступ к локальным IP разрешён только при `npm run dev`. Для проверки production используйте публичный адрес API.
+
 ## Скрипты
 
 - `npm run dev` — Запуск dev-сервера с hot-reload.
