@@ -1,6 +1,7 @@
 import axios from "axios";
 import { create } from "zustand";
 import axiosApi, { setAccessToken } from "@/axios";
+import { useCartStore } from "./useCartStore";
 import type {
   AuthUser,
   LoginCredentials,
@@ -72,6 +73,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         error: null,
       });
 
+      await useCartStore.getState().setMode("authed");
+
       return true;
     } catch (error) {
       setAccessToken(null);
@@ -106,6 +109,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: null,
       });
+
+      await useCartStore.getState().setMode("authed");
 
       return true;
     } catch (error) {
@@ -146,6 +151,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: null,
       });
+
+      await useCartStore.getState().setMode("authed");
     } catch {
       setAccessToken(null);
 
@@ -156,6 +163,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: null,
       });
+
+      await useCartStore.getState().setMode("guest");
     }
   },
 
@@ -172,6 +181,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: null,
       });
+
+      await useCartStore.getState().clearCart();
+      useCartStore.getState().setMode("guest");
     }
   },
 

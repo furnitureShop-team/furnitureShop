@@ -5,15 +5,19 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 
-export function AuthButtons() {
-  const t = useTranslations("Auth");
-  const { user, isInitialized, logout } = useAuthStore();
-
-  const mounted = useSyncExternalStore(
-    () => () => {},
+const emptySubscribe = () => () => {};
+function useMounted() {
+  return useSyncExternalStore(
+    emptySubscribe,
     () => true,
     () => false,
   );
+}
+
+export function AuthButtons() {
+  const t = useTranslations("Auth");
+  const { user, isInitialized, logout } = useAuthStore();
+  const mounted = useMounted();
 
   if (!mounted || !isInitialized) {
     return <div className="w-32 h-9 animate-pulse bg-gray-200 rounded-lg" />;
@@ -26,7 +30,6 @@ export function AuthButtons() {
           {user.displayName || user.username}
         </span>
 
-        {/* Кнопка Админки для персонала */}
         {(user.role === "ADMIN" || user.role === "MANAGER") && (
           <Link
             href="/admin"
@@ -36,7 +39,6 @@ export function AuthButtons() {
           </Link>
         )}
 
-        {/* Кнопка Выйти */}
         <button
           onClick={() => logout()}
           className="px-4 py-2 text-sm font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 hover:text-red-700 transition-all duration-200"
