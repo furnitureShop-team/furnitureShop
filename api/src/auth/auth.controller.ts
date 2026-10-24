@@ -14,8 +14,10 @@ import {
   Res,
   UseGuards,
   HttpCode,
-  HttpStatus
+  HttpStatus,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { authThrottle } from './auth-rate-limit.config.js';
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/auth';
@@ -24,6 +26,7 @@ const REFRESH_COOKIE_PATH = '/auth';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Throttle(authThrottle('register'))
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
@@ -38,6 +41,7 @@ export class AuthController {
     };
   }
 
+  @Throttle(authThrottle('login'))
   @Post('login')
   async login(
     @Body() dto: LoginDto,
@@ -121,8 +125,8 @@ export class AuthController {
     const match = configuredExpiry.match(/^(\d+)(s|m|h|d)$/);
     const maxAge = match
       ? Number(match[1]) *
-      ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[
-        match[2] as 's' | 'm' | 'h' | 'd'
+        ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[
+          match[2] as 's' | 'm' | 'h' | 'd'
         ]
       : undefined;
 

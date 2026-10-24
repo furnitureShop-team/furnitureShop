@@ -9,15 +9,22 @@ import { BannersModule } from './banners/banners.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersManagementModule } from './users/users-management.module.js';
 import { CartModule } from './cart/cart.module.js';
+import { getAuthRateLimits } from './auth/auth-rate-limit.config.js';
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 60,
+    ThrottlerModule.forRootAsync({
+      useFactory: () => {
+        getAuthRateLimits();
+
+        return [
+          {
+            ttl: 60_000,
+            limit: 60,
+          },
+        ];
       },
-    ]),
+    }),
     PrismaModule,
     AuthModule,
     UsersManagementModule,
