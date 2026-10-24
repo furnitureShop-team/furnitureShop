@@ -60,16 +60,31 @@ export class AuthController {
   }
 
   @Post('refresh')
-  async refresh(@Req() request: Request) {
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
     const result = await this.authService.refresh(
       this.readRefreshCookie(request),
     );
-    return result;
+
+    this.setRefreshCookie(response, result.refreshToken);
+
+    return {
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      user: result.user,
+    };
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  logout(@Res({ passthrough: true }) response: Response) {
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.authService.logout(this.readRefreshCookie(request));
+
     response.clearCookie(REFRESH_COOKIE, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -106,8 +121,8 @@ export class AuthController {
     const match = configuredExpiry.match(/^(\d+)(s|m|h|d)$/);
     const maxAge = match
       ? Number(match[1]) *
-        ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[
-          match[2] as 's' | 'm' | 'h' | 'd'
+      ({ s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const)[
+        match[2] as 's' | 'm' | 'h' | 'd'
         ]
       : undefined;
 

@@ -28,6 +28,7 @@ model User {
   reviews     Review[]
   wishlist    Wishlist[]
   cartItems   CartItem[]
+  refreshTokens RefreshToken[]
 }
 
 model Category {
@@ -218,6 +219,20 @@ model CartItem {
   @@unique([userId, productId])
   @@index([userId])
   @@index([productId])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  replacedBy String?
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 enum Role {
