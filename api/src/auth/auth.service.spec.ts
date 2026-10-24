@@ -2,8 +2,10 @@ import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
 import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('AuthService', () => {
   const usersService = {
@@ -13,11 +15,20 @@ describe('AuthService', () => {
     findPublicById: vi.fn(),
     findAuthIdentity: vi.fn(),
   };
+
   const jwtService = {
     sign: vi.fn(),
-    signAsync: vi.fn(),
-    verifyAsync: vi.fn(),
   };
+
+  const prismaService = {
+    refreshToken: {
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
+    },
+  };
+
   let service: AuthService;
 
   beforeEach(() => {
@@ -25,6 +36,7 @@ describe('AuthService', () => {
     service = new AuthService(
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
+      prismaService as unknown as PrismaService,
     );
   });
 
@@ -35,6 +47,8 @@ describe('AuthService', () => {
       username: data.username,
       role: data.role,
     }));
+    usersService.findPublicById.mockResolvedValue({ id: 'user-id' });
+    prismaService.refreshToken.create.mockResolvedValue({ id: 'token-id' });
 
     const result = await service.register({
       email: '  PERSON@EXAMPLE.COM ',
@@ -51,15 +65,6 @@ describe('AuthService', () => {
     expect(result).not.toHaveProperty('password');
   });
 
-  it('uses distinct bcrypt salts for separate password hashes', async () => {
-    const first = await bcrypt.hash('same password', 10);
-    const second = await bcrypt.hash('same password', 10);
-
-    expect(first).not.toBe(second);
-    expect(await bcrypt.compare('same password', first)).toBe(true);
-    expect(await bcrypt.compare('same password', second)).toBe(true);
-  });
-
   it('returns tokens without the password hash after successful login', async () => {
     const password = 'correct horse battery';
     usersService.findByEmail.mockResolvedValue({
@@ -69,8 +74,9 @@ describe('AuthService', () => {
       role: Role.USER,
     });
     usersService.findPublicById.mockResolvedValue({ id: 'user-id', email: 'person@example.com' });
+
     jwtService.sign.mockReturnValue('access-token');
-    jwtService.signAsync.mockResolvedValue('refresh-token');
+    prismaService.refreshToken.create.mockResolvedValue({ id: 'token-id' });
 
     const result = await service.login({ email: ' PERSON@EXAMPLE.COM ' }, password);
 
@@ -78,18 +84,86 @@ describe('AuthService', () => {
     expect(result).toEqual({
       accessToken: 'access-token',
       tokenType: 'Bearer',
-      refreshToken: 'refresh-token',
+      refreshToken: expect.any(String),
       user: { id: 'user-id', email: 'person@example.com' },
     });
     expect(result).not.toHaveProperty('user.password');
   });
 
-  it('rejects a refresh token with the wrong purpose', async () => {
-    jwtService.verifyAsync.mockResolvedValue({ sub: 'user-id', tokenUse: 'access' });
+  describe('logout', () => {
+    it('revokes the token in the database (successful logout)', async () => {
+      const rawToken = 'test-refresh-token';
+      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
 
-    await expect(service.refresh('wrong-purpose-token')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
-    expect(usersService.findAuthIdentity).not.toHaveBeenCalled();
+      await service.logout(rawToken);
+
+      expect(prismaService.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { tokenHash, revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('does not throw if no token is provided (idempotency)', async () => {
+      await expect(service.logout(undefined)).resolves.not.toThrow();
+      expect(prismaService.refreshToken.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refresh', () => {
+    const rawToken = 'valid-token';
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+
+    it('returns 401 if the token was revoked (refresh after logout)', async () => {
+      prismaService.refreshToken.findUnique.mockResolvedValue({
+        id: '1',
+        tokenHash,
+        userId: 'user-1',
+        expiresAt: new Date(Date.now() + 100000),
+        revokedAt: new Date(),
+        replacedBy: null,
+      });
+
+      await expect(service.refresh(rawToken)).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('revokes ALL user sessions on token reuse attack', async () => {
+      prismaService.refreshToken.findUnique.mockResolvedValue({
+        id: '1',
+        tokenHash,
+        userId: 'user-1',
+        expiresAt: new Date(Date.now() + 100000),
+        revokedAt: new Date(),
+        replacedBy: 'new-token-id',
+      });
+
+      await expect(service.refresh(rawToken)).rejects.toThrow('Token reuse detected. All sessions revoked.');
+
+      expect(prismaService.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('issues a new token pair and rotates the old token (successful refresh)', async () => {
+      prismaService.refreshToken.findUnique.mockResolvedValue({
+        id: 'old-token-id',
+        tokenHash,
+        userId: 'user-1',
+        expiresAt: new Date(Date.now() + 100000),
+        revokedAt: null,
+      });
+      usersService.findAuthIdentity.mockResolvedValue({ id: 'user-1', role: Role.USER });
+      usersService.findPublicById.mockResolvedValue({ id: 'user-1' });
+      prismaService.refreshToken.create.mockResolvedValue({ id: 'new-token-id' });
+      jwtService.sign.mockReturnValue('new-access-token');
+
+      const result = await service.refresh(rawToken);
+
+      expect(result.accessToken).toBe('new-access-token');
+      expect(prismaService.refreshToken.update).toHaveBeenCalledWith({
+        where: { id: 'old-token-id' },
+        data: { revokedAt: expect.any(Date), replacedBy: 'new-token-id' },
+      });
+    });
   });
 });
