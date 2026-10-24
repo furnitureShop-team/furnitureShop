@@ -4,9 +4,11 @@ import {
   Get,
   Param,
   Patch,
-  Post, Req,
+  Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
 import { OrdersService } from './orders.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
@@ -14,14 +16,14 @@ import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
-import { OptionalJwtAuthGuard } from "../common/guards/optional-jwt-auth.guard.js";
+import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard.js';
 import type { AuthRequest } from '../auth/types/auth-request.type.js';
 
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {
-  }
+  constructor(private readonly ordersService: OrdersService) {}
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post()
   @UseGuards(OptionalJwtAuthGuard)
   create(@Body() dto: CreateOrderDto, @Req() req: AuthRequest) {
