@@ -38,3 +38,15 @@ export const createAdminBanner = async (
 
   return response.data;
 };
+
+export type UpdateBannerPayload = Partial<CreateBannerPayload>;
+
+export const updateAdminBanner = async (
+  id: string,
+  payload: UpdateBannerPayload,
+) => {
+  const response =
+    await axiosApi.patch<AdminBanner>(`/banners/${id}`, payload);
+
+  return response.data;
+};

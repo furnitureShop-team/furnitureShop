@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type SubmitEvent } from "react";
-import { createAdminBanner, getAdminBanners, type AdminBanner } from "@/lib/adminBannersApi";
+import { createAdminBanner, getAdminBanners, updateAdminBanner, type AdminBanner } from "@/lib/adminBannersApi";
 
 export default function AdminBannersPage() {
   const [banners, setBanners] = useState<AdminBanner[]>([]);
@@ -15,6 +15,8 @@ export default function AdminBannersPage() {
   const [link, setLink] = useState("");
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -48,7 +50,42 @@ export default function AdminBannersPage() {
     };
   }, []);
 
-  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+  const resetForm = () => {
+    setEditingBannerId(null);
+    setTitle("");
+    setImage("");
+    setAlt("");
+    setLink("");
+    setSortOrder(0);
+    setIsActive(true);
+  };
+
+  const handleEdit = (banner: AdminBanner) => {
+    setEditingBannerId(banner.id);
+    setTitle(banner.title);
+    setImage(banner.image);
+    setAlt(banner.alt ?? "");
+    setLink(banner.link ?? "");
+    setSortOrder(banner.sortOrder);
+    setIsActive(banner.isActive);
+    setError("");
+    setSuccess("");
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  const handleCancelEdit = () => {
+    resetForm();
+    setError("");
+    setSuccess("");
+  };
+
+  const handleSubmit = async (
+    e: SubmitEvent<HTMLFormElement>,
+  ) => {
     e.preventDefault();
 
     try {
@@ -56,35 +93,39 @@ export default function AdminBannersPage() {
       setError("");
       setSuccess("");
 
-      await createAdminBanner({
+      const payload = {
         title,
         image,
         alt: alt || undefined,
         link: link || undefined,
         isActive,
         sortOrder,
-      });
+      };
 
-      setTitle("");
-      setImage("");
-      setAlt("");
-      setLink("");
-      setSortOrder(0);
-      setIsActive(true);
+      const wasEditing = editingBannerId !== null;
+
+      if (editingBannerId) {
+        await updateAdminBanner(
+          editingBannerId,
+          payload,
+        );
+      } else {
+        await createAdminBanner(payload);
+      }
 
       const updatedBanners = await getAdminBanners();
 
       setBanners(updatedBanners);
-      setSuccess("Banner created successfully.");
-    } catch (error) {
-      console.error(
-        "Failed to create banner:",
-        error,
+      setSuccess(wasEditing
+          ? "Banner updated successfully."
+          : "Banner created successfully.",
       );
 
-      setError(
-        "Failed to create banner.",
-      );
+      resetForm();
+    } catch (error) {
+      console.error("Failed to save banner:", error);
+
+      setError("Failed to save banner.");
     } finally {
       setIsSubmitting(false);
     }
@@ -99,6 +140,44 @@ export default function AdminBannersPage() {
       </div>
     );
   }
+
+  const handleToggleActive = async (
+    banner: AdminBanner,
+  ) => {
+    try {
+      setUpdatingBannerId(banner.id);
+      setError("");
+      setSuccess("");
+
+      const updatedBanner =
+        await updateAdminBanner(
+          banner.id,
+          {
+            isActive: !banner.isActive,
+          },
+        );
+
+      setBanners((currentBanners) =>
+        currentBanners.map((currentBanner) =>
+          currentBanner.id === updatedBanner.id
+            ? updatedBanner
+            : currentBanner,
+        ),
+      );
+
+      setSuccess(`Banner ${ updatedBanner.isActive
+            ? "activated"
+            : "deactivated"
+        } successfully.`,
+      );
+    } catch (error) {
+      console.error("Failed to update banner status:", error);
+
+      setError("Failed to update banner status.");
+    } finally {
+      setUpdatingBannerId(null);
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -118,7 +197,9 @@ export default function AdminBannersPage() {
         className="rounded-2xl border border-gray-200 bg-white p-6"
       >
         <h2 className="text-xl font-semibold text-gray-900">
-          Create banner
+          {editingBannerId
+            ? "Edit banner"
+            : "Create banner"}
         </h2>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -260,15 +341,29 @@ export default function AdminBannersPage() {
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="mt-6 rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
-        >
-          {isSubmitting
-            ? "Creating..."
-            : "Create banner"}
-        </button>
+        <div className="mt-6 flex gap-3">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
+          >
+            {isSubmitting
+              ? "Saving..."
+              : editingBannerId
+                ? "Save changes"
+                : "Create banner"}
+          </button>
+
+          {editingBannerId && (
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className="rounded-xl border border-gray-300 px-5 py-3 font-medium text-gray-700"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -299,6 +394,10 @@ export default function AdminBannersPage() {
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
                   Link
+                </th>
+
+                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                  Actions
                 </th>
               </tr>
               </thead>
@@ -347,6 +446,35 @@ export default function AdminBannersPage() {
 
                   <td className="px-4 py-4 text-sm text-gray-600">
                     {banner.link || "—"}
+                  </td>
+
+                  <td className="px-4 py-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(banner)}
+                        className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          updatingBannerId === banner.id
+                        }
+                        onClick={() =>
+                          void handleToggleActive(banner)
+                        }
+                        className="text-sm font-medium text-amber-600 hover:text-amber-800 disabled:opacity-50"
+                      >
+                        {updatingBannerId === banner.id
+                          ? "Saving..."
+                          : banner.isActive
+                            ? "Disable"
+                            : "Enable"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
