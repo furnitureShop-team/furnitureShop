@@ -20,6 +20,7 @@ const id = (name: string): string => {
 const userPassword = await bcrypt.hash('1234', 12);
 const adminPassword = await bcrypt.hash('1234', 12);
 const managerPassword = await bcrypt.hash('DemoOnly-2026!', 12);
+const warehousePassword = await bcrypt.hash('1234', 12);
 
 function fixture<const T extends object>(name: string, data: T) {
   const key = id(name);
@@ -73,6 +74,17 @@ try {
           password: adminPassword,
           phone: '+996000000004',
           role: 'ADMIN',
+          userType: 'INDIVIDUAL',
+        }),
+      );
+      await db.user.upsert(
+        fixture('warehouse', {
+          email: 'warehouse@example.test',
+          username: 'demo_warehouse',
+          displayName: 'Demo Warehouse Staff',
+          password: warehousePassword,
+          phone: '+996000000005',
+          role: 'WAREHOUSE',
           userType: 'INDIVIDUAL',
         }),
       );

@@ -1,0 +1,156 @@
+import { OrderStatus, Prisma, Role } from '@prisma/client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { InventoryService } from '../inventory/inventory.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { OrdersService } from './orders.service.js';
+
+describe('OrdersService warehouse inventory integration', () => {
+  let service: OrdersService;
+  let prisma: any;
+  let inventory: any;
+  let tx: any;
+
+  beforeEach(() => {
+    tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      product: {
+        findMany: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      order: {
+        create: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    prisma = {
+      order: { findUnique: vi.fn() },
+      $transaction: vi.fn((operation: any) => operation(tx)),
+    };
+    inventory = {
+      reserveForOrder: vi.fn(),
+      restoreCanceledOrder: vi.fn(),
+      sellReservedOrderUnits: vi.fn(),
+    };
+    service = new OrdersService(
+      prisma as PrismaService,
+      inventory as unknown as InventoryService,
+    );
+  });
+
+  it('reserves physical units in the same transaction that creates a tracked order', async () => {
+    tx.product.findMany.mockResolvedValue([
+      {
+        id: 'product-1',
+        name: 'Chair',
+        slug: 'chair',
+        price: new Prisma.Decimal(10),
+        inventoryManaged: true,
+      },
+    ]);
+    tx.order.create.mockResolvedValue({ id: 'order-1' });
+
+    await service.create(
+      {
+        customerName: 'Customer',
+        customerPhone: '123',
+        paymentMethod: 'CASH_ON_DELIVERY',
+        deliveryMethod: 'PICKUP',
+        items: [{ productId: 'product-1', quantity: 2 }],
+      } as any,
+      { id: 'customer-1', role: Role.USER },
+    );
+
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.product.updateMany).toHaveBeenCalledWith({
+      where: { id: 'product-1', stock: { gte: 2 } },
+      data: { stock: { decrement: 2 } },
+    });
+    expect(inventory.reserveForOrder).toHaveBeenCalledWith(
+      tx,
+      'product-1',
+      2,
+      'order-1',
+      'customer-1',
+    );
+  });
+
+  it('keeps legacy aggregate-stock orders on the existing path', async () => {
+    tx.product.findMany.mockResolvedValue([
+      {
+        id: 'product-1',
+        name: 'Chair',
+        slug: 'chair',
+        price: new Prisma.Decimal(10),
+        inventoryManaged: false,
+      },
+    ]);
+    tx.order.create.mockResolvedValue({ id: 'order-1' });
+
+    await service.create({
+      customerName: 'Customer',
+      customerPhone: '123',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      deliveryMethod: 'PICKUP',
+      items: [{ productId: 'product-1', quantity: 1 }],
+    } as any);
+
+    expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+    expect(tx.product.updateMany).toHaveBeenCalledOnce();
+  });
+
+  it('restores reserved units atomically when an order is cancelled', async () => {
+    prisma.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.NEW,
+      items: [{ productId: 'product-1', quantity: 2 }],
+    });
+    tx.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.CANCELED,
+    });
+
+    await service.updateStatus(
+      'order-1',
+      { status: OrderStatus.CANCELED } as any,
+      'manager-1',
+    );
+
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 'order-1', status: OrderStatus.NEW },
+      data: { status: OrderStatus.CANCELED },
+    });
+    expect(inventory.restoreCanceledOrder).toHaveBeenCalledWith(
+      tx,
+      'order-1',
+      [{ productId: 'product-1', quantity: 2 }],
+      'manager-1',
+    );
+  });
+
+  it('marks reserved units sold in the delivered-order transaction', async () => {
+    prisma.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.PROCESSING,
+      items: [{ productId: 'product-1', quantity: 1 }],
+    });
+    tx.order.update.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.DELIVERED,
+    });
+
+    await service.updateStatus(
+      'order-1',
+      { status: OrderStatus.DELIVERED } as any,
+      'manager-1',
+    );
+
+    expect(inventory.sellReservedOrderUnits).toHaveBeenCalledWith(
+      tx,
+      'order-1',
+      [{ productId: 'product-1', quantity: 1 }],
+      'manager-1',
+    );
+  });
+});
