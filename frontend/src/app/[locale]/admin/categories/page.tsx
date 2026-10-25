@@ -5,6 +5,7 @@ import {
   type AdminCategory,
   type CategorySegment,
   createAdminCategory,
+  deleteAdminCategory,
   getAdminCategories,
   updateAdminCategory
 } from "@/lib/adminCategoriesApi";
@@ -13,9 +14,10 @@ interface CategoryRowProps {
   category: AdminCategory;
   level?: number;
   onEdit: (category: AdminCategory) => void;
+  onDelete: (category: AdminCategory) => void;
 }
 
-function CategoryRow({ category, level = 0, onEdit }: CategoryRowProps) {
+function CategoryRow({ category, level = 0, onEdit, onDelete }: CategoryRowProps) {
   return (
     <>
       <tr className="border-b border-gray-100">
@@ -49,13 +51,23 @@ function CategoryRow({ category, level = 0, onEdit }: CategoryRowProps) {
         </td>
 
         <td className="px-4 py-4">
-          <button
-            type="button"
-            onClick={() => onEdit(category)}
-            className="text-sm font-medium text-blue-600 hover:text-blue-800"
-          >
-            Edit
-          </button>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => onEdit(category)}
+              className="text-sm font-medium text-blue-600 hover:text-blue-800"
+            >
+              Edit
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onDelete(category)}
+              className="text-sm font-medium text-red-600 hover:text-red-800"
+            >
+              Delete
+            </button>
+          </div>
         </td>
       </tr>
 
@@ -65,6 +77,7 @@ function CategoryRow({ category, level = 0, onEdit }: CategoryRowProps) {
           category={child}
           level={level + 1}
           onEdit={onEdit}
+          onDelete={onDelete}
         />
       ))}
     </>
@@ -128,6 +141,40 @@ export default function AdminCategoriesPage() {
       top: 0,
       behavior: "smooth",
     });
+  };
+
+  const handleDelete = async (
+    category: AdminCategory,
+  ) => {
+    const confirmed = window.confirm(
+      `Delete category "${category.name}"?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setError("");
+      setSuccess("");
+
+      await deleteAdminCategory(category.id);
+
+      const updatedCategories = await getAdminCategories();
+
+      setCategories(updatedCategories);
+
+      setSuccess("Category deleted successfully.");
+    } catch (error) {
+      console.error(
+        "Failed to delete category:",
+        error,
+      );
+
+      setError(
+        "Failed to delete category. It may contain products or child categories.",
+      );
+    }
   };
 
   const handleCancelEdit = () => {
@@ -415,6 +462,7 @@ export default function AdminCategoriesPage() {
                     key={category.id}
                     category={category}
                     onEdit={handleEdit}
+                    onDelete={handleDelete}
                   />
                 ),
               )}
