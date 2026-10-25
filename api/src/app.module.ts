@@ -9,6 +9,7 @@ import { BannersModule } from './banners/banners.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersManagementModule } from './users/users-management.module.js';
 import { CartModule } from './cart/cart.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { CartModule } from './cart/cart.module.js';
     OrdersModule,
     BannersModule,
     CartModule,
+    AnalyticsModule,
   ],
   providers: [
     {
