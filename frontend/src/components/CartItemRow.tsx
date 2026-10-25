@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { CartItem, useCartStore } from "@/store/useCartStore";
 import { usePriceFormatter } from "@/lib/format";
+import Image from "next/image";
 
 export const CartItemRow = ({ item }: { item: CartItem }) => {
   const t = useTranslations("CartItem");
@@ -20,10 +21,13 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4 border-b border-gray-100">
       <div className="flex items-center gap-4">
-        <img
+        <Image
           src={mainImage}
           alt={item.name}
-          className="w-20 h-20 object-cover rounded-xl bg-gray-50"
+          width={80}
+          height={80}
+          sizes="80px"
+          className="h-20 w-20 rounded-xl bg-gray-50 object-cover"
         />
         <div>
           <h4 className="font-semibold text-charcoal text-base">{item.name}</h4>
@@ -41,7 +45,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
           >
             -
           </button>
-          <span className="px-3 py-1 text-sm font-semibold text-charcoal min-w-[32px] text-center">
+          <span className="px-3 py-1 text-sm font-semibold text-charcoal min-w-8 text-center">
             {item.quantity}
           </span>
           <button
@@ -55,7 +59,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
           </button>
         </div>
 
-        <span className="font-bold text-charcoal min-w-[100px] text-right">
+        <span className="font-bold text-charcoal min-w-25 text-right">
           {formatPrice(numPrice * item.quantity)}
         </span>
 

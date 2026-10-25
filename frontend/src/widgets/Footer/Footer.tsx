@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import Image from "next/image";
 
 export const Footer = () => {
   const t = useTranslations("Footer");
@@ -13,9 +14,11 @@ export const Footer = () => {
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-10">
         <div>
           <Link href="/" className="flex items-center gap-3">
-            <img
+            <Image
               src="/baha_logo_dark.png"
               alt={tNav("brandName")}
+              width={56}
+              height={56}
               className="h-14 w-14 rounded-full object-cover"
             />
             <div className="flex flex-col leading-tight">

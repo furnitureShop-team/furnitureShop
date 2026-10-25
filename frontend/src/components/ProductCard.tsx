@@ -6,6 +6,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { usePriceFormatter } from "@/lib/format";
 import { getProductMainImage, calculateProductDiscount } from "@/lib/product";
 import type { Product } from "@/types/product";
+import Image from "next/image";
 
 interface ProductCardProps {
   product: Product;
@@ -34,11 +35,16 @@ export const ProductCard = ({ product }: ProductCardProps) => {
     <div className="group flex flex-col justify-between bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 p-4 border border-gray-100">
       <div>
         <div className="w-full h-64 bg-gray-100 rounded-xl overflow-hidden mb-4 relative">
-          <Link href={`/catalog/${product.id}`}>
-            <img
+          <Link
+            href={`/catalog/${product.id}`}
+            className="block h-full w-full"
+          >
+            <Image
               src={mainImage}
               alt={product.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+              className="object-cover transition duration-500 group-hover:scale-105"
             />
           </Link>
 

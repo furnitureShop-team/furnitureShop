@@ -20,6 +20,11 @@ const nextConfig: NextConfig = {
         port: apiUrl.port,
         pathname: "/static/**",
       },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/**",
+      },
     ],
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
   },
