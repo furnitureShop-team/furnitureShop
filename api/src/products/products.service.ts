@@ -1,14 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { basename, join } from 'node:path';
+import { unlink } from 'node:fs/promises';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
+import { publicProductSelect } from './public-product.select.js';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
-import { publicProductSelect } from './public-product.select.js';
-import { unlink } from 'node:fs/promises';
-import { basename, join } from 'node:path';
-import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 
 @Injectable()
 export class ProductsService {
@@ -20,7 +20,7 @@ export class ProductsService {
     if (filters.categorySlug) {
       const category = await this.prisma.category.findUnique({
         where: { slug: filters.categorySlug },
-        select: { id: true }
+        select: { id: true },
       });
 
       if (category) {
@@ -110,6 +110,16 @@ export class ProductsService {
 
     if (!product) {
       throw new ResourceNotFoundException('Product', id);
+    }
+
+    if (
+      product.inventoryManaged &&
+      dto.stock !== undefined &&
+      dto.stock !== product.stock
+    ) {
+      throw new BadRequestException(
+        'Use warehouse receiving or inventory operations to change managed stock',
+      );
     }
 
     if (dto.categoryId) {

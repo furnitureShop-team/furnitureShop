@@ -29,6 +29,7 @@ model User {
   wishlist    Wishlist[]
   cartItems   CartItem[]
   refreshTokens RefreshToken[]
+  stockMovements StockMovement[]
 }
 
 model Category {
@@ -61,6 +62,7 @@ model Product {
   currency        String         @default("KGS")
 
   stock           Int            @default(0)
+  inventoryManaged Boolean       @default(false)
 
   characteristics Json?
 
@@ -80,6 +82,7 @@ model Product {
   reviews         Review[]
   wishlist        Wishlist[]
   cartItems   CartItem[]
+  units       ProductUnit[]
 
   @@index([categoryId])
   @@index([isNew, isHit, isSale])
@@ -133,6 +136,8 @@ model Order {
   updatedAt       DateTime       @updatedAt
 
   items           OrderItem[]
+  reservedUnits   ProductUnit[]   @relation("ReservedUnits")
+  stockMovements  StockMovement[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -238,7 +243,87 @@ model RefreshToken {
 enum Role {
   USER
   MANAGER // менеджер заказов (только заказы)
+  WAREHOUSE // складские операции
   ADMIN // полный доступ
+}
+
+enum ProductUnitStatus {
+  IN_STOCK
+  RESERVED
+  SOLD
+  WRITTEN_OFF
+  LOST
+}
+
+enum StockMovementType {
+  OPENING_BALANCE
+  RECEIVED
+  TRANSFERRED
+  RESERVED
+  RELEASED
+  SOLD
+  WRITTEN_OFF
+  LOST
+}
+
+model Warehouse {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  name          String
+  address       String?
+  isActive      Boolean  @default(true)
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  units         ProductUnit[]
+  fromMovements StockMovement[] @relation("MovementFromWarehouse")
+  toMovements   StockMovement[] @relation("MovementToWarehouse")
+
+  @@index([isActive, name])
+}
+
+model ProductUnit {
+  id              String            @id @default(uuid())
+  barcode         String            @unique
+  productId       String
+  warehouseId     String
+  status          ProductUnitStatus @default(IN_STOCK)
+  reservedOrderId String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  product       Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  warehouse     Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  reservedOrder Order?          @relation("ReservedUnits", fields: [reservedOrderId], references: [id], onDelete: Restrict)
+  movements     StockMovement[]
+
+  @@index([productId, status, warehouseId])
+  @@index([reservedOrderId, status])
+}
+
+model StockMovement {
+  id              String            @id @default(uuid())
+  productUnitId   String
+  type            StockMovementType
+  actorId         String?
+  orderId         String?
+  fromWarehouseId String?
+  toWarehouseId   String?
+  note            String?
+  createdAt       DateTime          @default(now())
+
+  productUnit   ProductUnit @relation(fields: [productUnitId], references: [id], onDelete: Restrict)
+  actor         User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  order         Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  fromWarehouse Warehouse?  @relation("MovementFromWarehouse", fields: [fromWarehouseId], references: [id], onDelete: Restrict)
+  toWarehouse   Warehouse?  @relation("MovementToWarehouse", fields: [toWarehouseId], references: [id], onDelete: Restrict)
+
+  @@index([productUnitId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([orderId, type])
+  @@index([fromWarehouseId, createdAt])
+  @@index([toWarehouseId, createdAt])
 }
 
 enum UserType {

@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
-import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
-import { PrismaModule } from '../prisma/prisma.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { PrismaModule } from '../prisma/prisma.module.js';
+import { OrdersController } from './orders.controller.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, InventoryModule],
   controllers: [OrdersController],
   providers: [OrdersService],
 })

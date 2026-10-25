@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
 import { usePriceFormatter } from "@/lib/format";
+import { getProductMainImage, calculateProductDiscount } from "@/lib/product";
 import type { Product } from "@/types/product";
 
 interface ProductCardProps {
@@ -20,22 +21,14 @@ export const ProductCard = ({ product }: ProductCardProps) => {
 
   const cartQuantity = useCartStore(
     (state) =>
-      state.items.find((item) => item.productId === product.id)
-        ?.quantity ?? 0,
+      state.items.find((item) => item.productId === product.id)?.quantity ?? 0,
   );
 
   const stockReached = cartQuantity >= product.stock;
 
-  const mainImage =
-    product.images.find((img) => img.isMain)?.url ||
-    product.images[0]?.url ||
-    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600";
-
-  const price = Number(product.price) || 0;
-  const oldPrice = product.oldPrice ? Number(product.oldPrice) : null;
-  const hasDiscount = Boolean(oldPrice && oldPrice > price);
-  const discountPercent =
-    hasDiscount && oldPrice ? Math.round((1 - price / oldPrice) * 100) : 0;
+  const mainImage = getProductMainImage(product);
+  const { hasDiscount, discountPercent, numPrice, numOldPrice } =
+    calculateProductDiscount(product.price, product.oldPrice);
 
   return (
     <div className="group flex flex-col justify-between bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 p-4 border border-gray-100">
@@ -85,19 +78,19 @@ export const ProductCard = ({ product }: ProductCardProps) => {
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-gray-50 pt-3">
         <div className="flex flex-col">
-          {hasDiscount && oldPrice && (
+          {hasDiscount && numOldPrice && (
             <span className="text-xs text-gray-400 line-through">
-              {formatPrice(oldPrice)}
+              {formatPrice(numOldPrice)}
             </span>
           )}
           <span className="font-bold text-charcoal text-lg">
-            {formatPrice(price)}
+            {formatPrice(numPrice)}
           </span>
         </div>
         <button
           onClick={() => addToCart(product)}
           disabled={product.stock <= 0 || stockReached}
-          className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           {product.stock <= 0
             ? t("outOfStock")
