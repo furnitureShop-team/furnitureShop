@@ -1,16 +1,23 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
 import { OrderStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
-import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import { OrderWithProduct, toPublicOrderResponse } from "./orders.mapper.js";
-import { PublicOrderResponseDto } from "./dto/public-order-response.dto.js";
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { PublicOrderResponseDto } from './dto/public-order-response.dto.js';
+import { OrderWithProduct, toPublicOrderResponse } from './orders.mapper.js';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    private readonly inventoryService: InventoryService = new InventoryService(
+      prisma,
+    ),
+  ) {}
 
   async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
     const productIds = dto.items.map((item) => item.productId);
@@ -29,36 +36,11 @@ export class OrdersService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      for (const item of dto.items) {
-        const product = await tx.product.findUnique({
-          where: { id: item.productId },
-        });
-
-        if (!product) {
-          throw new ResourceNotFoundException('Product', item.productId);
-        }
-
-        const updateResult = await tx.product.updateMany({
-          where: {
-            id: item.productId,
-            stock: {
-              gte: item.quantity,
-            },
-          },
-          data: {
-            stock: {
-              decrement: item.quantity,
-            },
-          },
-        });
-
-        if (updateResult.count === 0) {
-          throw new BadRequestException(
-            `Not enough stock for product "${product.name}"`,
-          );
-        }
+      for (const productId of [...productIds].sort()) {
+        await tx.$queryRaw(Prisma.sql`
+          SELECT "id" FROM "Product" WHERE "id" = ${productId} FOR UPDATE
+        `);
       }
-
       const products = await tx.product.findMany({
         where: {
           id: {
@@ -70,6 +52,12 @@ export class OrdersService {
       const productsMap = new Map(
         products.map((product) => [product.id, product]),
       );
+
+      for (const item of dto.items) {
+        if (!productsMap.has(item.productId)) {
+          throw new ResourceNotFoundException('Product', item.productId);
+        }
+      }
 
       let totalAmount = new Prisma.Decimal(0);
 
@@ -86,7 +74,7 @@ export class OrdersService {
         };
       });
 
-      return tx.order.create({
+      const order = await tx.order.create({
         data: {
           userId: user?.id ?? null,
           customerName: dto.customerName,
@@ -111,6 +99,30 @@ export class OrdersService {
           },
         },
       });
+
+      for (const item of dto.items) {
+        const product = productsMap.get(item.productId)!;
+        const updateResult = await tx.product.updateMany({
+          where: { id: item.productId, stock: { gte: item.quantity } },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (updateResult.count === 0) {
+          throw new BadRequestException(
+            `Not enough stock for product "${product.name}"`,
+          );
+        }
+        if (product.inventoryManaged) {
+          await this.inventoryService.reserveForOrder(
+            tx,
+            product.id,
+            item.quantity,
+            order.id,
+            user?.id,
+          );
+        }
+      }
+
+      return order;
     });
   }
 
@@ -132,7 +144,7 @@ export class OrdersService {
   async findOne(
     id: string,
     user?: { id: string; role: Role },
-    ): Promise<OrderWithProduct | PublicOrderResponseDto> {
+  ): Promise<OrderWithProduct | PublicOrderResponseDto> {
     const isStaff = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
 
     if (isStaff) {
@@ -188,7 +200,7 @@ export class OrdersService {
     return order;
   }
 
-  async updateStatus(id: string, dto: UpdateOrderStatusDto) {
+  async updateStatus(id: string, dto: UpdateOrderStatusDto, actorId?: string) {
     const existingOrder = await this.prisma.order.findUnique({
       where: { id },
       include: {
@@ -205,25 +217,44 @@ export class OrdersService {
       existingOrder.status !== OrderStatus.CANCELED
     ) {
       return this.prisma.$transaction(async (tx) => {
-        for (const item of existingOrder.items) {
-          if (item.productId) {
-            await tx.product.update({
-              where: { id: item.productId },
-              data: {
-                stock: {
-                  increment: item.quantity,
-                },
-              },
-            });
-          }
-        }
-
-        return tx.order.update({
-          where: { id },
-          data: {
-            status: dto.status,
-          },
+        const updated = await tx.order.updateMany({
+          where: { id, status: existingOrder.status },
+          data: { status: dto.status },
         });
+        if (updated.count !== 1) {
+          throw new BadRequestException(
+            'Order status changed during cancellation; retry',
+          );
+        }
+        await this.inventoryService.restoreCanceledOrder(
+          tx,
+          id,
+          existingOrder.items,
+          actorId,
+        );
+
+        return tx.order.findUnique({
+          where: { id },
+        });
+      });
+    }
+
+    if (
+      dto.status === OrderStatus.DELIVERED &&
+      existingOrder.status !== OrderStatus.DELIVERED
+    ) {
+      return this.prisma.$transaction(async (tx) => {
+        const order = await tx.order.update({
+          where: { id },
+          data: { status: dto.status },
+        });
+        await this.inventoryService.sellReservedOrderUnits(
+          tx,
+          id,
+          existingOrder.items,
+          actorId,
+        );
+        return order;
       });
     }
 

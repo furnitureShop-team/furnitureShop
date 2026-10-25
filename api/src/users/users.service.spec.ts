@@ -20,7 +20,9 @@ describe('UsersService role management', () => {
   });
 
   it('lists users without password or private contact fields', async () => {
-    const users = [{ id: 'user-id', email: 'user@example.com', role: Role.USER }];
+    const users = [
+      { id: 'user-id', email: 'user@example.com', role: Role.USER },
+    ];
     prisma.user.findMany.mockResolvedValue(users);
 
     await expect(service.findAllForRoleManagement()).resolves.toEqual(users);
@@ -40,7 +42,10 @@ describe('UsersService role management', () => {
 
   it('updates a regular user to MANAGER and returns safe fields', async () => {
     const updatedUser = { id: 'user-id', role: Role.MANAGER };
-    prisma.user.findUnique.mockResolvedValue({ id: 'user-id', role: Role.USER });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      role: Role.USER,
+    });
     prisma.user.update.mockResolvedValue(updatedUser);
 
     await expect(
@@ -61,8 +66,29 @@ describe('UsersService role management', () => {
     });
   });
 
+  it('updates a regular user to WAREHOUSE', async () => {
+    const updatedUser = { id: 'user-id', role: Role.WAREHOUSE };
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      role: Role.USER,
+    });
+    prisma.user.update.mockResolvedValue(updatedUser);
+
+    await expect(
+      service.updateManagedRole('user-id', Role.WAREHOUSE),
+    ).resolves.toEqual(updatedUser);
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-id' },
+      data: { role: Role.WAREHOUSE },
+      select: expect.objectContaining({ role: true }),
+    });
+  });
+
   it('rejects changing an ADMIN role through this endpoint', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'admin-id', role: Role.ADMIN });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'admin-id',
+      role: Role.ADMIN,
+    });
 
     expect(
       service.updateManagedRole('admin-id', Role.USER),
