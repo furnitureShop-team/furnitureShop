@@ -50,3 +50,9 @@ export const updateAdminBanner = async (
 
   return response.data;
 };
+
+export const deleteAdminBanner = async (
+  id: string,
+) => {
+  await axiosApi.delete(`/banners/${id}`);
+};

@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState, type SubmitEvent } from "react";
-import { createAdminBanner, getAdminBanners, updateAdminBanner, type AdminBanner } from "@/lib/adminBannersApi";
+import {
+  createAdminBanner,
+  getAdminBanners,
+  updateAdminBanner,
+  deleteAdminBanner,
+  type AdminBanner
+} from "@/lib/adminBannersApi";
 
 export default function AdminBannersPage() {
   const [banners, setBanners] = useState<AdminBanner[]>([]);
@@ -176,6 +182,41 @@ export default function AdminBannersPage() {
       setError("Failed to update banner status.");
     } finally {
       setUpdatingBannerId(null);
+    }
+  };
+
+  const handleDelete = async (
+    banner: AdminBanner,
+  ) => {
+    const confirmed = window.confirm(
+      `Delete banner "${banner.title}"?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setError("");
+      setSuccess("");
+
+      await deleteAdminBanner(banner.id);
+
+      setBanners((currentBanners) =>
+        currentBanners.filter((currentBanner) =>
+            currentBanner.id !== banner.id,
+        ),
+      );
+
+      if (editingBannerId === banner.id) {
+        resetForm();
+      }
+
+      setSuccess("Banner deleted successfully.");
+    } catch (error) {
+      console.error("Failed to delete banner:", error);
+
+      setError("Failed to delete banner.");
     }
   };
 
@@ -473,6 +514,16 @@ export default function AdminBannersPage() {
                           : banner.isActive
                             ? "Disable"
                             : "Enable"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleDelete(banner)
+                        }
+                        className="text-sm font-medium text-red-600 hover:text-red-800"
+                      >
+                        Delete
                       </button>
                     </div>
                   </td>
