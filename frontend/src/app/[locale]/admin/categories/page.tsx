@@ -1,14 +1,21 @@
 "use client";
 
 import { type SubmitEvent, useEffect, useState } from "react";
-import { type AdminCategory, type CategorySegment, createAdminCategory, getAdminCategories} from "@/lib/adminCategoriesApi";
+import {
+  type AdminCategory,
+  type CategorySegment,
+  createAdminCategory,
+  getAdminCategories,
+  updateAdminCategory
+} from "@/lib/adminCategoriesApi";
 
 interface CategoryRowProps {
   category: AdminCategory;
   level?: number;
+  onEdit: (category: AdminCategory) => void;
 }
 
-function CategoryRow({ category, level = 0 }: CategoryRowProps) {
+function CategoryRow({ category, level = 0, onEdit }: CategoryRowProps) {
   return (
     <>
       <tr className="border-b border-gray-100">
@@ -40,6 +47,16 @@ function CategoryRow({ category, level = 0 }: CategoryRowProps) {
         <td className="px-4 py-4 text-sm text-gray-600">
           {category.parentId ?? "—"}
         </td>
+
+        <td className="px-4 py-4">
+          <button
+            type="button"
+            onClick={() => onEdit(category)}
+            className="text-sm font-medium text-blue-600 hover:text-blue-800"
+          >
+            Edit
+          </button>
+        </td>
       </tr>
 
       {category.children?.map((child) => (
@@ -47,6 +64,7 @@ function CategoryRow({ category, level = 0 }: CategoryRowProps) {
           key={child.id}
           category={child}
           level={level + 1}
+          onEdit={onEdit}
         />
       ))}
     </>
@@ -63,6 +81,7 @@ export default function AdminCategoriesPage() {
   const [slug, setSlug] = useState("");
   const [segment, setSegment] = useState<CategorySegment>("COMMON");
   const [parentId, setParentId] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -96,6 +115,31 @@ export default function AdminCategoriesPage() {
     };
   }, []);
 
+  const handleEdit = (category: AdminCategory) => {
+    setEditingCategoryId(category.id);
+    setName(category.name);
+    setSlug(category.slug);
+    setSegment(category.segment ?? "COMMON");
+    setParentId(category.parentId ?? "");
+    setError("");
+    setSuccess("");
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingCategoryId(null);
+    setName("");
+    setSlug("");
+    setSegment("COMMON");
+    setParentId("");
+    setError("");
+    setSuccess("");
+  };
+
   const handleSubmit = async (
     event: SubmitEvent<HTMLFormElement>,
   ) => {
@@ -106,21 +150,25 @@ export default function AdminCategoriesPage() {
       setError("");
       setSuccess("");
 
-      await createAdminCategory({
-        name,
-        slug,
-        segment,
-        parentId: parentId || null,
-      });
+      const payload = { name, slug, segment, parentId: parentId || null };
 
+      if (editingCategoryId) {
+        await updateAdminCategory(editingCategoryId,payload);
+      } else {
+        await createAdminCategory(payload);
+      }
+
+      setSuccess(
+        editingCategoryId
+          ? "Category updated successfully."
+          : "Category created successfully.",
+      );
+
+      setEditingCategoryId(null);
       setName("");
       setSlug("");
       setSegment("COMMON");
       setParentId("");
-
-      setSuccess(
-        "Category created successfully.",
-      );
 
       const updatedCategories = await getAdminCategories();
 
@@ -173,7 +221,9 @@ export default function AdminCategoriesPage() {
         className="rounded-2xl border border-gray-200 bg-white p-6"
       >
         <h2 className="text-xl font-semibold text-gray-900">
-          Create category
+          {editingCategoryId
+            ? "Edit category"
+            : "Create category"}
         </h2>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -299,15 +349,29 @@ export default function AdminCategoriesPage() {
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="mt-6 rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
-        >
-          {isSubmitting
-            ? "Creating..."
-            : "Create category"}
-        </button>
+        <div className="mt-6 flex gap-3">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
+          >
+            {isSubmitting
+              ? "Saving..."
+              : editingCategoryId
+                ? "Save changes"
+                : "Create category"}
+          </button>
+
+          {editingCategoryId && (
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className="rounded-xl border border-gray-300 px-5 py-3 font-medium text-gray-700"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -335,8 +399,14 @@ export default function AdminCategoriesPage() {
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   Parent ID
                 </th>
+
+                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  Actions
+                </th>
               </tr>
               </thead>
+
+
 
               <tbody>
               {rootCategories.map(
@@ -344,6 +414,7 @@ export default function AdminCategoriesPage() {
                   <CategoryRow
                     key={category.id}
                     category={category}
+                    onEdit={handleEdit}
                   />
                 ),
               )}

@@ -38,3 +38,14 @@ export const createAdminCategory = async (
 
   return response.data;
 };
+
+export type UpdateCategoryPayload = Partial<CreateCategoryPayload>;
+export const updateAdminCategory = async (
+  id: string,
+  payload: UpdateCategoryPayload,
+) => {
+  const response =
+    await axiosApi.patch<AdminCategory>(`/categories/${id}`, payload );
+
+  return response.data;
+};
