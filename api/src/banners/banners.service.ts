@@ -36,6 +36,26 @@ export class BannersService {
       },
     });
   }
+
+  findAllForAdmin() {
+    return this.prisma.banner.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+      select: {
+        id: true,
+        title: true,
+        image: true,
+        alt: true,
+        link: true,
+        isActive: true,
+        sortOrder: true,
+        startsAt: true,
+        endsAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  }
+
   async findOne(id: string) {
     const banner = await this.prisma.banner.findUnique({
       where: { id },

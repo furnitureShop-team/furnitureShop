@@ -11,6 +11,7 @@ import { ProductsModule } from './products/products.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { UsersManagementModule } from './users/users-management.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { UsersManagementModule } from './users/users-management.module.js';
     OrdersModule,
     BannersModule,
     CartModule,
+    AnalyticsModule,
     InventoryModule,
   ],
   providers: [
