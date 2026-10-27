@@ -1,7 +1,5 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'node:path';
 import { configureApp } from './configure-app.js';
 import helmet from 'helmet';
 import { join } from 'node:path';
@@ -10,6 +8,8 @@ import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 
 async function bootstrap() {
+  if (existsSync('.env')) loadEnvFile('.env');
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.useStaticAssets(join(process.cwd(), 'public'), {
