@@ -60,4 +60,18 @@ describe('API (e2e)', () => {
       'property invalidField should not exist',
     );
   });
+
+  describe('Product mutations authorization (Task-081 [S-06])', () => {
+    it.each([
+      ['post', '/products'],
+      ['patch', '/products/demo-item'],
+      ['delete', '/products/demo-item'],
+      ['post', '/products/demo-item/images'],
+    ] as const)(
+      '%s %s without token returns 401 Unauthorized',
+      async (method, url) => {
+        await request(app!.getHttpServer())[method](url).send({}).expect(401);
+      },
+    );
+  });
 });
