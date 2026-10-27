@@ -1,5 +1,6 @@
 import type { Category } from "@/types/category";
 import { Link } from "@/i18n/navigation";
+import Image from "next/image";
 
 interface CategorySectionProps {
   categories: Category[];
@@ -43,11 +44,12 @@ export default function CategorySection({
               href={`/catalog?categorySlug=${category.slug}`}
               className="group relative h-48 cursor-pointer overflow-hidden rounded-2xl shadow-sm transition-all duration-300 hover:shadow-xl sm:h-64"
             >
-              <img
+              <Image
                 src={image}
                 alt={category.name}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                fill
+                sizes="(max-width: 768px) 50vw, 25vw"
+                className="object-cover transition-transform duration-500 group-hover:scale-110"
               />
 
               <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />

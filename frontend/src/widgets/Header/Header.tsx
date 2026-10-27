@@ -6,6 +6,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { routing } from "@/i18n/routing";
 import { useCartHydrated } from "@/store/useCartHydrated";
 import { AuthButtons } from "@/components/AuthButtons";
+import Image from "next/image";
 
 export const Header = () => {
   const t = useTranslations("Nav");
@@ -20,9 +21,12 @@ export const Header = () => {
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3">
-          <img
+          <Image
             src="/baha_logo_dark.png"
             alt={t("brandName")}
+            width={56}
+            height={56}
+            priority
             className="h-14 w-14 rounded-full object-cover"
           />
           <div className="flex flex-col leading-tight">

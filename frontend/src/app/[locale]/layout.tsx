@@ -5,6 +5,7 @@ import { isLocale, routing } from "@/i18n/routing";
 import "../globals.css";
 import AuthProvider from "@/providers/AuthProvider";
 import SiteLayout from "@/providers/SiteLayout";
+import { inter } from "@/app/fonts";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -28,7 +29,9 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} data-scroll-behavior="smooth">
-      <body className="bg-bone text-charcoal antialiased flex flex-col min-h-screen">
+    <body
+      className={`${inter.variable} bg-bone text-charcoal antialiased flex min-h-screen flex-col`}
+    >
         <NextIntlClientProvider messages={messages}>
           <AuthProvider>
             <SiteLayout>
