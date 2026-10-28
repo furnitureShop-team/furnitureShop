@@ -26,7 +26,10 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
+
   const [message, setMessage] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
 
   const images = product.images
     .filter(
@@ -97,7 +100,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
     );
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     const currentQuantity =
       useCartStore.getState().items.find(
         (item) => item.productId === product.id,
@@ -110,8 +113,19 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
     if (amount === 0) return;
 
-    addToCart(product, amount);
-    setMessage(t("addedToCart", { count: amount }));
+    setIsAdding(true);
+    setMessage("");
+    setErrorMsg("");
+
+    try {
+      await addToCart(product, amount);
+      setMessage(t("addedToCart", { count: amount }));
+    } catch (err) {
+      console.error("Failed to add to cart:", err);
+      setErrorMsg("Не удалось добавить товар в корзину");
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   return (
@@ -247,10 +261,11 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                 <button
                   type="button"
                   aria-label={t("decrease")}
-                  disabled={selectedQuantity <= 1}
+                  disabled={selectedQuantity <= 1 || isAdding}
                   onClick={() => {
                     setQuantity(selectedQuantity - 1);
                     setMessage("");
+                    setErrorMsg("");
                   }}
                   className="w-12 h-12 text-xl disabled:opacity-30 enabled:cursor-pointer disabled:cursor-default"
                 >
@@ -267,10 +282,11 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                 <button
                   type="button"
                   aria-label={t("increase")}
-                  disabled={selectedQuantity >= remaining}
+                  disabled={selectedQuantity >= remaining || isAdding}
                   onClick={() => {
                     setQuantity(selectedQuantity + 1);
                     setMessage("");
+                    setErrorMsg("");
                   }}
                   className="cursor-pointer w-12 h-12 text-xl disabled:opacity-30"
                 >
@@ -282,21 +298,31 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
             <button
               type="button"
               onClick={handleAddToCart}
-              disabled={remaining === 0}
+              disabled={remaining === 0 || isAdding}
               className="cursor-pointer flex-1 bg-brand hover:bg-brand-hover text-charcoal px-8 py-3 rounded-xl
               font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {!inStock
-                ? tp("outOfStock")
-                : remaining === 0
-                  ? t("cartLimit")
-                  : tp("addToCart")}
+              {isAdding ? (
+                "..." // Индикатор загрузки
+              ) : !inStock ? (
+                tp("outOfStock")
+              ) : remaining === 0 ? (
+                t("cartLimit")
+              ) : (
+                tp("addToCart")
+              )}
             </button>
           </div>
 
           <p role="status" className="min-h-6 mt-3 text-sm text-green-700">
             {message}
           </p>
+
+          {errorMsg && (
+            <p role="alert" className="min-h-6 mt-1 text-sm text-red-600">
+              {errorMsg}
+            </p>
+          )}
         </div>
       </div>
 

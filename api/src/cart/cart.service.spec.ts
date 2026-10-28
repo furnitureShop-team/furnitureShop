@@ -92,19 +92,60 @@ describe('CartService', () => {
         { id: 'prod-active', stock: 3 },
       ]);
 
+      prisma.cartItem.findMany.mockResolvedValue([]);
+
       prisma.$transaction.mockImplementation(
         (promises: Promise<unknown>[]) => Promise.all(promises)
       );
 
       prisma.cartItem.upsert.mockResolvedValue({});
-      prisma.cartItem.findMany.mockResolvedValue([]);
 
       await service.mergeGuestCart(userId, dto);
 
       expect(prisma.cartItem.upsert).toHaveBeenCalledTimes(1);
+
       expect(prisma.cartItem.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           create: { userId, productId: 'prod-active', quantity: 3 },
+          update: { quantity: 3 },
+        }),
+      );
+    });
+
+    it('repeated merge does not increase quantities (idempotency)', async () => {
+      const dto = { items: [{ productId: 'prod-1', quantity: 2 }] };
+
+      prisma.product.findMany.mockResolvedValue([{ id: 'prod-1', stock: 10 }]);
+
+      prisma.cartItem.findMany.mockResolvedValueOnce([{ productId: 'prod-1', quantity: 1 }]);
+      prisma.cartItem.findMany.mockResolvedValue([
+        {
+          productId: 'prod-1',
+          quantity: 2,
+          product: { id: 'prod-1', isActive: true, stock: 10 }
+        }
+      ]);
+
+      prisma.$transaction.mockImplementation(
+        (promises: Promise<unknown>[]) => Promise.all(promises)
+      );
+      prisma.cartItem.upsert.mockResolvedValue({});
+
+      await service.mergeGuestCart(userId, dto);
+
+      expect(prisma.cartItem.upsert).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          update: { quantity: 2 },
+        }),
+      );
+
+      prisma.cartItem.findMany.mockResolvedValueOnce([{ productId: 'prod-1', quantity: 2 }]);
+
+      await service.mergeGuestCart(userId, dto);
+
+      expect(prisma.cartItem.upsert).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          update: { quantity: 2 },
         }),
       );
     });

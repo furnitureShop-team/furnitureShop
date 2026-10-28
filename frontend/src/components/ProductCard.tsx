@@ -7,6 +7,7 @@ import { usePriceFormatter } from "@/lib/format";
 import { getProductMainImage, calculateProductDiscount } from "@/lib/product";
 import type { Product } from "@/types/product";
 import Image from "next/image";
+import { useState } from "react";
 
 interface ProductCardProps {
   product: Product;
@@ -26,6 +27,24 @@ export const ProductCard = ({ product }: ProductCardProps) => {
   );
 
   const stockReached = cartQuantity >= product.stock;
+
+  const [isAdding, setIsAdding] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  const handleAddToCart = async () => {
+    setIsAdding(true);
+    setHasError(false);
+
+    try {
+      await addToCart(product);
+    } catch (err) {
+      console.error("Failed to add to cart:", err);
+      setHasError(true);
+      setTimeout(() => setHasError(false), 3000);
+    } finally {
+      setIsAdding(false);
+    }
+  };
 
   const mainImage = getProductMainImage(product);
   const { hasDiscount, discountPercent, numPrice, numOldPrice } =
@@ -82,6 +101,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             : t("outOfStock")}
         </p>
       </div>
+
       <div className="mt-4 flex items-center justify-between border-t border-gray-50 pt-3">
         <div className="flex flex-col">
           {hasDiscount && numOldPrice && (
@@ -93,16 +113,27 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             {formatPrice(numPrice)}
           </span>
         </div>
+
         <button
-          onClick={() => addToCart(product)}
-          disabled={product.stock <= 0 || stockReached}
-          className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          onClick={handleAddToCart}
+          disabled={product.stock <= 0 || stockReached || isAdding}
+          className={`text-xs font-medium px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+            hasError
+              ? "bg-red-500 text-white hover:bg-red-600"
+              : "bg-brand hover:bg-brand-hover text-charcoal"
+          }`}
         >
-          {product.stock <= 0
-            ? t("outOfStock")
-            : stockReached
-              ? td("cartLimit")
-              : t("addToCart")}
+          {isAdding ? (
+            "..."
+          ) : hasError ? (
+            "Ошибка"
+          ) : product.stock <= 0 ? (
+            t("outOfStock")
+          ) : stockReached ? (
+            td("cartLimit")
+          ) : (
+            t("addToCart")
+          )}
         </button>
       </div>
     </div>

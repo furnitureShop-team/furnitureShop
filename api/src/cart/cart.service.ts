@@ -115,14 +115,28 @@ export class CartService {
 
     if (validMerges.length === 0) return this.getCart(userId);
 
+    const existingCartItems = await this.prisma.cartItem.findMany({
+      where: {
+        userId,
+        productId: { in: validMerges.map((i) => i.productId) }
+      },
+      select: { productId: true, quantity: true }
+    });
+
+    const existingMap = new Map(existingCartItems.map((i) => [i.productId, i.quantity]));
+
     await this.prisma.$transaction(
-      validMerges.map((item) =>
-        this.prisma.cartItem.upsert({
+      validMerges.map((item) => {
+        const existingQty = existingMap.get(item.productId) ?? 0;
+
+        const finalQuantity = Math.max(existingQty, item.quantity);
+
+        return this.prisma.cartItem.upsert({
           where: { userId_productId: { userId, productId: item.productId } },
-          create: { userId, productId: item.productId, quantity: item.quantity },
-          update: { quantity: { increment: item.quantity } },
-        })
-      )
+          create: { userId, productId: item.productId, quantity: finalQuantity },
+          update: { quantity: finalQuantity },
+        });
+      })
     );
 
     return this.getCart(userId);

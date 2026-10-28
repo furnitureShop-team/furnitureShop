@@ -23,6 +23,9 @@ interface CartStore {
   products: Record<string, Product>;
   status: "idle" | "loading" | "ready" | "error";
 
+  isMergeCompleted: boolean;
+  isMergePending: boolean;
+
   setMode: (mode: "guest" | "authed") => Promise<void>;
   addToCart: (product: Product, quantity?: number) => Promise<void>;
   updateQuantity: (productId: string, quantity: number) => Promise<void>;
@@ -76,30 +79,47 @@ export const useCartStore = create<CartStore>()(
       items: [],
       products: {},
       status: "idle",
+      isMergeCompleted: false,
+      isMergePending: false,
 
       setMode: async (mode) => {
-        const prevMode = get().mode;
-        if (prevMode === mode) return;
+        const state = get();
+        if (state.mode === mode) return;
 
         if (mode === "guest") {
-          set({ mode: "guest", items: [], products: {}, status: "idle" });
+          set({ mode: "guest", items: [], products: {}, status: "idle", isMergeCompleted: false });
           return;
         }
 
-        const guestItems = get().items.map(({ productId, quantity }) => ({ productId, quantity }));
-        set({ mode: "authed", status: "loading" });
+        if (state.isMergeCompleted) {
+          set({ mode: "authed", status: "loading" });
+          try {
+            const data = await cartApi.get();
+            applyServerCart(data.items, set);
+          } catch {
+            set({ status: "error" });
+          }
+          return;
+        }
+
+        if (state.isMergePending) return;
+
+        const guestItems = state.items.map(({ productId, quantity }) => ({ productId, quantity }));
+
+        set({ mode: "authed", status: "loading", isMergePending: true });
 
         try {
           if (guestItems.length > 0) {
             const data = await cartApi.merge(guestItems);
             applyServerCart(data.items, set);
+            useCartStore.persist.clearStorage();
           } else {
             const data = await cartApi.get();
             applyServerCart(data.items, set);
           }
-          useCartStore.persist.clearStorage();
+          set({ isMergeCompleted: true, isMergePending: false });
         } catch (error) {
-          set({ status: "error" });
+          set({ status: "error", isMergePending: false, mode: "guest" });
           console.error("Cart merge failed", error);
         }
       },
@@ -275,11 +295,13 @@ export const useCartStore = create<CartStore>()(
     }),
     {
       name: "furniture_cart",
-      version: 1,
+      version: 2,
       partialize: (state) => ({
-        items: state.items.map(({ productId, quantity }) => ({ productId, quantity })),
+        items: state.mode === "guest" && !state.isMergeCompleted ? state.items : [],
       }),
-      migrate: (savedState) => ({ items: readSavedItems(savedState) }),
+      migrate: (savedState) => {
+        return { items: readSavedItems(savedState) };
+      },
       merge: (savedState, currentState) => ({
         ...currentState,
         items: readSavedItems(savedState),
