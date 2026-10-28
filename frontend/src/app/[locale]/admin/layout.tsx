@@ -1,0 +1,118 @@
+"use client";
+
+import {
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { usePathname } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
+import { useAuthStore } from "@/store/useAuthStore";
+import AdminSidebar from "@/widgets/AdminSidebar/AdminSidebar";
+import AdminHeader from "@/widgets/AdminHeader/AdminHeader";
+
+interface AdminLayoutProps {
+  children: ReactNode;
+}
+
+const ADMIN_ONLY_PATHS = [
+  "/admin/products",
+  "/admin/categories",
+  "/admin/users",
+  "/admin/banners",
+  "/admin/analytics",
+];
+
+export default function AdminLayout({ children }: AdminLayoutProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const user = useAuthStore((state) => state.user);
+  const isInitialized = useAuthStore(
+    (state) => state.isInitialized,
+  );
+
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const isLoginPage = pathname.endsWith("/admin/login");
+
+  const isStaff =
+    user?.role === "ADMIN" ||
+    user?.role === "MANAGER";
+
+  const isAdminOnlyPage = ADMIN_ONLY_PATHS.some((path) =>
+    pathname.includes(path),
+  );
+
+  useEffect(() => {
+    if (!isInitialized || isLoginPage) {
+      return;
+    }
+
+    if (!isStaff) {
+      router.replace("/admin/login");
+      return;
+    }
+
+    if (
+      user?.role === "MANAGER" &&
+      isAdminOnlyPage
+    ) {
+      router.replace("/admin");
+    }
+  }, [
+    isAdminOnlyPage,
+    isInitialized,
+    isLoginPage,
+    isStaff,
+    router,
+    user,
+  ]);
+
+  if (isLoginPage) {
+    return children;
+  }
+
+  if (!isInitialized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <p className="text-gray-600">
+          Checking session...
+        </p>
+      </div>
+    );
+  }
+
+  if (!user || !isStaff) {
+    return null;
+  }
+
+  if (
+    user.role === "MANAGER" &&
+    isAdminOnlyPage
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="flex min-h-screen bg-gray-50">
+      <AdminSidebar
+        role={user.role}
+        isOpen={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AdminHeader
+          onMenuClick={() =>
+            setIsMenuOpen((current) => !current)
+          }
+        />
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

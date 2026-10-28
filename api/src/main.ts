@@ -1,33 +1,39 @@
-import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
-import { loadEnvFile } from 'node:process';
 import { AppModule } from './app.module.js';
-import { ValidationPipe } from '@nestjs/common';
+import { configureApp } from './configure-app.js';
+import helmet from 'helmet';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
 
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.useStaticAssets(join(process.cwd(), 'public'), {
+    prefix: '/static/',
+  });
+
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: {
+        policy: 'cross-origin',
+      },
+    }),
+  );
 
   app.enableCors({
     origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
     credentials: true,
   });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-      forbidNonWhitelisted: true,
-    }),
-  );
+  configureApp(app);
 
-  app.useGlobalFilters(new HttpExceptionFilter());
-
-  app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/static/' });
-  await app.listen(process.env.PORT ?? 3001);
+  const port = process.env.PORT ?? 3001;
+  await app.listen(port);
+  console.log(`Application is running on port ${port}`);
 }
 
-await bootstrap();
+void bootstrap();

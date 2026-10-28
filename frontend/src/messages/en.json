@@ -33,10 +33,32 @@
     "emptySale": "No discounted products.",
     "emptyCatalog": "No products available yet."
   },
+  "About": {
+    "title": "About Our Furniture Store",
+    "description": "We craft cozy and contemporary furniture for your home. High quality materials, thoughtful ergonomics, and Japandi aesthetics in every detail.",
+    "feature1Title": "Quality",
+    "feature1Desc": "Only durable and eco-friendly materials.",
+    "feature2Title": "Design",
+    "feature2Desc": "Modern minimalism built for everyday comfort.",
+    "feature3Title": "Warranty",
+    "feature3Desc": "Full warranty coverage and dedicated support."
+  },
+  "Contacts": {
+    "title": "Contact Us",
+    "subtitle": "Reach out to our team or visit our showroom.",
+    "addressLabel": "Showroom Address",
+    "addressValue": "Bishkek, Kievskaya st. 120",
+    "phoneLabel": "Phone",
+    "phoneValue": "+996 (555) 01-23-45",
+    "emailLabel": "Email",
+    "emailValue": "support@furnitureshop.kg",
+    "hoursLabel": "Opening Hours",
+    "hoursValue": "Mon-Sun: 10:00 AM - 08:00 PM"
+  },
   "Product": {
     "addToCart": "Add to cart",
     "outOfStock": "Out of stock",
-    "currency": "KGS"
+    "currency": "сом"
   },
   "ProductCard": {
     "newBadge": "NEW",
@@ -79,7 +101,29 @@
     "checkout": "Checkout",
     "loading": "Loading your cart…",
     "loadError": "Unable to load products. Your cart items have been saved.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "nameLabel": "Your Name *",
+    "phoneLabel": "Phone Number *",
+    "addressLabel": "Delivery Address",
+    "namePlaceholder": "John Doe",
+    "phonePlaceholder": "+996 555 12-34-56",
+    "addressPlaceholder": "120 Kievskaya st., Bishkek",
+    "submitOrder": "Confirm Order",
+    "submitting": "Processing...",
+    "validationError": "Please provide your name and phone number",
+    "submitError": "Failed to place order. Please try again or contact support."
+  },
+  "OrderConfirmation": {
+    "title": "Thank you for your order!",
+    "orderNumber": "Order Number:",
+    "status": "Status:",
+    "itemsTitle": "Order Summary:",
+    "total": "Total Amount:",
+    "continueShopping": "Continue Shopping",
+    "loading": "Loading order details...",
+    "fallbackTitle": "Order Placed",
+    "fallbackMessage": "Your order has been received. Our manager will contact you shortly.",
+    "returnToCatalog": "Return to Catalog"
   },
   "Empty": {
     "message": "Failed to load data. Please try refreshing the page later."
@@ -129,5 +173,140 @@
     "prevBanner": "Previous banner",
     "nextBanner": "Next banner",
     "goToBanner": "Go to banner {n}"
+  },
+  "AdminAuth": {
+    "panel": "Management panel",
+    "title": "Staff sign in",
+    "description": "Sign in to access store management",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in...",
+    "accessDenied": "You do not have access to the management panel",
+    "checkingSession": "Checking session...",
+    "dashboard": "Admin panel",
+    "welcome": "Welcome, {name}",
+    "dashboardPlaceholder": "The management panel is ready for further setup.",
+    "role": "Role: {role}"
+  },
+  "AdminOrders": {
+    "title": "Orders",
+    "description": "View orders and manage their statuses",
+    "loading": "Loading orders...",
+    "empty": "There are no orders yet",
+    "refresh": "Refresh",
+    "loadError": "Failed to load orders",
+    "updateError": "Failed to update order status",
+    "order": "Order",
+    "customer": "Customer",
+    "date": "Date",
+    "total": "Total",
+    "status": "Status",
+    "statuses": {
+      "NEW": "New",
+      "PROCESSING": "Processing",
+      "DELIVERED": "Delivered",
+      "CANCELED": "Canceled"
+    }
+  },
+  "AdminProducts": {
+    "title": "Products",
+    "description": "Manage products, prices and stock",
+    "loading": "Loading products...",
+    "empty": "There are no products yet",
+    "refresh": "Refresh",
+    "loadError": "Failed to load products",
+    "deleteError": "Failed to delete product",
+    "deleteConfirm": "Delete product “{name}”?",
+    "product": "Product",
+    "category": "Category",
+    "price": "Price",
+    "stock": "Stock",
+    "labels": "Labels",
+    "actions": "Actions",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "create": "Add Product",
+    "edit": "Edit",
+    "createProduct": "New Product",
+    "editProduct": "Edit Product",
+    "name": "Name",
+    "descriptionField": "Description",
+    "basicInformation": "Basic Information",
+    "pricingAndStock": "Pricing and Stock",
+    "oldPrice": "Old Price",
+    "wholesalePrice": "Wholesale Price",
+    "characteristics": "Characteristics",
+    "characteristicsHint": "Enter characteristics as JSON, for example: '{\"material\":\"wood\"}'",
+    "selectCategory": "Select Category",
+    "categoriesLoading": "Loading categories...",
+    "categoriesLoadError": "Failed to load categories",
+    "invalidCharacteristics": "Characteristics must be a valid JSON object",
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "saveError": "Failed to save product",
+    "productLoadError": "Failed to load product",
+    "loadingProduct": "Loading product..."
+  },
+  "AdminProductImages": {
+    "title": "Product images",
+    "description": "Upload images, manage their order and select the main image",
+    "upload": "Upload",
+    "uploading": "Uploading...",
+    "uploadError": "Failed to upload image",
+    "fileTooLarge": "Image size must not exceed 5 MB",
+    "empty": "This product has no images yet",
+    "preview": "Product image",
+    "main": "Main",
+    "sortOrder": "Order",
+    "save": "Save",
+    "saveError": "Failed to save image data",
+    "setMain": "Set as main",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "deleteConfirm": "Delete this image?",
+    "deleteError": "Failed to delete image"
+  },
+  "Auth": {
+    "login": "Login",
+    "register": "Register",
+    "logout": "Logout",
+    "admin": "Admin"
+  },
+  "auth": {
+    "register": {
+      "title": "Create an account",
+      "email": "Email",
+      "emailPlaceholder": "example@mail.com",
+      "username": "Username",
+      "usernamePlaceholder": "john_doe",
+      "displayName": "Display name (optional)",
+      "displayNamePlaceholder": "John Doe",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "submit": "Register",
+      "submitting": "Registering...",
+      "hasAccount": "Already have an account?",
+      "loginLink": "Login"
+    },
+    "login": {
+      "title": "Login",
+      "identifier": "Email or username",
+      "identifierPlaceholder": "example@mail.com or username",
+      "password": "Password",
+      "submit": "Login",
+      "submitting": "Logging in...",
+      "noAccount": "Don't have an account?",
+      "registerLink": "Register"
+    },
+    "validation": {
+      "email": "Enter a valid email",
+      "usernameMin": "Minimum 3 characters",
+      "usernameMax": "Maximum 64 characters",
+      "passwordMin": "Minimum 8 characters",
+      "passwordMismatch": "Passwords do not match",
+      "required": "Required field"
+    }
   }
 }

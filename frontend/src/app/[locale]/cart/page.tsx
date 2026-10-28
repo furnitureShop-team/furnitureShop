@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { CartItem, useCartHydrated, useCartStore } from "@/store/useCartStore";
 import { CartItemRow } from "@/components/CartItemRow";
-import { usePriceFormatter } from "@/lib/format";
+import { createOrder } from "@/services/orders.service";
 
 export default function CartPage() {
   const t = useTranslations("Cart");
-  const formatPrice = usePriceFormatter();
+  const router = useRouter();
 
   const {
     items: entries,
@@ -22,6 +22,14 @@ export default function CartPage() {
   } = useCartStore();
 
   const hydrated = useCartHydrated();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [showCheckoutForm, setShowCheckoutForm] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    phone: "",
+    address: "",
+  });
 
   useEffect(() => {
     if (hydrated) {
@@ -31,20 +39,18 @@ export default function CartPage() {
 
   if (!hydrated) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center">
-        <div
-          className="w-12 h-12 border-4 border-brand border-t-transparent rounded-full animate-spin"
-          role="status"
-          aria-label="Loading cart"
-        />
+      <div
+        className="min-h-[70vh] flex items-center justify-center px-4"
+        role="status"
+      >
+        <div className="animate-pulse text-gray-400 font-medium">
+          {t("loading")}
+        </div>
       </div>
     );
   }
 
-  if (
-    entries.length > 0 &&
-    (status === "idle" || status === "loading")
-  ) {
+  if (entries.length > 0 && (status === "idle" || status === "loading")) {
     return (
       <div
         className="min-h-[70vh] flex items-center justify-center px-4"
@@ -73,9 +79,7 @@ export default function CartPage() {
   const items: CartItem[] = entries.flatMap((entry) => {
     const product = products[entry.productId];
 
-    return product
-      ? [{ ...product, quantity: entry.quantity }]
-      : [];
+    return product ? [{ ...product, quantity: entry.quantity }] : [];
   });
 
   const totalPrice = getTotalPrice();
@@ -100,6 +104,38 @@ export default function CartPage() {
       </div>
     );
   }
+
+  const handleCheckoutSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name.trim() || !formData.phone.trim()) {
+      setCheckoutError(t("validationError"));
+      return;
+    }
+
+    setIsSubmitting(true);
+    setCheckoutError("");
+
+    try {
+      const orderPayload = {
+        customerName: formData.name.trim(),
+        customerPhone: formData.phone.trim(),
+        deliveryAddress: formData.address.trim() || "Самовывоз",
+        items: items.map((item) => ({
+          productId: item.id,
+          quantity: item.quantity,
+        })),
+      };
+
+      const createdOrder = await createOrder(orderPayload);
+      clearCart();
+      router.push(`/order-confirmation?orderId=${createdOrder.id}`);
+    } catch (err: unknown) {
+      console.error("Order creation failed:", err);
+      setCheckoutError(t("submitError"));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="bg-bone min-h-screen py-12">
@@ -137,7 +173,7 @@ export default function CartPage() {
                   {t("items")} ({totalCount}):
                 </span>
                 <span className="font-semibold text-charcoal">
-                  {formatPrice(totalPrice)}
+                  {totalPrice.toLocaleString("ru-RU")} сом
                 </span>
               </div>
               <div className="flex justify-between text-gray-600">
@@ -154,14 +190,80 @@ export default function CartPage() {
                   {t("total")}:
                 </span>
                 <span className="text-2xl font-bold text-brand-dark">
-                  {formatPrice(totalPrice)}
+                  {totalPrice.toLocaleString("ru-RU")} сом
                 </span>
               </div>
             </div>
 
-            <button className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]">
-              {t("checkout")}
-            </button>
+            {checkoutError && (
+              <p className="text-xs text-red-600 font-medium">
+                {checkoutError}
+              </p>
+            )}
+
+            {!showCheckoutForm ? (
+              <button
+                onClick={() => setShowCheckoutForm(true)}
+                className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]"
+              >
+                {t("checkout")}
+              </button>
+            ) : (
+              <form onSubmit={handleCheckoutSubmit} className="space-y-4 pt-2">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    {t("nameLabel")}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-brand"
+                    placeholder={t("namePlaceholder")}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    {t("phoneLabel")}
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={formData.phone}
+                    onChange={(e) =>
+                      setFormData({ ...formData, phone: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-brand"
+                    placeholder={t("phonePlaceholder")}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    {t("addressLabel")}
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.address}
+                    onChange={(e) =>
+                      setFormData({ ...formData, address: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-brand"
+                    placeholder={t("addressPlaceholder")}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-3.5 rounded-2xl transition shadow-md disabled:opacity-50"
+                >
+                  {isSubmitting ? t("submitting") : t("submitOrder")}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>

@@ -1,8 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { basename, join } from 'node:path';
+import { unlink } from 'node:fs/promises';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
-import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
+import { publicProductSelect } from './public-product.select.js';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 
@@ -10,51 +14,47 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(filters?: {
-    sale?: string;
-    new?: string;
-    hit?: string;
-    category?: string;
-  }) {
-    let categoryIds: string[] | undefined;
+  async findAll(filters: FindProductsDto = {}) {
+    let categoryId = filters.categoryId;
 
-    if (filters?.category) {
-      const parent = await this.prisma.category.findUnique({
-        where: { slug: filters.category },
+    if (filters.categorySlug) {
+      const category = await this.prisma.category.findUnique({
+        where: { slug: filters.categorySlug },
         select: { id: true },
       });
 
-      if (parent) {
-        const children = await this.prisma.category.findMany({
-          where: { parentId: parent.id },
-          select: { id: true },
-        });
-
-        categoryIds = [parent.id, ...children.map((c) => c.id)];
+      if (category) {
+        categoryId = category.id;
+      } else {
+        return [];
       }
     }
 
     return this.prisma.product.findMany({
       where: {
-        ...(filters?.sale === 'true' && { isSale: true }),
-        ...(filters?.new === 'true' && { isNew: true }),
-        ...(filters?.hit === 'true' && { isHit: true }),
-        ...(categoryIds && { categoryId: { in: categoryIds } }),
+        isActive: true,
+        ...(filters.sale !== undefined && { isSale: filters.sale === 'true' }),
+        ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
+        ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
+        ...(categoryId && {
+          OR: [
+            { categoryId: categoryId },
+            { category: { parentId: categoryId } },
+          ],
+        }),
       },
-      include: {
-        category: true,
-        images: true,
-      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: publicProductSelect,
     });
   }
 
   async findOne(id: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id },
-      include: {
-        category: true,
-        images: true,
+    const product = await this.prisma.product.findFirst({
+      where: {
+        id,
+        isActive: true,
       },
+      select: publicProductSelect,
     });
 
     if (!product) {
@@ -95,6 +95,7 @@ export class ProductsService {
         isNew: dto.isNew,
         isHit: dto.isHit,
         isSale: dto.isSale,
+        isActive: true,
         category: {
           connect: { id: dto.categoryId },
         },
@@ -109,6 +110,16 @@ export class ProductsService {
 
     if (!product) {
       throw new ResourceNotFoundException('Product', id);
+    }
+
+    if (
+      product.inventoryManaged &&
+      dto.stock !== undefined &&
+      dto.stock !== product.stock
+    ) {
+      throw new BadRequestException(
+        'Use warehouse receiving or inventory operations to change managed stock',
+      );
     }
 
     if (dto.categoryId) {
@@ -164,16 +175,167 @@ export class ProductsService {
       throw new ResourceNotFoundException('Product', id);
     }
 
-    const orderItemsCount = await this.prisma.orderItem.count({
-      where: { productId: id },
+    // Мягкое удаление: переводим в неактивный статус без удаления записей из БД
+    return this.prisma.product.update({
+      where: { id },
+      data: {
+        isActive: false,
+      },
+    });
+  }
+
+  async addImage(productId: string, url: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
     });
 
-    if (orderItemsCount > 0) {
-      throw new ResourceInUseException('Product', 'orders');
+    if (!product) {
+      throw new ResourceNotFoundException('Product', productId);
     }
 
-    await this.prisma.product.delete({
-      where: { id },
+    const images = await this.prisma.productImage.findMany({
+      where: { productId },
+      orderBy: { sortOrder: 'asc' },
     });
+
+    const maxSortOrder = images.reduce(
+      (max, image) => Math.max(max, image.sortOrder),
+      -1,
+    );
+
+    return this.prisma.productImage.create({
+      data: {
+        productId,
+        url,
+        isMain: images.length === 0,
+        sortOrder: maxSortOrder + 1,
+        type: 'IMAGE',
+      },
+    });
+  }
+
+  async updateImage(
+    productId: string,
+    imageId: string,
+    dto: UpdateProductImageDto,
+  ) {
+    const image = await this.prisma.productImage.findFirst({
+      where: {
+        id: imageId,
+        productId,
+      },
+    });
+
+    if (!image) {
+      throw new ResourceNotFoundException('Product image', imageId);
+    }
+
+    if (dto.isMain === true) {
+      return this.prisma.$transaction(async (db) => {
+        await db.productImage.updateMany({
+          where: {
+            productId,
+            id: {
+              not: imageId,
+            },
+          },
+          data: {
+            isMain: false,
+          },
+        });
+
+        return db.productImage.update({
+          where: { id: imageId },
+          data: {
+            alt: dto.alt,
+            isMain: true,
+            sortOrder: dto.sortOrder,
+          },
+        });
+      });
+    }
+
+    return this.prisma.productImage.update({
+      where: { id: imageId },
+      data: {
+        alt: dto.alt,
+        isMain: dto.isMain,
+        sortOrder: dto.sortOrder,
+      },
+    });
+  }
+
+  async removeImage(productId: string, imageId: string) {
+    const image = await this.prisma.productImage.findFirst({
+      where: {
+        id: imageId,
+        productId,
+      },
+    });
+
+    if (!image) {
+      throw new ResourceNotFoundException('Product image', imageId);
+    }
+
+    await this.prisma.$transaction(async (db) => {
+      await db.productImage.delete({
+        where: { id: imageId },
+      });
+
+      if (image.isMain) {
+        const nextImage = await db.productImage.findFirst({
+          where: { productId },
+          orderBy: [
+            {
+              sortOrder: 'asc',
+            },
+            {
+              createdAt: 'asc',
+            },
+          ],
+        });
+
+        if (nextImage) {
+          await db.productImage.update({
+            where: { id: nextImage.id },
+            data: {
+              isMain: true,
+            },
+          });
+        }
+      }
+    });
+
+    await this.removeLocalImageFile(image.url);
+  }
+
+  private async removeLocalImageFile(url: string) {
+    const uploadsPrefix = '/static/uploads/products/';
+
+    const index = url.indexOf(uploadsPrefix);
+
+    if (index === -1) {
+      return;
+    }
+
+    const filename = basename(url.slice(index + uploadsPrefix.length));
+
+    if (!filename) {
+      return;
+    }
+
+    const filePath = join(
+      process.cwd(),
+      'public',
+      'uploads',
+      'products',
+      filename,
+    );
+
+    try {
+      await unlink(filePath);
+    } catch {
+      // Файл мог быть удалён ранее.
+    }
   }
 }

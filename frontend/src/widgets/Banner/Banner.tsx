@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Banner as BannerData } from "@/types/banner";
 import Countdown from "@/widgets/Banner/Countdown";
+import Image from "next/image";
 
 interface BannerProps {
   banners: BannerData[];
@@ -44,13 +45,18 @@ export default function Banner({ banners }: BannerProps) {
           className="flex transition-transform duration-700 ease-in-out"
           style={{ transform: `translateX(-${activeIndex * 100}%)` }}
         >
-          {banners.map((banner) => {
+          {banners.map((banner, index) => {
             const content = (
-              <div className="relative isolate flex min-h-72 w-full shrink-0 items-center overflow-hidden sm:min-h-96 lg:min-h-[28rem]">
-                <img
+              <div
+                className="relative isolate flex min-h-72 w-full shrink-0 items-center overflow-hidden sm:min-h-96 lg:min-h-112"
+              >
+                <Image
                   src={banner.image}
                   alt={banner.alt || banner.title}
-                  className="absolute inset-0 -z-10 h-full w-full object-cover"
+                  fill
+                  sizes="(max-width: 1280px) 100vw, 1280px"
+                  priority={index === 0}
+                  className="-z-10 object-cover"
                 />
 
                 <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/75 via-black/35 to-transparent" />

@@ -7,7 +7,8 @@ export const getProducts = async (filters?: {
   sale?: boolean;
   new?: boolean;
   hit?: boolean;
-  category?: string;
+  categoryId?: string;
+  categorySlug?: string;
 }): Promise<Product[]> => {
   try {
     const params: Record<string, string> = {};
@@ -15,7 +16,8 @@ export const getProducts = async (filters?: {
     if (filters?.sale) params.sale = "true";
     if (filters?.new) params.new = "true";
     if (filters?.hit) params.hit = "true";
-    if (filters?.category) params.category = filters.category;
+    if (filters?.categoryId) params.categoryId = filters.categoryId;
+    if (filters?.categorySlug) params.categorySlug = filters.categorySlug;
 
     const { data } = await axiosApi.get<Product[]>("/products", { params });
     return Array.isArray(data) ? data : [];

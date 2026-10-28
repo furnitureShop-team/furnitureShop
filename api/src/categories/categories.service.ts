@@ -1,5 +1,9 @@
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
@@ -12,9 +16,12 @@ export class CategoriesService {
 
   findAll() {
     return this.prisma.category.findMany({
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       include: {
         parent: true,
-        children: true,
+        children: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        },
       },
     });
   }
@@ -24,11 +31,13 @@ export class CategoriesService {
       where: { id },
       include: {
         parent: true,
-        children: true,
+        children: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        },
       },
     });
 
-    if (!category) {
+    if (!productOrCategoryNotFound(category)) {
       throw new ResourceNotFoundException('Category', id);
     }
 
@@ -78,17 +87,26 @@ export class CategoriesService {
       throw new ResourceNotFoundException('Category', id);
     }
 
-    if (dto.parentId) {
+    if (dto.parentId !== undefined) {
       if (dto.parentId === id) {
         throw new ConflictException('Category cannot be its own parent');
       }
 
-      const parent = await this.prisma.category.findUnique({
-        where: { id: dto.parentId },
-      });
+      if (dto.parentId !== null) {
+        const parent = await this.prisma.category.findUnique({
+          where: { id: dto.parentId },
+        });
 
-      if (!parent) {
-        throw new ResourceNotFoundException('Parent category', dto.parentId);
+        if (!parent) {
+          throw new ResourceNotFoundException('Parent category', dto.parentId);
+        }
+
+        const isDescendant = await this.isDescendantOf(dto.parentId, id);
+        if (isDescendant) {
+          throw new BadRequestException(
+            'Cannot set a descendant category as parent (cyclic dependency detected)',
+          );
+        }
       }
     }
 
@@ -109,10 +127,11 @@ export class CategoriesService {
         slug: dto.slug,
         image: dto.image,
         segment: dto.segment,
-        ...(dto.parentId && {
-          parent: {
-            connect: { id: dto.parentId },
-          },
+        ...(dto.parentId !== undefined && {
+          parent:
+            dto.parentId === null
+              ? { disconnect: true }
+              : { connect: { id: dto.parentId } },
         }),
       },
     });
@@ -147,4 +166,30 @@ export class CategoriesService {
       where: { id },
     });
   }
+
+  private async isDescendantOf(
+    targetId: string,
+    parentId: string,
+  ): Promise<boolean> {
+    let currentCategory = await this.prisma.category.findUnique({
+      where: { id: targetId },
+      select: { parentId: true },
+    });
+
+    while (currentCategory?.parentId) {
+      if (currentCategory.parentId === parentId) {
+        return true;
+      }
+      currentCategory = await this.prisma.category.findUnique({
+        where: { id: currentCategory.parentId },
+        select: { parentId: true },
+      });
+    }
+
+    return false;
+  }
+}
+
+function productOrCategoryNotFound<T>(val: T | null): val is T {
+  return val !== null;
 }

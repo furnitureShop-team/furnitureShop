@@ -1,12 +1,13 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { AuthRequest } from '../../auth/types/auth-request.type.js';
 
 type JwtPayload = {
   sub?: unknown;
   exp?: unknown;
+  tokenUse?: unknown;
 };
 
 @Injectable()
@@ -36,7 +37,7 @@ export class JwtAuthGuard implements CanActivate {
     if (
       !payload || typeof payload.sub !== 'string' ||
       !payload.sub.trim() || typeof payload.exp !== 'number' ||
-      !Number.isFinite(payload.exp)
+      !Number.isFinite(payload.exp) || payload.tokenUse !== 'access'
     ) {
       throw new UnauthorizedException();
     }

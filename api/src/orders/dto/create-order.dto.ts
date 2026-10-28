@@ -1,4 +1,17 @@
-import { ArrayMinSize, IsArray, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsPhoneNumber, IsString, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsPhoneNumber,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { DeliveryMethod, PaymentMethod } from '@prisma/client';
 
@@ -8,7 +21,10 @@ export class CreateOrderItemDto {
   productId: string;
 
   @IsInt()
-  @Min(1)
+  @Min(1, { message: 'Quantity must be greater than or equal to 1' })
+  @Max(99_999_999, {
+    message: 'Quantity must not exceed 99999999',
+  })
   quantity: number;
 }
 

@@ -4,7 +4,10 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useCartStore } from "@/store/useCartStore";
 import { usePriceFormatter } from "@/lib/format";
+import { getProductMainImage, calculateProductDiscount } from "@/lib/product";
 import type { Product } from "@/types/product";
+import Image from "next/image";
+import { useState } from "react";
 
 interface ProductCardProps {
   product: Product;
@@ -20,32 +23,47 @@ export const ProductCard = ({ product }: ProductCardProps) => {
 
   const cartQuantity = useCartStore(
     (state) =>
-      state.items.find((item) => item.productId === product.id)
-        ?.quantity ?? 0,
+      state.items.find((item) => item.productId === product.id)?.quantity ?? 0,
   );
 
   const stockReached = cartQuantity >= product.stock;
 
-  const mainImage =
-    product.images.find((img) => img.isMain)?.url ||
-    product.images[0]?.url ||
-    "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600";
+  const [isAdding, setIsAdding] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
-  const price = Number(product.price) || 0;
-  const oldPrice = product.oldPrice ? Number(product.oldPrice) : null;
-  const hasDiscount = Boolean(oldPrice && oldPrice > price);
-  const discountPercent =
-    hasDiscount && oldPrice ? Math.round((1 - price / oldPrice) * 100) : 0;
+  const handleAddToCart = async () => {
+    setIsAdding(true);
+    setHasError(false);
+
+    try {
+      await addToCart(product);
+    } catch (err) {
+      console.error("Failed to add to cart:", err);
+      setHasError(true);
+      setTimeout(() => setHasError(false), 3000);
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  const mainImage = getProductMainImage(product);
+  const { hasDiscount, discountPercent, numPrice, numOldPrice } =
+    calculateProductDiscount(product.price, product.oldPrice);
 
   return (
     <div className="group flex flex-col justify-between bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 p-4 border border-gray-100">
       <div>
         <div className="w-full h-64 bg-gray-100 rounded-xl overflow-hidden mb-4 relative">
-          <Link href={`/catalog/${product.id}`}>
-            <img
+          <Link
+            href={`/catalog/${product.id}`}
+            className="block h-full w-full"
+          >
+            <Image
               src={mainImage}
               alt={product.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+              className="object-cover transition duration-500 group-hover:scale-105"
             />
           </Link>
 
@@ -83,27 +101,39 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             : t("outOfStock")}
         </p>
       </div>
+
       <div className="mt-4 flex items-center justify-between border-t border-gray-50 pt-3">
         <div className="flex flex-col">
-          {hasDiscount && oldPrice && (
+          {hasDiscount && numOldPrice && (
             <span className="text-xs text-gray-400 line-through">
-              {formatPrice(oldPrice)}
+              {formatPrice(numOldPrice)}
             </span>
           )}
           <span className="font-bold text-charcoal text-lg">
-            {formatPrice(price)}
+            {formatPrice(numPrice)}
           </span>
         </div>
+
         <button
-          onClick={() => addToCart(product)}
-          disabled={product.stock <= 0 || stockReached}
-          className="text-xs font-medium bg-brand hover:bg-brand-hover text-charcoal px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          onClick={handleAddToCart}
+          disabled={product.stock <= 0 || stockReached || isAdding}
+          className={`text-xs font-medium px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+            hasError
+              ? "bg-red-500 text-white hover:bg-red-600"
+              : "bg-brand hover:bg-brand-hover text-charcoal"
+          }`}
         >
-          {product.stock <= 0
-            ? t("outOfStock")
-            : stockReached
-              ? td("cartLimit")
-              : t("addToCart")}
+          {isAdding ? (
+            "..."
+          ) : hasError ? (
+            "Ошибка"
+          ) : product.stock <= 0 ? (
+            t("outOfStock")
+          ) : stockReached ? (
+            td("cartLimit")
+          ) : (
+            t("addToCart")
+          )}
         </button>
       </div>
     </div>

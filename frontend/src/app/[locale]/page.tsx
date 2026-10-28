@@ -5,6 +5,7 @@ import Banner from "@/widgets/Banner/Banner";
 import CategorySection from "@/widgets/CategorySection/CategorySection";
 import NewArrivals from "@/widgets/NewArrivals/NewArrivals";
 import { getProducts, getCategories, getActiveBanners } from "@/lib/api";
+import Image from "next/image";
 
 export default async function Home() {
   const t = await getTranslations();
@@ -19,10 +20,13 @@ export default async function Home() {
   return (
     <div className="bg-bone text-charcoal min-h-screen">
       <section className="relative h-[85vh] flex items-center justify-center overflow-hidden">
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000"
           alt={t("Hero.title")}
-          className="absolute inset-0 w-full h-full object-cover"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover"
         />
         <div className="absolute inset-0 bg-black/50" />
         <div className="relative z-10 text-center text-white px-4 max-w-3xl mx-auto">
