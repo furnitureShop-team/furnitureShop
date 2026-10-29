@@ -1,12 +1,13 @@
 "use client";
 
-import { useTranslations, useLocale, hasLocale } from "next-intl";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useCartStore } from "@/store/useCartStore";
 import { routing } from "@/i18n/routing";
-import { useCartHydrated } from "@/store/useCartHydrated";
+import { useAuthStore } from "@/store/useAuthStore";
+import { useCartStore } from "@/store/useCartStore";
 import { AuthButtons } from "@/components/AuthButtons";
 import Image from "next/image";
+import { useCartHydrated } from "@/store/useCartHydrated";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { useTranslations, useLocale, hasLocale } from "next-intl";
 
 export const Header = () => {
   const t = useTranslations("Nav");
@@ -16,6 +17,7 @@ export const Header = () => {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
+  const user = useAuthStore((state) => state.user);
 
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
@@ -52,6 +54,11 @@ export const Header = () => {
           <Link href="/contacts" className="hover:text-brand transition">
             {t("contacts")}
           </Link>
+          {(user?.role === "WAREHOUSE" || user?.role === "ADMIN") && (
+            <Link href="/admin/warehouse" className="hover:text-brand transition">
+              {t("warehouse")}
+            </Link>
+          )}
         </nav>
 
         <div className="flex items-center gap-4 text-gray-700">

@@ -48,7 +48,14 @@ function LoginForm() {
 
     if (success) {
       const redirect = searchParams.get('redirect');
-      router.replace(redirect && redirect.startsWith('/') ? redirect : '/');
+      const user = useAuthStore.getState().user;
+      router.replace(
+        redirect && redirect.startsWith('/')
+          ? redirect
+          : user?.role === 'WAREHOUSE'
+            ? '/admin/warehouse'
+            : '/',
+      );
     }
   });
 

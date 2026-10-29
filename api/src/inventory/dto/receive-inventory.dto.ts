@@ -1,7 +1,11 @@
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsInt,
-  IsOptional,
   IsString,
+  Matches,
+  IsOptional,
   IsUUID,
   Max,
   MaxLength,
@@ -24,4 +28,12 @@ export class ReceiveInventoryDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5000)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(/^FS-[0-9A-Fa-f]{32}$/, { each: true })
+  barcodes?: string[];
 }

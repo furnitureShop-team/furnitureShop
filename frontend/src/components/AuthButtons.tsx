@@ -39,6 +39,15 @@ export function AuthButtons() {
           </Link>
         )}
 
+        {(user.role === "WAREHOUSE" || user.role === "ADMIN") && (
+          <Link
+            href="/admin/warehouse"
+            className="md:hidden px-3 py-2 text-sm font-bold text-charcoal bg-brand rounded-lg hover:bg-brand-hover transition-all duration-200"
+          >
+            {t("warehouse")}
+          </Link>
+        )}
+
         <button
           onClick={() => logout()}
           className="px-4 py-2 text-sm font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 hover:text-red-700 transition-all duration-200"
