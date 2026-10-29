@@ -1,18 +1,44 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { PrismaService } from './prisma.service.js';
 
-describe('PrismaService', () => {
-  let service: PrismaService;
+describe('PrismaService lifecycle', () => {
+  let app: INestApplication | undefined;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+  afterEach(async () => {
+    try {
+      await app?.close();
+    } finally {
+      app = undefined;
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('connects on initialization and disconnects on application close', async () => {
+    const moduleRef = await Test.createTestingModule({
       providers: [PrismaService],
     }).compile();
 
-    service = module.get<PrismaService>(PrismaService);
-  });
+    app = moduleRef.createNestApplication();
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+    const service = app.get(PrismaService);
+
+    const connectSpy = vi
+      .spyOn(service, '$connect')
+      .mockResolvedValue(undefined);
+
+    const disconnectSpy = vi
+      .spyOn(service, '$disconnect')
+      .mockResolvedValue(undefined);
+
+    await app.init();
+
+    expect(connectSpy).toHaveBeenCalledTimes(1);
+    expect(disconnectSpy).not.toHaveBeenCalled();
+
+    await app.close();
+    app = undefined;
+
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
   });
 });

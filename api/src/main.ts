@@ -33,6 +33,7 @@ async function bootstrap() {
   });
 
   configureApp(app);
+  app.enableShutdownHooks();
 
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
