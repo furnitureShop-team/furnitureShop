@@ -5,7 +5,10 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
 
-const STAFF_ROLES = ["ADMIN", "MANAGER"] as const;
+const STAFF_ROLES = ["ADMIN", "MANAGER", "WAREHOUSE"] as const;
+
+const getStaffHome = (role: (typeof STAFF_ROLES)[number]) =>
+  role === "WAREHOUSE" ? "/admin/warehouse" : "/admin";
 
 export default function AdminLoginPage() {
   const t = useTranslations("AdminAuth");
@@ -29,7 +32,7 @@ export default function AdminLoginPage() {
       user &&
       STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])
     ) {
-      router.replace("/admin");
+      router.replace(getStaffHome(user.role as (typeof STAFF_ROLES)[number]));
     }
   }, [isInitialized, router, user]);
 
@@ -61,7 +64,9 @@ export default function AdminLoginPage() {
       return;
     }
 
-    router.replace("/admin");
+    router.replace(
+      getStaffHome(authenticatedUser.role as (typeof STAFF_ROLES)[number]),
+    );
   };
 
   if (!isInitialized) {

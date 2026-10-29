@@ -13,6 +13,10 @@ import { ReceiveInventoryDto } from './dto/receive-inventory.dto.js';
 import { TransferUnitsDto } from './dto/transfer-units.dto.js';
 import { UpdateUnitStatusDto } from './dto/update-unit-status.dto.js';
 import { UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
+import {
+  createPaginatedResult,
+  getPaginationArgs,
+} from '../common/utils/pagination.util.js';
 
 type OrderItemForInventory = { productId: string | null; quantity: number };
 
@@ -79,12 +83,11 @@ export class InventoryService {
           warehouse: { select: { id: true, code: true, name: true } },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
+        ...getPaginationArgs(query),
       }),
       this.prisma.productUnit.count({ where }),
     ]);
-    return { data, total, page: query.page, limit: query.limit };
+    return createPaginatedResult(data, total, query);
   }
 
   async scan(barcode: string) {
@@ -333,12 +336,11 @@ export class InventoryService {
           toWarehouse: { select: { id: true, code: true, name: true } },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
+        ...getPaginationArgs(query),
       }),
       this.prisma.stockMovement.count({ where }),
     ]);
-    return { data, total, page: query.page, limit: query.limit };
+    return createPaginatedResult(data, total, query);
   }
 
   async reserveForOrder(

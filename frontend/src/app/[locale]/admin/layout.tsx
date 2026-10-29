@@ -38,7 +38,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   const isStaff =
     user?.role === "ADMIN" ||
-    user?.role === "MANAGER";
+    user?.role === "MANAGER" ||
+    user?.role === "WAREHOUSE";
+
+  const isWarehousePage = pathname.includes("/admin/warehouse");
+  const isWarehouseForbidden =
+    isWarehousePage && user?.role === "MANAGER";
 
   const isAdminOnlyPage = ADMIN_ONLY_PATHS.some((path) =>
     pathname.includes(path),
@@ -54,6 +59,16 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       return;
     }
 
+    if (user?.role === "WAREHOUSE" && !isWarehousePage) {
+      router.replace("/admin/warehouse");
+      return;
+    }
+
+    if (isWarehouseForbidden) {
+      router.replace("/admin");
+      return;
+    }
+
     if (
       user?.role === "MANAGER" &&
       isAdminOnlyPage
@@ -64,6 +79,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     isAdminOnlyPage,
     isInitialized,
     isLoginPage,
+    isWarehousePage,
+    isWarehouseForbidden,
     isStaff,
     router,
     user,
@@ -84,6 +101,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }
 
   if (!user || !isStaff) {
+    return null;
+  }
+
+  if (user.role === "WAREHOUSE" && !isWarehousePage) {
+    return null;
+  }
+
+  if (isWarehouseForbidden) {
     return null;
   }
 

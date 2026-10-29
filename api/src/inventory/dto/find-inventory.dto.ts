@@ -1,13 +1,10 @@
-import { Type } from 'class-transformer';
 import {
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 
 const unitStatuses = [
   'IN_STOCK',
@@ -27,7 +24,7 @@ const movementTypes = [
   'LOST',
 ] as const;
 
-export class FindInventoryDto {
+export class FindInventoryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   productId?: string;
@@ -44,21 +41,9 @@ export class FindInventoryDto {
   @IsString()
   barcode?: string;
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit = 25;
 }
 
-export class FindMovementsDto {
+export class FindMovementsDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   productId?: string;
@@ -75,16 +60,4 @@ export class FindMovementsDto {
   @IsIn(movementTypes)
   type?: (typeof movementTypes)[number];
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit = 25;
 }

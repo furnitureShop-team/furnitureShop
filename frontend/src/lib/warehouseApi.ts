@@ -1,0 +1,142 @@
+import axiosApi from "@/axios";
+
+export type UnitStatus =
+  | "IN_STOCK"
+  | "RESERVED"
+  | "SOLD"
+  | "WRITTEN_OFF"
+  | "LOST";
+
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  address: string | null;
+  isPrimary: boolean;
+  isActive: boolean;
+}
+
+export interface WarehouseProduct {
+  id: string;
+  name: string;
+  slug: string;
+  stock: number;
+}
+
+export interface InventoryUnit {
+  id: string;
+  barcode: string;
+  status: UnitStatus;
+  createdAt: string;
+  product: { id: string; name: string; slug: string };
+  warehouse: { id: string; code: string; name: string };
+}
+
+export interface StockMovement {
+  id: string;
+  type: string;
+  note: string | null;
+  createdAt: string;
+  productUnit: {
+    barcode: string;
+    product: { name: string };
+  };
+  actor: { username: string; displayName: string | null } | null;
+  fromWarehouse: { name: string } | null;
+  toWarehouse: { name: string } | null;
+}
+
+export interface InventoryPage<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const WAREHOUSE_PAGE_SIZE = 25;
+
+export const getWarehouses = async () => {
+  const response = await axiosApi.get<Warehouse[]>("/inventory/warehouses");
+  return response.data;
+};
+
+export const getWarehouseProducts = async () => {
+  const response = await axiosApi.get<WarehouseProduct[]>("/products");
+  return response.data;
+};
+
+export const getInventoryUnits = async (
+  page = 1,
+  limit = WAREHOUSE_PAGE_SIZE,
+) => {
+  const response = await axiosApi.get<InventoryPage<InventoryUnit>>(
+    "/inventory/units",
+    { params: { page, limit } },
+  );
+  return response.data;
+};
+
+export const getStockMovements = async (
+  page = 1,
+  limit = WAREHOUSE_PAGE_SIZE,
+) => {
+  const response = await axiosApi.get<InventoryPage<StockMovement>>(
+    "/inventory/movements",
+    { params: { page, limit } },
+  );
+  return response.data;
+};
+
+export const receiveInventory = async (payload: {
+  productId: string;
+  warehouseId: string;
+  quantity: number;
+  note?: string;
+}) => {
+  const response = await axiosApi.post<{
+    received: number;
+    units: Array<{ id: string; barcode: string }>;
+  }>("/inventory/receive", payload);
+  return response.data;
+};
+
+export const scanInventoryUnit = async (barcode: string) => {
+  const response = await axiosApi.get<InventoryUnit>(
+    `/inventory/scan/${encodeURIComponent(barcode)}`,
+  );
+  return response.data;
+};
+
+export const getInventoryLabel = async (barcode: string) => {
+  const response = await axiosApi.get<{
+    format: "CODE128";
+    value: string;
+    productName: string;
+    warehouseName: string;
+  }>(`/inventory/units/${encodeURIComponent(barcode)}/label`);
+  return response.data;
+};
+
+export const transferInventoryUnits = async (payload: {
+  barcodes: string[];
+  destinationWarehouseId: string;
+  note?: string;
+}) => {
+  const response = await axiosApi.post<{
+    transferred: number;
+    destinationWarehouse: Warehouse;
+  }>("/inventory/transfers", payload);
+  return response.data;
+};
+
+export const updateInventoryUnitStatus = async (
+  unitId: string,
+  payload: { status: "WRITTEN_OFF" | "LOST"; note?: string },
+) => {
+  const response = await axiosApi.patch<InventoryUnit>(
+    `/inventory/units/${encodeURIComponent(unitId)}/status`,
+    payload,
+  );
+  return response.data;
+};
