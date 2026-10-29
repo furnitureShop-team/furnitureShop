@@ -20,7 +20,7 @@ import { Throttle } from '@nestjs/throttler';
 import { authThrottle } from './auth-rate-limit.config.js';
 
 const REFRESH_COOKIE = 'refresh_token';
-const REFRESH_COOKIE_PATH = '/auth';
+const REFRESH_COOKIE_PATH = '/';
 
 @Controller('auth')
 export class AuthController {
@@ -91,7 +91,7 @@ export class AuthController {
 
     response.clearCookie(REFRESH_COOKIE, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: false,
       sameSite: 'lax',
       path: REFRESH_COOKIE_PATH,
     });
@@ -132,7 +132,7 @@ export class AuthController {
 
     response.cookie(REFRESH_COOKIE, token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: false,
       sameSite: 'lax',
       path: REFRESH_COOKIE_PATH,
       ...(maxAge && { maxAge }),
