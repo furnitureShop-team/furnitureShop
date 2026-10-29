@@ -67,6 +67,7 @@ export class InventoryService {
   }
 
   async findUnits(query: FindInventoryDto) {
+    const dateFilter = this.getDateFilter(query.dateFrom, query.dateTo);
     const where: Prisma.ProductUnitWhereInput = {
       ...(query.productId && { productId: query.productId }),
       ...(query.warehouseId && { warehouseId: query.warehouseId }),
@@ -74,6 +75,13 @@ export class InventoryService {
       ...(query.barcode && {
         barcode: { contains: query.barcode, mode: 'insensitive' },
       }),
+      ...(query.search && {
+        OR: [
+          { barcode: { contains: query.search, mode: 'insensitive' } },
+          { product: { name: { contains: query.search, mode: 'insensitive' } } },
+        ],
+      }),
+      ...(dateFilter && { createdAt: dateFilter }),
     };
     const [data, total] = await this.prisma.$transaction([
       this.prisma.productUnit.findMany({
@@ -116,6 +124,19 @@ export class InventoryService {
   }
 
   async receive(dto: ReceiveInventoryDto, actorId: string) {
+    if (dto.barcodes && dto.barcodes.length !== dto.quantity) {
+      throw new BadRequestException(
+        'Barcode count must match the received quantity',
+      );
+    }
+    if (
+      dto.barcodes &&
+      new Set(dto.barcodes.map((barcode) => barcode.toUpperCase())).size !==
+        dto.barcodes.length
+    ) {
+      throw new BadRequestException('Duplicate barcodes are not allowed');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const lockedProduct = await tx.$queryRaw<
         Array<{ id: string }>
@@ -169,6 +190,21 @@ export class InventoryService {
         }
       }
 
+      const requestedBarcodes = dto.barcodes?.map((barcode) =>
+        barcode.toUpperCase(),
+      );
+      if (requestedBarcodes?.length) {
+        const existingBarcode = await tx.productUnit.findFirst({
+          where: { barcode: { in: requestedBarcodes } },
+          select: { barcode: true },
+        });
+        if (existingBarcode) {
+          throw new BadRequestException(
+            `Barcode ${existingBarcode.barcode} has already been registered`,
+          );
+        }
+      }
+
       await tx.product.update({
         where: { id: product.id },
         data: { stock: { increment: dto.quantity } },
@@ -180,6 +216,7 @@ export class InventoryService {
         type: StockMovementType.RECEIVED,
         actorId,
         note: dto.note,
+        barcodes: requestedBarcodes,
       });
 
       return { received: units.length, units };
@@ -304,16 +341,30 @@ export class InventoryService {
   }
 
   async findMovements(query: FindMovementsDto) {
+    const dateFilter = this.getDateFilter(query.dateFrom, query.dateTo);
     const where: Prisma.StockMovementWhereInput = {
-      ...(query.productId || query.barcode
+      ...(query.productId || query.barcode || query.search
         ? {
             productUnit: {
               ...(query.productId && { productId: query.productId }),
-              ...(query.barcode && { barcode: query.barcode }),
+              ...(query.barcode && {
+                barcode: { contains: query.barcode, mode: 'insensitive' },
+              }),
+              ...(query.search && {
+                OR: [
+                  { barcode: { contains: query.search, mode: 'insensitive' } },
+                  {
+                    product: {
+                      name: { contains: query.search, mode: 'insensitive' },
+                    },
+                  },
+                ],
+              }),
             },
           }
         : {}),
       ...(query.type && { type: query.type }),
+      ...(dateFilter && { createdAt: dateFilter }),
       ...(query.warehouseId && {
         OR: [
           { fromWarehouseId: query.warehouseId },
@@ -509,15 +560,17 @@ export class InventoryService {
       actorId?: string;
       orderId?: string;
       note?: string;
+      barcodes?: string[];
     },
   ) {
     const created: Array<{ id: string; barcode: string }> = [];
     const batchSize = 1000;
     for (let offset = 0; offset < input.quantity; offset += batchSize) {
       const count = Math.min(batchSize, input.quantity - offset);
-      const units = Array.from({ length: count }, () => ({
+      const units = Array.from({ length: count }, (_, index) => ({
         id: randomUUID(),
-        barcode: `FS-${randomUUID().replaceAll('-', '').toUpperCase()}`,
+        barcode: input.barcodes?.[offset + index] ??
+          `FS-${randomUUID().replaceAll('-', '').toUpperCase()}`,
         productId: input.productId,
         warehouseId: input.warehouseId,
       }));
@@ -535,5 +588,21 @@ export class InventoryService {
       created.push(...units.map(({ id, barcode }) => ({ id, barcode })));
     }
     return created;
+  }
+
+  private getDateFilter(dateFrom?: string, dateTo?: string) {
+    if (!dateFrom && !dateTo) return undefined;
+
+    const gte = dateFrom ? new Date(dateFrom) : undefined;
+    const lte = dateTo ? new Date(dateTo) : undefined;
+    if (dateTo && /^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+      lte!.setUTCHours(23, 59, 59, 999);
+    }
+
+    if (gte && lte && gte > lte) {
+      throw new BadRequestException('dateFrom must not be after dateTo');
+    }
+
+    return { ...(gte && { gte }), ...(lte && { lte }) };
   }
 }

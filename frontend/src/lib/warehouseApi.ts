@@ -54,6 +54,20 @@ export interface InventoryPage<T> {
   totalPages: number;
 }
 
+export interface UnitFilters {
+  search?: string;
+  status?: UnitStatus;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface MovementFilters {
+  search?: string;
+  type?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
 export const WAREHOUSE_PAGE_SIZE = 25;
 
 export const getWarehouses = async () => {
@@ -69,10 +83,11 @@ export const getWarehouseProducts = async () => {
 export const getInventoryUnits = async (
   page = 1,
   limit = WAREHOUSE_PAGE_SIZE,
+  filters: UnitFilters = {},
 ) => {
   const response = await axiosApi.get<InventoryPage<InventoryUnit>>(
     "/inventory/units",
-    { params: { page, limit } },
+    { params: { page, limit, ...filters } },
   );
   return response.data;
 };
@@ -80,10 +95,11 @@ export const getInventoryUnits = async (
 export const getStockMovements = async (
   page = 1,
   limit = WAREHOUSE_PAGE_SIZE,
+  filters: MovementFilters = {},
 ) => {
   const response = await axiosApi.get<InventoryPage<StockMovement>>(
     "/inventory/movements",
-    { params: { page, limit } },
+    { params: { page, limit, ...filters } },
   );
   return response.data;
 };
@@ -93,6 +109,7 @@ export const receiveInventory = async (payload: {
   warehouseId: string;
   quantity: number;
   note?: string;
+  barcodes: string[];
 }) => {
   const response = await axiosApi.post<{
     received: number;
