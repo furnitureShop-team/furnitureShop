@@ -9,7 +9,9 @@
 - `cd api`
 - `npm ci`
 - `cp .env.example .env`
-- Заполнить `DATABASE_URL` в `.env`
+- Заполнить `DATABASE_URL` в `.env`.
+- Сгенерировать отдельные `JWT_SECRET` и `JWT_REFRESH_SECRET` командами
+  `openssl rand -base64 48` и сохранить их только в локальном `.env`.
 - `npm run db:deploy`
 - `npm run db:generate`
 - `npm run db:seed`
@@ -56,7 +58,9 @@
 **2. Настройка Backend**
 - `cd api`
 - `npm ci` — чистая установка зависимостей строго по `package-lock.json`.
-- `cp .env.example .env` — копирует пример `.env`. Заполните `DATABASE_URL`. Не коммитится.
+- `cp .env.example .env` — копирует пример `.env`. Заполните `DATABASE_URL` и
+  добавьте два разных случайных JWT-секрета, сгенерированных отдельно для этого
+  окружения. `.env` не коммитится; не храните реальные секреты в репозитории.
 - `npm run db:deploy` — применяет все существующие миграции к базе.
 - `npm run db:generate` — генерирует Prisma Client из схемы.
 - `npm run db:seed` — заполняет БД тестовыми данными (фикстуры).
