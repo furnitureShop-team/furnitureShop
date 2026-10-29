@@ -1,7 +1,8 @@
-import axiosApi from "@/axios";
 import type { Product } from "@/types/product";
 import type { Category } from "@/types/category";
 import { Banner } from "@/types/banner";
+
+const serverApiUrl = process.env.API_URL_SERVER || "http://localhost:3001";
 
 export const getProducts = async (filters?: {
   sale?: boolean;
@@ -11,15 +12,25 @@ export const getProducts = async (filters?: {
   categorySlug?: string;
 }): Promise<Product[]> => {
   try {
-    const params: Record<string, string> = {};
+    const params = new URLSearchParams();
 
-    if (filters?.sale) params.sale = "true";
-    if (filters?.new) params.new = "true";
-    if (filters?.hit) params.hit = "true";
-    if (filters?.categoryId) params.categoryId = filters.categoryId;
-    if (filters?.categorySlug) params.categorySlug = filters.categorySlug;
+    if (filters?.sale) params.append("sale", "true");
+    if (filters?.new) params.append("new", "true");
+    if (filters?.hit) params.append("hit", "true");
+    if (filters?.categoryId) params.append("categoryId", filters.categoryId);
+    if (filters?.categorySlug) params.append("categorySlug", filters.categorySlug);
 
-    const { data } = await axiosApi.get<Product[]>("/products", { params });
+    const url = `${serverApiUrl}/products?${params.toString()}`;
+
+    const response = await fetch(url, {
+      next: { revalidate: 60 },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error("Failed to fetch products:", error);
@@ -28,13 +39,30 @@ export const getProducts = async (filters?: {
 };
 
 export const getProductById = async (id: string): Promise<Product> => {
-  const { data } = await axiosApi.get<Product>(`/products/${id}`);
-  return data;
+  const url = `${serverApiUrl}/products/${id}`;
+  const response = await fetch(url, {
+    next: { revalidate: 60 },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product with id ${id}`);
+  }
+
+  return response.json();
 };
 
 export const getCategories = async (): Promise<Category[]> => {
   try {
-    const { data } = await axiosApi.get<Category[]>("/categories");
+    const url = `${serverApiUrl}/categories`;
+    const response = await fetch(url, {
+      next: { revalidate: 60 },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error("Failed to fetch categories:", error);
@@ -44,7 +72,16 @@ export const getCategories = async (): Promise<Category[]> => {
 
 export const getActiveBanners = async (): Promise<Banner[]> => {
   try {
-    const { data } = await axiosApi.get<Banner[]>("/banners");
+    const url = `${serverApiUrl}/banners`;
+    const response = await fetch(url, {
+      next: { revalidate: 60 },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error("Failed to fetch banners:", error);

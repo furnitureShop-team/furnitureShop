@@ -3,12 +3,11 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-const apiUrl = new URL(
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001",
-);
+const apiUrlString = process.env.API_URL_SERVER || "http://localhost:3001";
+const apiUrl = new URL(apiUrlString);
 
 if (apiUrl.protocol !== "http:" && apiUrl.protocol !== "https:") {
-  throw new Error("NEXT_PUBLIC_API_URL must use HTTP or HTTPS");
+  throw new Error("API_URL_SERVER must use HTTP or HTTPS");
 }
 
 const nextConfig: NextConfig = {
@@ -27,6 +26,15 @@ const nextConfig: NextConfig = {
       },
     ],
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
+  },
+
+  async rewrites() {
+    return [
+      {
+        source: '/api/:path*',
+        destination: `${apiUrlString}/:path*`,
+      },
+    ];
   },
 };
 
