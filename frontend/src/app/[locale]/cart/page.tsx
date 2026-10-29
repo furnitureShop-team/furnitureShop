@@ -1,15 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CartItem, useCartHydrated, useCartStore } from "@/store/useCartStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { CartItemRow } from "@/components/CartItemRow";
-import { createOrder } from "@/services/orders.service";
+import { createOrder, getMyOrders } from "@/services/orders.service";
+import { usePriceFormatter } from "@/lib/format";
+import { buildCreateOrderPayload, getFiniteOrderAmount, getOrderApiErrorMessage, getOrderLineTotal } from "@/lib/checkoutContract";
+import type { CustomerOrder, DeliveryMethod, OrderStatus, PaymentMethod } from "@/types/order";
 
 export default function CartPage() {
   const t = useTranslations("Cart");
+  const ordersT = useTranslations("MyOrders");
+  const locale = useLocale();
   const router = useRouter();
+  const formatPrice = usePriceFormatter();
+  const user = useAuthStore((state) => state.user);
 
   const {
     items: entries,
@@ -25,10 +33,17 @@ export default function CartPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [showCheckoutForm, setShowCheckoutForm] = useState(false);
+  const [activeSection, setActiveSection] = useState<"cart" | "orders">("cart");
+  const [myOrders, setMyOrders] = useState<CustomerOrder[]>([]);
+  const [ordersOwnerId, setOrdersOwnerId] = useState<string | null>(null);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
     address: "",
+    paymentMethod: "CASH_ON_DELIVERY" as PaymentMethod,
+    deliveryMethod: "COURIER" as DeliveryMethod,
   });
 
   useEffect(() => {
@@ -36,6 +51,45 @@ export default function CartPage() {
       void refreshCart();
     }
   }, [hydrated, refreshCart]);
+
+  useEffect(() => {
+    if (!user || activeSection !== "orders") return;
+
+    let cancelled = false;
+    getMyOrders()
+      .then((orders) => {
+        if (cancelled) return;
+        setMyOrders(orders);
+        setOrdersOwnerId(user.id);
+        setOrdersError(false);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Failed to load customer orders:", error);
+        setOrdersOwnerId(user.id);
+        setOrdersError(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activeSection]);
+
+  useEffect(() => {
+    if (!showCheckoutForm) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSubmitting) setShowCheckoutForm(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showCheckoutForm, isSubmitting]);
 
   if (!hydrated) {
     return (
@@ -85,9 +139,126 @@ export default function CartPage() {
   const totalPrice = getTotalPrice();
   const totalCount = getTotalCount();
 
+  const loadMyOrders = async () => {
+    if (!user) return;
+    const userId = user.id;
+    setOrdersLoading(true);
+    setOrdersError(false);
+    setOrdersOwnerId(null);
+    try {
+      setMyOrders(await getMyOrders());
+      setOrdersOwnerId(userId);
+    } catch (error) {
+      console.error("Failed to load customer orders:", error);
+      setOrdersError(true);
+      setOrdersOwnerId(userId);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
+
+  const statusLabels: Record<OrderStatus, string> = {
+    NEW: ordersT("statusNew"),
+    PROCESSING: ordersT("statusProcessing"),
+    DELIVERED: ordersT("statusDelivered"),
+    CANCELED: ordersT("statusCanceled"),
+  };
+
+  const sectionTabs = user && (
+    <div className="mb-6 flex gap-2 border-b border-gray-200" role="tablist" aria-label={t("sectionsLabel")}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeSection === "cart"}
+        onClick={() => setActiveSection("cart")}
+        className={`px-4 py-3 text-sm font-semibold border-b-2 transition ${activeSection === "cart" ? "border-brand text-charcoal" : "border-transparent text-gray-500 hover:text-charcoal"}`}
+      >
+        {t("cartTab")}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeSection === "orders"}
+        onClick={() => {
+          if (activeSection === "orders") {
+            void loadMyOrders();
+          } else {
+            setOrdersOwnerId(null);
+            setActiveSection("orders");
+          }
+        }}
+        className={`px-4 py-3 text-sm font-semibold border-b-2 transition ${activeSection === "orders" ? "border-brand text-charcoal" : "border-transparent text-gray-500 hover:text-charcoal"}`}
+      >
+        {t("ordersTab")}
+      </button>
+    </div>
+  );
+
+  if (activeSection === "orders" && user) {
+    return (
+      <main className="bg-bone min-h-screen py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h1 className="text-3xl font-bold text-charcoal mb-6">{ordersT("title")}</h1>
+          {sectionTabs}
+          {ordersLoading || ordersOwnerId !== user.id ? (
+            <p className="py-12 text-center text-gray-500" role="status">{ordersT("loading")}</p>
+          ) : ordersError ? (
+            <div className="py-12 text-center">
+              <p role="alert" className="mb-4 text-red-600">{ordersT("error")}</p>
+              <button onClick={() => void loadMyOrders()} className="rounded-xl bg-brand px-5 py-3 font-semibold text-charcoal">{ordersT("retry")}</button>
+            </div>
+          ) : myOrders.length === 0 ? (
+            <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-sm">
+              <p className="text-gray-500">{ordersT("empty")}</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {myOrders.map((order) => {
+                const total = getFiniteOrderAmount(order.totalAmount);
+                return (
+                <article key={order.id} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                    <div>
+                      <p className="font-semibold text-charcoal">{ordersT("orderNumber", { id: order.id })}</p>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.createdAt))}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-brand/20 px-3 py-1 text-sm font-semibold text-charcoal">
+                      {statusLabels[order.status]}
+                    </span>
+                  </div>
+                  <ul className="space-y-2 py-4 text-sm text-gray-600">
+                    {order.items.map((item) => {
+                      const lineTotal = getOrderLineTotal(item);
+                      return (
+                        <li key={`${order.id}-${item.productSlug}`} className="flex justify-between gap-4">
+                          <span>{item.productName} × {item.quantity}</span>
+                          <span className="shrink-0">
+                            {lineTotal === null ? ordersT("priceUnavailable") : formatPrice(lineTotal)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="flex justify-between border-t border-gray-100 pt-4 font-bold text-charcoal">
+                    <span>{ordersT("total")}</span>
+                    <span>{total === null ? ordersT("priceUnavailable") : formatPrice(total)}</span>
+                  </div>
+                </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </main>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
+        {user && <div className="w-full max-w-3xl mb-8">{sectionTabs}</div>}
         <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-6 text-3xl">
           🛒
         </div>
@@ -111,27 +282,39 @@ export default function CartPage() {
       setCheckoutError(t("validationError"));
       return;
     }
+    if (formData.deliveryMethod === "COURIER" && !formData.address.trim()) {
+      setCheckoutError(t("addressRequired"));
+      return;
+    }
 
     setIsSubmitting(true);
     setCheckoutError("");
 
     try {
-      const orderPayload = {
+      const orderPayload = buildCreateOrderPayload({
         customerName: formData.name.trim(),
         customerPhone: formData.phone.trim(),
-        deliveryAddress: formData.address.trim() || "Самовывоз",
+        deliveryAddress: formData.address,
+        deliveryMethod: formData.deliveryMethod,
+        paymentMethod: formData.paymentMethod,
         items: items.map((item) => ({
           productId: item.id,
           quantity: item.quantity,
         })),
-      };
+      });
 
       const createdOrder = await createOrder(orderPayload);
       clearCart();
-      router.push(`/order-confirmation?orderId=${createdOrder.id}`);
+      setShowCheckoutForm(false);
+      if (user) {
+        setOrdersOwnerId(null);
+        setActiveSection("orders");
+      } else {
+        router.push(`/order-confirmation?orderId=${createdOrder.id}`);
+      }
     } catch (err: unknown) {
       console.error("Order creation failed:", err);
-      setCheckoutError(t("submitError"));
+      setCheckoutError(getOrderApiErrorMessage(err, t("submitError")));
     } finally {
       setIsSubmitting(false);
     }
@@ -140,6 +323,7 @@ export default function CartPage() {
   return (
     <div className="bg-bone min-h-screen py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {sectionTabs}
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-charcoal">
             {t("title")}{" "}
@@ -173,7 +357,7 @@ export default function CartPage() {
                   {t("items")} ({totalCount}):
                 </span>
                 <span className="font-semibold text-charcoal">
-                  {totalPrice.toLocaleString("ru-RU")} сом
+                  {formatPrice(totalPrice)}
                 </span>
               </div>
               <div className="flex justify-between text-gray-600">
@@ -190,83 +374,83 @@ export default function CartPage() {
                   {t("total")}:
                 </span>
                 <span className="text-2xl font-bold text-brand-dark">
-                  {totalPrice.toLocaleString("ru-RU")} сом
+                  {formatPrice(totalPrice)}
                 </span>
               </div>
             </div>
 
-            {checkoutError && (
-              <p className="text-xs text-red-600 font-medium">
-                {checkoutError}
-              </p>
-            )}
-
-            {!showCheckoutForm ? (
-              <button
-                onClick={() => setShowCheckoutForm(true)}
-                className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]"
-              >
-                {t("checkout")}
-              </button>
-            ) : (
-              <form onSubmit={handleCheckoutSubmit} className="space-y-4 pt-2">
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    {t("nameLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-brand"
-                    placeholder={t("namePlaceholder")}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    {t("phoneLabel")}
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={formData.phone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-brand"
-                    placeholder={t("phonePlaceholder")}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    {t("addressLabel")}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.address}
-                    onChange={(e) =>
-                      setFormData({ ...formData, address: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-brand"
-                    placeholder={t("addressPlaceholder")}
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-3.5 rounded-2xl transition shadow-md disabled:opacity-50"
-                >
-                  {isSubmitting ? t("submitting") : t("submitOrder")}
-                </button>
-              </form>
-            )}
+            <button
+              onClick={() => {
+                setCheckoutError("");
+                setShowCheckoutForm(true);
+              }}
+              className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]"
+            >
+              {t("checkout")}
+            </button>
           </div>
         </div>
       </div>
+      {showCheckoutForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSubmitting) setShowCheckoutForm(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="checkout-modal-title"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="checkout-modal-title" className="text-2xl font-bold text-charcoal">{t("checkoutModalTitle")}</h2>
+                <p className="mt-1 text-sm text-gray-500">{t("total")}: {formatPrice(totalPrice)}</p>
+              </div>
+              <button type="button" aria-label={t("closeCheckout")} disabled={isSubmitting} onClick={() => setShowCheckoutForm(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50">✕</button>
+            </div>
+            {checkoutError && <p role="alert" className="mb-4 text-sm font-medium text-red-600">{checkoutError}</p>}
+            <form onSubmit={handleCheckoutSubmit} aria-busy={isSubmitting} className="space-y-4">
+              <div>
+                <label htmlFor="checkout-name" className="mb-1 block text-xs font-medium text-gray-700">{t("nameLabel")}</label>
+                <input id="checkout-name" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none" placeholder={t("namePlaceholder")} />
+              </div>
+              <div>
+                <label htmlFor="checkout-phone" className="mb-1 block text-xs font-medium text-gray-700">{t("phoneLabel")}</label>
+                <input id="checkout-phone" type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none" placeholder={t("phonePlaceholder")} />
+              </div>
+              <div>
+                <label htmlFor="checkout-delivery-method" className="mb-1 block text-xs font-medium text-gray-700">{t("deliveryMethodLabel")}</label>
+                <select id="checkout-delivery-method" value={formData.deliveryMethod} onChange={(e) => setFormData({ ...formData, deliveryMethod: e.target.value as DeliveryMethod })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none">
+                  <option value="COURIER">{t("courier")}</option>
+                  <option value="PICKUP">{t("pickup")}</option>
+                </select>
+              </div>
+              {formData.deliveryMethod === "COURIER" && (
+                <div>
+                  <label htmlFor="checkout-address" className="mb-1 block text-xs font-medium text-gray-700">{t("addressLabel")} *</label>
+                  <input id="checkout-address" type="text" required value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none" placeholder={t("addressPlaceholder")} />
+                </div>
+              )}
+              <div>
+                <label htmlFor="checkout-payment-method" className="mb-1 block text-xs font-medium text-gray-700">{t("paymentMethodLabel")}</label>
+                <select id="checkout-payment-method" value={formData.paymentMethod} onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value as PaymentMethod })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none">
+                  <option value="CASH_ON_DELIVERY">{t("cashOnDelivery")}</option>
+                  <option value="MBANK">{t("mbank")}</option>
+                  <option value="O_DENGI">{t("oDengi")}</option>
+                  <option value="ELKART">{t("elkart")}</option>
+                  <option value="BANK_TRANSFER">{t("bankTransfer")}</option>
+                </select>
+              </div>
+              <button type="submit" disabled={isSubmitting} className="w-full rounded-2xl bg-brand py-3.5 font-bold text-charcoal shadow-md transition hover:bg-brand-hover disabled:opacity-50">
+                {isSubmitting ? t("submitting") : t("submitOrder")}
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

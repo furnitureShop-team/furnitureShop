@@ -141,6 +141,30 @@ export class OrdersService {
     });
   }
 
+  findMine(userId: string) {
+    return this.prisma.order.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        status: true,
+        paymentMethod: true,
+        deliveryMethod: true,
+        totalAmount: true,
+        currency: true,
+        createdAt: true,
+        items: {
+          select: {
+            productName: true,
+            productSlug: true,
+            unitPrice: true,
+            quantity: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async findOne(
     id: string,
     user?: { id: string; role: Role },

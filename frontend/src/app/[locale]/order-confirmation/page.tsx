@@ -7,6 +7,8 @@ import {
   getOrderConfirmation,
   PublicOrderConfirmation,
 } from "@/services/orders.service";
+import { usePriceFormatter } from "@/lib/format";
+import { getFiniteOrderAmount, getOrderLineTotal } from "@/lib/checkoutContract";
 
 interface OrderConfirmationPageProps {
   searchParams: Promise<{ orderId?: string }>;
@@ -16,6 +18,7 @@ export default function OrderConfirmationPage({
   searchParams,
 }: OrderConfirmationPageProps) {
   const t = useTranslations("OrderConfirmation");
+  const formatPrice = usePriceFormatter();
   const params = use(searchParams);
   const orderId = params.orderId;
 
@@ -67,9 +70,9 @@ export default function OrderConfirmationPage({
         <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
           <div className="text-4xl mb-4">📦</div>
           <h1 className="text-2xl font-bold text-charcoal mb-2">
-            {t("fallbackTitle")}
+            {t("unavailableTitle")}
           </h1>
-          <p className="text-gray-500 mb-6">{t("fallbackMessage")}</p>
+          <p className="text-gray-500 mb-6">{t("unavailableMessage")}</p>
           <Link
             href="/catalog"
             className="inline-block bg-brand hover:bg-brand-hover text-charcoal font-semibold px-8 py-3.5 rounded-full transition"
@@ -81,7 +84,7 @@ export default function OrderConfirmationPage({
     );
   }
 
-  const finalTotal = order.totalPrice ?? order.totalSum ?? 0;
+  const finalTotal = getFiniteOrderAmount(order.totalAmount);
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-16">
@@ -96,7 +99,7 @@ export default function OrderConfirmationPage({
           <p className="text-gray-500 text-sm">
             {t("orderNumber")}{" "}
             <span className="font-mono font-semibold text-charcoal">
-              {order.orderNumber || order.id}
+              {order.id}
             </span>
           </p>
           <p className="text-gray-400 text-xs mt-1">
@@ -113,19 +116,22 @@ export default function OrderConfirmationPage({
               {t("itemsTitle")}
             </h2>
             <div className="space-y-3">
-              {order.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex justify-between items-center text-sm"
-                >
-                  <span className="text-gray-700">
-                    {item.product?.name || "Product"} × {item.quantity}
-                  </span>
-                  <span className="font-semibold text-charcoal">
-                    {Number(item.price) * item.quantity} сом
-                  </span>
-                </div>
-              ))}
+              {order.items.map((item) => {
+                const lineTotal = getOrderLineTotal(item);
+                return (
+                  <div
+                    key={item.productSlug}
+                    className="flex justify-between items-center gap-4 text-sm"
+                  >
+                    <span className="text-gray-700">
+                      {item.productName} × {item.quantity}
+                    </span>
+                    <span className="shrink-0 font-semibold text-charcoal">
+                      {lineTotal === null ? t("priceUnavailable") : formatPrice(lineTotal)}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -133,7 +139,7 @@ export default function OrderConfirmationPage({
         <div className="flex justify-between items-center mb-8">
           <span className="text-gray-600 font-medium">{t("total")}</span>
           <span className="text-2xl font-bold text-brand-dark">
-            {Number(finalTotal)} сом
+            {finalTotal === null ? t("priceUnavailable") : formatPrice(finalTotal)}
           </span>
         </div>
 

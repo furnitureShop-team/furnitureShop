@@ -46,3 +46,19 @@ export interface AdminOrder {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface CustomerOrder {
+  id: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  deliveryMethod: DeliveryMethod;
+  totalAmount: string | number;
+  currency: string;
+  createdAt: string;
+  items: Array<{
+    productName: string;
+    productSlug: string;
+    unitPrice: string | number;
+    quantity: number;
+  }>;
+}

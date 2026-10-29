@@ -30,6 +30,12 @@ export class OrdersController {
     return this.ordersService.create(dto, req.user);
   }
 
+  @Get('my')
+  @UseGuards(JwtAuthGuard)
+  findMine(@Req() req: AuthRequest) {
+    return this.ordersService.findMine(req.user!.id);
+  }
+
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.MANAGER, Role.ADMIN)
