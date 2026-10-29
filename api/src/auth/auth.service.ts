@@ -22,7 +22,11 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly prisma: PrismaService,
   ) {
-    this.refreshSecret = process.env.JWT_REFRESH_SECRET || '';
+    const refreshSecret = process.env.JWT_REFRESH_SECRET;
+    if (!refreshSecret?.trim()) {
+      throw new Error('JWT_REFRESH_SECRET is required');
+    }
+    this.refreshSecret = refreshSecret;
     this.refreshExpiresIn = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
     this.saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS || 12);
 

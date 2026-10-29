@@ -19,11 +19,14 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
         const accessExpiresIn = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
         const refreshExpiresIn = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
 
-        if (!secret) {
+        if (!secret?.trim()) {
           throw new Error('JWT_SECRET is required');
         }
-        if (!refreshSecret) {
+        if (!refreshSecret?.trim()) {
           throw new Error('JWT_REFRESH_SECRET is required');
+        }
+        if (secret !== secret.trim() || refreshSecret !== refreshSecret.trim()) {
+          throw new Error('JWT secrets must not contain leading or trailing whitespace');
         }
         if (secret === refreshSecret) {
           throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must differ');
