@@ -6,9 +6,12 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
+import { getCorsOrigins } from './cors/cors.config.js';
 
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
+
+  const corsOrigins = getCorsOrigins();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
@@ -25,7 +28,7 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: corsOrigins,
     credentials: true,
   });
 
