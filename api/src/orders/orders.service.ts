@@ -4,7 +4,7 @@ import { CreateOrderDto } from './dto/create-order.dto.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PublicOrderResponseDto } from './dto/public-order-response.dto.js';
 import { OrderWithProduct, toPublicOrderResponse } from './orders.mapper.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
@@ -13,10 +13,7 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
-    @Optional()
-    private readonly inventoryService: InventoryService = new InventoryService(
-      prisma,
-    ),
+    private readonly inventoryService: InventoryService,
   ) {}
 
   async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
@@ -247,7 +244,7 @@ export class OrdersService {
         });
         if (updated.count !== 1) {
           throw new BadRequestException(
-            'Order status changed during cancellation; retry',
+            'Order status cannot be changed during cancellation; retry',
           );
         }
         await this.inventoryService.restoreCanceledOrder(
