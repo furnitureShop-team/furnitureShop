@@ -1,6 +1,6 @@
 import type { Product } from "@/types/product";
 import type { Category } from "@/types/category";
-import { Banner } from "@/types/banner";
+import type { Banner } from "@/types/banner";
 
 const serverApiUrl = process.env.API_URL_SERVER || "http://localhost:3001";
 
@@ -38,14 +38,23 @@ export const getProducts = async (filters?: {
   }
 };
 
-export const getProductById = async (id: string): Promise<Product> => {
-  const url = `${serverApiUrl}/products/${id}`;
+export const getProductById = async (
+  id: string,
+): Promise<Product | null> => {
+  const url = `${serverApiUrl}/products/${encodeURIComponent(id)}`;
+
   const response = await fetch(url, {
     next: { revalidate: 60 },
   });
 
+  if (response.status === 404) {
+    return null;
+  }
+
   if (!response.ok) {
-    throw new Error(`Failed to fetch product with id ${id}`);
+    throw new Error(
+      `Failed to fetch product with id ${id}: HTTP ${response.status}`,
+    );
   }
 
   return response.json();

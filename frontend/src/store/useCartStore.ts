@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isAxiosError } from "axios";
 import { create, type StoreApi } from "zustand";
 import { persist } from "zustand/middleware";
 import { getProductById } from "@/lib/api";
@@ -253,13 +252,8 @@ export const useCartStore = create<CartStore>()(
         try {
           const results = await Promise.all(
             productIds.map(async (productId) => {
-              try {
-                const product = await getProductById(productId);
-                return [productId, product] as const;
-              } catch (error) {
-                if (isAxiosError(error) && error.response?.status === 404) return [productId, null] as const;
-                throw error;
-              }
+              const product = await getProductById(productId);
+              return [productId, product] as const;
             }),
           );
           set((state) => {
