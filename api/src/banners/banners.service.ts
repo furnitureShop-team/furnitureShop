@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { CreateBannerDto } from './dto/create-banner.dto.js';
@@ -68,7 +68,12 @@ export class BannersService {
     return banner;
   }
 
-  create(dto: CreateBannerDto) {
+  async create(dto: CreateBannerDto) {
+    const startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
+    const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+
+    this.validateSchedule(startsAt, endsAt);
+
     return this.prisma.banner.create({
       data: {
         title: dto.title,
@@ -77,12 +82,30 @@ export class BannersService {
         link: dto.link,
         isActive: dto.isActive,
         sortOrder: dto.sortOrder,
+        startsAt,
+        endsAt,
       },
     });
   }
 
   async update(id: string, dto: UpdateBannerDto) {
-    await this.findOne(id);
+    const banner = await this.findOne(id);
+
+    const startsAt =
+      dto.startsAt === undefined
+        ? banner.startsAt
+        : dto.startsAt
+          ? new Date(dto.startsAt)
+          : null;
+
+    const endsAt =
+      dto.endsAt === undefined
+        ? banner.endsAt
+        : dto.endsAt
+          ? new Date(dto.endsAt)
+          : null;
+
+    this.validateSchedule(startsAt, endsAt);
 
     return this.prisma.banner.update({
       where: { id },
@@ -93,6 +116,18 @@ export class BannersService {
         link: dto.link,
         isActive: dto.isActive,
         sortOrder: dto.sortOrder,
+        startsAt:
+          dto.startsAt === undefined
+            ? undefined
+            : dto.startsAt
+              ? new Date(dto.startsAt)
+              : null,
+        endsAt:
+          dto.endsAt === undefined
+            ? undefined
+            : dto.endsAt
+              ? new Date(dto.endsAt)
+              : null,
       },
     });
   }
@@ -103,5 +138,11 @@ export class BannersService {
     await this.prisma.banner.delete({
       where: { id },
     });
+  }
+
+  private validateSchedule(startsAt: Date | null, endsAt: Date | null): void {
+    if (startsAt && endsAt && endsAt <= startsAt) {
+      throw new BadRequestException('endsAt must be later than startsAt');
+    }
   }
 }
