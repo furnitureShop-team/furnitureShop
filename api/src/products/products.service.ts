@@ -33,7 +33,7 @@ export class ProductsService {
     return this.prisma.product.findMany({
       where: {
         isActive: true,
-        ...(filters.sale !== undefined && { isSale: filters.sale === 'true' }),
+        ...(filters.sale !== undefined && { isSale: filters.sale }),
         ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
         ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
         ...(categoryId && {
