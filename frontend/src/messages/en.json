@@ -424,6 +424,11 @@
     "admin": "Admin",
     "warehouse": "Warehouse"
   },
+  "Errors": {
+    "title": "Oops, something went wrong",
+    "message": "We couldn't load the data. The server might be temporarily unavailable.",
+    "retry": "Try again"
+  },
   "auth": {
     "register": {
       "title": "Create an account",
