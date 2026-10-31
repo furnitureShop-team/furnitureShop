@@ -30,3 +30,66 @@ describe('ProductsService inventory managed stock', () => {
     expect(prisma.product.update).not.toHaveBeenCalled();
   });
 });
+
+describe('ProductsService sale filter', () => {
+  const createService = () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const prisma = {
+      product: {
+        findMany,
+      },
+    };
+
+    return {
+      service: new ProductsService(prisma as unknown as PrismaService),
+      findMany,
+    };
+  };
+
+  it.each([true, false])(
+    'passes sale=%s directly to the Prisma filter',
+    async (sale) => {
+      const { service, findMany } = createService();
+
+      await service.findAll({ sale });
+
+      expect(findMany).toHaveBeenCalledOnce();
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            isActive: true,
+            isSale: sale,
+          },
+        }),
+      );
+    },
+  );
+
+  it('does not add a sale filter for an empty query', async () => {
+    const { service, findMany } = createService();
+
+    await service.findAll({});
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          isActive: true,
+        },
+      }),
+    );
+  });
+
+  it('does not add a sale filter when called without arguments', async () => {
+    const { service, findMany } = createService();
+
+    await service.findAll();
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          isActive: true,
+        },
+      }),
+    );
+  });
+});
