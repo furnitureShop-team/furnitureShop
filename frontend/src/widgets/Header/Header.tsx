@@ -19,10 +19,12 @@ export const Header = () => {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
 
+  const focusClass = "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-sm";
+
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3">
+        <Link href="/" className={`flex items-center gap-3 ${focusClass}`}>
           <Image
             src="/baha_logo_dark.png"
             alt={t("brandName")}
@@ -42,20 +44,20 @@ export const Header = () => {
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
-          <Link href="/catalog" className="hover:text-brand transition">
+          <Link href="/catalog" className={`hover:text-brand transition ${focusClass}`}>
             {t("catalog")}
           </Link>
-          <Link href="/catalog?new=true" className="hover:text-brand transition">
+          <Link href="/catalog?new=true" className={`hover:text-brand transition ${focusClass}`}>
             {t("newArrivals")}
           </Link>
-          <Link href="/catalog?sale=true" className="hover:text-brand transition">
+          <Link href="/catalog?sale=true" className={`hover:text-brand transition ${focusClass}`}>
             {t("promotions")}
           </Link>
-          <Link href="/contacts" className="hover:text-brand transition">
+          <Link href="/contacts" className={`hover:text-brand transition ${focusClass}`}>
             {t("contacts")}
           </Link>
           {(user?.role === "WAREHOUSE" || user?.role === "ADMIN") && (
-            <Link href="/admin/warehouse" className="hover:text-brand transition">
+            <Link href="/admin/warehouse" className={`hover:text-brand transition ${focusClass}`}>
               {t("warehouse")}
             </Link>
           )}
@@ -70,7 +72,7 @@ export const Header = () => {
                 router.replace(pathname, { locale: nextLocale });
               }
             }}
-            className="text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand focus:outline-none cursor-pointer"
+            className={`text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand cursor-pointer ${focusClass}`}
             aria-label={t("language")}
           >
             {routing.locales.map((loc) => (
@@ -81,8 +83,9 @@ export const Header = () => {
           </select>
 
           <button
-            className="hover:text-brand transition"
+            className={`hover:text-brand transition ${focusClass}`}
             aria-label={t("search")}
+            type="button"
           >
             <svg
               className="w-5 h-5"
@@ -100,8 +103,9 @@ export const Header = () => {
           </button>
 
           <button
-            className="hover:text-brand transition"
+            className={`hover:text-brand transition ${focusClass}`}
             aria-label={t("favorites")}
+            type="button"
           >
             <svg
               className="w-5 h-5"
@@ -122,7 +126,7 @@ export const Header = () => {
 
           <Link
             href="/cart"
-            className="relative hover:text-brand transition"
+            className={`relative hover:text-brand transition ${focusClass}`}
             aria-label={t("cart")}
           >
             <svg

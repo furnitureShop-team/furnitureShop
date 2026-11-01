@@ -18,6 +18,8 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
 
   const numPrice = Number(item.price) || 0;
 
+  const focusClass = "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4 border-b border-gray-100">
       <div className="flex items-center gap-4">
@@ -40,20 +42,25 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
       <div className="flex items-center justify-between w-full sm:w-auto gap-6">
         <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden bg-white">
           <button
+            type="button"
             onClick={() => updateQuantity(item.id, item.quantity - 1)}
-            className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition"
+            aria-label={td("decrease", { name: item.name })}
+            className={`px-3 py-1 text-gray-600 hover:bg-gray-100 transition ${focusClass}`}
           >
             -
           </button>
+
           <span className="px-3 py-1 text-sm font-semibold text-charcoal min-w-8 text-center">
             {item.quantity}
           </span>
+
           <button
+            type="button"
             onClick={() => updateQuantity(item.id, item.quantity + 1)}
             disabled={item.quantity >= item.stock}
-            aria-label={td("increase")}
+            aria-label={td("increase", { name: item.name })}
             title={item.quantity >= item.stock ? td("cartLimit") : undefined}
-            className="px-3 py-1 text-gray-600 hover:bg-gray-100 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            className={`px-3 py-1 text-gray-600 hover:bg-gray-100 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent ${focusClass}`}
           >
             +
           </button>
@@ -64,9 +71,10 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         </span>
 
         <button
+          type="button"
           onClick={() => removeFromCart(item.id)}
-          className="text-gray-400 hover:text-red-500 transition text-sm p-1"
-          title={t("remove")}
+          aria-label={t("remove", { name: item.name })}
+          className={`text-gray-400 hover:text-red-500 transition text-sm p-1 ${focusClass}`}
         >
           ✕
         </button>

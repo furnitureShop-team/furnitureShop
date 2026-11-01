@@ -76,8 +76,8 @@
     "inStock": "In stock · {count} pcs",
     "saving": "You save: {amount}",
     "quantity": "Quantity",
-    "decrease": "Decrease quantity",
-    "increase": "Increase quantity",
+    "decrease": "Decrease quantity of {name}",
+    "increase": "Increase quantity of {name}",
     "addedToCart": "Added to cart: {count} pcs",
     "cartLimit": "All available stock is in your cart",
     "noImage": "No image available",
@@ -198,7 +198,7 @@
   },
   "CartItem": {
     "perItem": "pcs",
-    "remove": "Remove"
+    "remove": "Remove {name} from cart"
   },
   "Banner": {
     "actualPromos": "Current promotions",
