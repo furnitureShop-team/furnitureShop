@@ -260,7 +260,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               <div className="flex items-center justify-between border border-gray-200 rounded-xl bg-white">
                 <button
                   type="button"
-                  aria-label={t("decrease")}
+                  aria-label={t("decrease", { name: product.name })}
                   disabled={selectedQuantity <= 1 || isAdding}
                   onClick={() => {
                     setQuantity(selectedQuantity - 1);
@@ -281,7 +281,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
                 <button
                   type="button"
-                  aria-label={t("increase")}
+                  aria-label={t("increase", { name: product.name })}
                   disabled={selectedQuantity >= remaining || isAdding}
                   onClick={() => {
                     setQuantity(selectedQuantity + 1);
@@ -303,7 +303,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isAdding ? (
-                "..." // Индикатор загрузки
+                "..."
               ) : !inStock ? (
                 tp("outOfStock")
               ) : remaining === 0 ? (

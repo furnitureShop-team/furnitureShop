@@ -38,7 +38,7 @@ export default async function Home() {
           </p>
           <Link
             href="/catalog"
-            className="inline-block bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-medium transition-all transform hover:scale-105 shadow-lg"
+            className="inline-block bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-medium transition-all transform hover:scale-105 shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             {t("Hero.cta")}
           </Link>
@@ -65,7 +65,7 @@ export default async function Home() {
             </div>
             <Link
               href="/catalog?sale=true"
-              className="text-brand font-medium hover:text-brand-dark"
+              className="text-brand font-medium hover:text-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
               {t("Sale.viewAll")}
             </Link>

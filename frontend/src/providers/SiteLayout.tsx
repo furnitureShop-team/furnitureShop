@@ -21,7 +21,7 @@ export default function SiteLayout({ children }: SiteLayoutProps) {
     <>
       <Header />
 
-      <main>
+      <main id="main-content" className="flex-grow">
         {children}
       </main>
 

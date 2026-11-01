@@ -76,8 +76,8 @@
     "inStock": "Кампада бар · {count} даана",
     "saving": "Сиздин үнөмүңүз: {amount}",
     "quantity": "Саны",
-    "decrease": "Санын азайтуу",
-    "increase": "Санын көбөйтүү",
+    "decrease": "Санын азайтуу {name}",
+    "increase": "Санын көбөйтүү {name}",
     "addedToCart": "Себетке кошулду: {count} даана",
     "cartLimit": "Кампадагы бардык товар себетте",
     "noImage": "Сүрөт жок",
@@ -198,7 +198,7 @@
   },
   "CartItem": {
     "perItem": "даана",
-    "remove": "Өчүрүү"
+    "remove": "Себеттен {name} өчүрүү"
   },
   "Banner": {
     "actualPromos": "Учурдагы акциялар",
