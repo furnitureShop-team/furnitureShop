@@ -12,6 +12,7 @@ const assetBase = (
   `http://localhost:${process.env.PORT || 3001}/static/demo`
 ).replace(/\/$/, '');
 
+// Генерация стабильных UUID для связей в базе данных
 const id = (name: string): string => {
   const hash = crypto.createHash('md5').update(`demo-${name}`).digest('hex');
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
@@ -97,19 +98,20 @@ try {
         }),
       );
 
-      for (const [name, title, segment, parent] of [
-        ['home', 'Home Furniture', 'HOME', null],
-        ['sofas', 'Sofas', 'HOME', 'home'],
-        ['beds', 'Beds', 'HOME', 'home'],
-        ['office', 'Office Furniture', 'OFFICE', null],
-        ['chairs', 'Office Chairs', 'OFFICE', 'office'],
-        ['tables', 'Tables', 'COMMON', null],
-        ['sale', 'On Sale', 'COMMON', null],
+      // 2. Категории: стабильные UUID для id и понятные человекочитаемые slug
+      for (const [name, slug, title, segment, parent] of [
+        ['home', 'home-furniture', 'Home Furniture', 'HOME', null],
+        ['sofas', 'sofas', 'Sofas', 'HOME', 'home'],
+        ['beds', 'beds', 'Beds', 'HOME', 'home'],
+        ['office', 'office-furniture', 'Office Furniture', 'OFFICE', null],
+        ['chairs', 'office-chairs', 'Office Chairs', 'OFFICE', 'office'],
+        ['tables', 'tables', 'Tables', 'COMMON', null],
+        ['sale', 'on-sale', 'On Sale', 'COMMON', null],
       ] as const) {
         await db.category.upsert(
           fixture(name, {
             name: title,
-            slug: id(name),
+            slug,
             segment,
             parentId: parent ? id(parent) : null,
           }),
@@ -119,6 +121,7 @@ try {
       const products = [
         [
           'sofa',
+          'warmth-sofa',
           'Warmth Sofa',
           'sofas',
           '32000.00',
@@ -131,6 +134,7 @@ try {
         ],
         [
           'bed',
+          'quiet-morning-bed',
           'Quiet Morning Bed',
           'beds',
           '28000.00',
@@ -143,6 +147,7 @@ try {
         ],
         [
           'table',
+          'oak-dining-table',
           'Oak Dining Table',
           'tables',
           '12500.00',
@@ -155,6 +160,7 @@ try {
         ],
         [
           'chair',
+          'workday-office-chair',
           'Workday Office Chair',
           'chairs',
           '8900.00',
@@ -167,6 +173,7 @@ try {
         ],
         [
           'desk',
+          'focus-desk',
           'Focus Desk',
           'tables',
           '16000.00',
@@ -179,6 +186,7 @@ try {
         ],
         [
           'wardrobe',
+          'classic-wardrobe',
           'Classic Wardrobe',
           'home',
           '45000.00',
@@ -191,6 +199,7 @@ try {
         ],
         [
           'luxury-bed',
+          'luxury-king-bed',
           'Luxury King Bed',
           'beds',
           '120000.00',
@@ -203,6 +212,7 @@ try {
         ],
         [
           'office-sofa',
+          'executive-office-sofa',
           'Executive Office Sofa',
           'office',
           '55000.00',
@@ -217,6 +227,7 @@ try {
 
       for (const [
         name,
+        slug,
         title,
         category,
         price,
@@ -230,7 +241,7 @@ try {
         await db.product.upsert(
           fixture(name, {
             name: title,
-            slug: id(name),
+            slug,
             categoryId: id(category),
             price,
             oldPrice,
@@ -436,13 +447,10 @@ try {
         });
       }
 
-      await db.banner.deleteMany({});
-
+      // 7. Баннеры: НЕ удаляем чужие баннеры (deleteMany убран!), только upsert демо-баннеров
       const now = new Date();
-      function plusDays(days: number, hours = 0): string {
-        return new Date(
-          now.getTime() + (days * 24 + hours) * 60 * 60 * 1000,
-        ).toISOString();
+      function plusDays(days: number, hours = 0): Date {
+        return new Date(now.getTime() + (days * 24 + hours) * 60 * 60 * 1000);
       }
 
       const banners = [
@@ -451,7 +459,7 @@ try {
           title: 'Furniture for a Cozy Home',
           image: 'banner',
           alt: 'Cozy living room sofa',
-          link: `/catalog/${id('sofa')}`,
+          link: '/catalog/warmth-sofa',
           sortOrder: 0,
           endsAt: plusDays(3, 8),
         },
@@ -460,7 +468,7 @@ try {
           title: 'Natural Wood Dining Spaces',
           image: 'banner2',
           alt: 'Warm wooden dining table and chairs',
-          link: `/catalog/${id('table')}`,
+          link: '/catalog/oak-dining-table',
           sortOrder: 1,
           endsAt: plusDays(1, 14),
         },
@@ -469,7 +477,7 @@ try {
           title: 'Serene Bedroom Collection',
           image: 'banner3',
           alt: 'Warm minimalist bedroom',
-          link: `/catalog/${id('bed')}`,
+          link: '/catalog/quiet-morning-bed',
           sortOrder: 2,
           endsAt: plusDays(5, 4),
         },
