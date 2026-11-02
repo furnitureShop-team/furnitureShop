@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { deleteAdminProduct, getAdminProducts, type AdminProduct } from "@/lib/adminProductsApi";
 import { Link } from "@/i18n/navigation";
+import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 
 const formatPrice = (
   value: string,
@@ -18,6 +19,7 @@ const formatPrice = (
 
 export default function AdminProductsPage() {
   const t = useTranslations("AdminProducts");
+  const accessT = useTranslations("CatalogAccess");
 
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [isLoading, setIsLoading] =  useState(true);
@@ -87,8 +89,14 @@ export default function AdminProductsPage() {
           (item) => item.id !== product.id,
         ),
       );
-    } catch {
-      setError(t("deleteError"));
+    } catch (requestError) {
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("deleteError"),
+        ),
+      );
     } finally {
       setDeletingId(null);
     }
