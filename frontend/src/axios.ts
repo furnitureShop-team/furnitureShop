@@ -86,7 +86,7 @@ axiosApi.interceptors.response.use(
     } catch (refreshError) {
       processQueue(refreshError as AxiosError, null);
 
-      useAuthStore.getState().logout();
+      void useAuthStore.getState().logout().catch(() => undefined);
 
       if (typeof window !== "undefined") {
         window.location.href = "/login";
