@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { createAdminProduct, updateAdminProduct, type AdminProduct, type AdminProductPayload } from "@/lib/adminProductsApi";
 import { getAdminCategories, type AdminCategory } from "@/lib/adminCategoriesApi";
+import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 
 interface AdminProductFormProps {
   product?: AdminProduct;
@@ -76,6 +77,8 @@ const getApiError = (error: unknown) => {
 
 export default function AdminProductForm({ product }: AdminProductFormProps) {
   const t = useTranslations("AdminProducts");
+  const accessT = useTranslations("CatalogAccess");
+
   const router = useRouter();
 
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -206,8 +209,11 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       router.push("/admin/products");
     } catch (requestError) {
       setError(
-        getApiError(requestError) ??
-        t("saveError"),
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          getApiError(requestError) ?? t("saveError"),
+        ),
       );
     } finally {
       setIsSubmitting(false);

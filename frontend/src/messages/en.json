@@ -1,4 +1,8 @@
 {
+  "CatalogAccess": {
+    "unauthorized": "Your session has expired or is invalid. Please sign in again.",
+    "forbidden": "Access denied. Administrator permissions are required to modify the catalog."
+  },
   "Hero": {
     "title": "Furniture that creates space",
     "subtitle": "Modern solutions for home and office. Premium materials, flawless design.",

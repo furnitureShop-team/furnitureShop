@@ -12,7 +12,7 @@ const axiosApi = axios.create({
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (value: unknown) => void;
-  reject: (reason?: any) => void;
+  reject: (reason?: unknown) => void;
 }> = [];
 
 const processQueue = (error: AxiosError | null, token: string | null = null) => {
@@ -86,7 +86,7 @@ axiosApi.interceptors.response.use(
     } catch (refreshError) {
       processQueue(refreshError as AxiosError, null);
 
-      useAuthStore.getState().logout();
+      void useAuthStore.getState().logout().catch(() => undefined);
 
       if (typeof window !== "undefined") {
         window.location.href = "/login";
