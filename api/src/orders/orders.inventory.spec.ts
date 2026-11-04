@@ -1,5 +1,6 @@
 import { OrderStatus, Prisma, Role } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConflictException } from '@nestjs/common';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersService } from './orders.service.js';
@@ -101,15 +102,12 @@ describe('OrdersService warehouse inventory integration', () => {
   });
 
   it('restores reserved units atomically when an order is cancelled', async () => {
-    prisma.order.findUnique.mockResolvedValue({
+    tx.order.findUnique.mockResolvedValue({
       id: 'order-1',
       status: OrderStatus.NEW,
       items: [{ productId: 'product-1', quantity: 2 }],
     });
-    tx.order.findUnique.mockResolvedValue({
-      id: 'order-1',
-      status: OrderStatus.CANCELED,
-    });
+    tx.order.updateMany.mockResolvedValue({ count: 1 });
 
     await service.updateStatus(
       'order-1',
@@ -130,15 +128,12 @@ describe('OrdersService warehouse inventory integration', () => {
   });
 
   it('marks reserved units sold in the delivered-order transaction', async () => {
-    prisma.order.findUnique.mockResolvedValue({
+    tx.order.findUnique.mockResolvedValue({
       id: 'order-1',
       status: OrderStatus.PROCESSING,
       items: [{ productId: 'product-1', quantity: 1 }],
     });
-    tx.order.update.mockResolvedValue({
-      id: 'order-1',
-      status: OrderStatus.DELIVERED,
-    });
+    tx.order.updateMany.mockResolvedValue({ count: 1 });
 
     await service.updateStatus(
       'order-1',
@@ -152,5 +147,58 @@ describe('OrdersService warehouse inventory integration', () => {
       [{ productId: 'product-1', quantity: 1 }],
       'manager-1',
     );
+  });
+
+  it('should throw ConflictException on invalid transition (DELIVERED -> CANCELED)', async () => {
+    tx.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.DELIVERED,
+      items: [{ productId: 'product-1', quantity: 2 }],
+    });
+
+    await expect(
+      service.updateStatus('order-1', { status: OrderStatus.CANCELED } as any),
+    ).rejects.toThrow(ConflictException);
+
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+    expect(inventory.restoreCanceledOrder).not.toHaveBeenCalled();
+  });
+
+  it('should throw ConflictException on repeated cancellation (CANCELED -> CANCELED)', async () => {
+    tx.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.CANCELED,
+      items: [{ productId: 'product-1', quantity: 2 }],
+    });
+
+    await expect(
+      service.updateStatus('order-1', { status: OrderStatus.CANCELED } as any),
+    ).rejects.toThrow(ConflictException);
+
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+    expect(inventory.restoreCanceledOrder).not.toHaveBeenCalled();
+  });
+
+  it('should NOT restore stock twice under concurrent cancellation attempts (race condition guard)', async () => {
+    tx.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.NEW,
+      items: [{ productId: 'product-1', quantity: 2 }],
+    });
+    tx.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.updateStatus('order-1', { status: OrderStatus.CANCELED } as any),
+    ).rejects.toThrow(ConflictException);
+
+    expect(inventory.restoreCanceledOrder).not.toHaveBeenCalled();
+  });
+
+  it('should throw NotFoundException if order does not exist', async () => {
+    tx.order.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus('non-existent', { status: OrderStatus.CANCELED } as any),
+    ).rejects.toThrow();
   });
 });
