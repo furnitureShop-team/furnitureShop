@@ -6,6 +6,8 @@ import {
   maskName,
   maskPhone,
 } from '../common/utils/pii.util.js';
+import { AdminOrderResponseDto } from "./dto/admin-order-response.dto.js";
+import { ORDER_STATUS_TRANSITIONS } from "./order-status.policy.js";
 
 export type OrderWithItems = Prisma.OrderGetPayload<{
   include: { items: true };
@@ -58,5 +60,48 @@ export function toPublicOrderResponse(
     },
     comment: isOwner ? order.comment : null,
     userId: isOwner ? order.userId : null,
+  };
+}
+
+export type OrderWithProductAndUser = Prisma.OrderGetPayload<{
+  include: {
+    items: { include: { product: true } };
+    user: { select: { email: true; username: true } };
+  };
+}>;
+
+export function toAdminOrderResponse(
+  order: OrderWithProductAndUser | OrderWithProduct,
+): AdminOrderResponseDto {
+  return {
+    id: order.id,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    deliveryMethod: order.deliveryMethod,
+    userId: order.userId,
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    customerEmail: order.customerEmail,
+    userType: order.userType,
+    companyName: order.companyName,
+    inn: order.inn,
+    okpo: order.okpo,
+    deliveryAddress: order.deliveryAddress,
+    comment: order.comment,
+    totalAmount: order.totalAmount.toString(),
+    deliveryFee: order.deliveryFee.toString(),
+    currency: order.currency,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    items: order.items.map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      productName: item.productName,
+      productSlug: item.productSlug,
+      unitPrice: item.unitPrice.toString(),
+      quantity: item.quantity,
+    })),
+
+    availableTransitions: ORDER_STATUS_TRANSITIONS[order.status] ?? [],
   };
 }
