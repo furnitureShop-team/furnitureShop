@@ -1,13 +1,26 @@
 "use client";
 
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import {
   createAdminBanner,
   getAdminBanners,
   updateAdminBanner,
+  uploadAdminBannerImage,
   deleteAdminBanner,
   type AdminBanner
 } from "@/lib/adminBannersApi";
+
+const toDateTimeLocal = (value: string | null): string => {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  const localDate = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60_000,
+  );
+
+  return localDate.toISOString().slice(0, 16);
+};
 
 export default function AdminBannersPage() {
   const [banners, setBanners] = useState<AdminBanner[]>([]);
@@ -17,10 +30,16 @@ export default function AdminBannersPage() {
   const [success, setSuccess] = useState("");
   const [title, setTitle] = useState("");
   const [image, setImage] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [alt, setAlt] = useState("");
   const [link, setLink] = useState("");
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
 
@@ -56,24 +75,49 @@ export default function AdminBannersPage() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
+    };
+  }, [imagePreviewUrl]);
+
+  const clearSelectedImage = () => {
+    setImageFile(null);
+    setImagePreviewUrl(null);
+
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
+  };
+
   const resetForm = () => {
     setEditingBannerId(null);
     setTitle("");
     setImage("");
+    clearSelectedImage();
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setAlt("");
     setLink("");
     setSortOrder(0);
     setIsActive(true);
+    setStartsAt("");
+    setEndsAt("");
   };
 
   const handleEdit = (banner: AdminBanner) => {
     setEditingBannerId(banner.id);
     setTitle(banner.title);
     setImage(banner.image);
+    clearSelectedImage();
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setAlt(banner.alt ?? "");
     setLink(banner.link ?? "");
     setSortOrder(banner.sortOrder);
     setIsActive(banner.isActive);
+    setStartsAt(toDateTimeLocal(banner.startsAt));
+    setEndsAt(toDateTimeLocal(banner.endsAt));
     setError("");
     setSuccess("");
 
@@ -94,6 +138,20 @@ export default function AdminBannersPage() {
   ) => {
     e.preventDefault();
 
+    if (!editingBannerId && !imageFile) {
+      setError("Banner image is required.");
+      return;
+    }
+
+    if (
+      startsAt &&
+      endsAt &&
+      new Date(endsAt) <= new Date(startsAt)
+    ) {
+      setError("End date must be later than start date.");
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setError("");
@@ -101,28 +159,41 @@ export default function AdminBannersPage() {
 
       const payload = {
         title,
-        image,
         alt: alt || undefined,
         link: link || undefined,
         isActive,
         sortOrder,
+        startsAt: startsAt
+          ? new Date(startsAt).toISOString()
+          : null,
+        endsAt: endsAt
+          ? new Date(endsAt).toISOString()
+          : null,
       };
 
       const wasEditing = editingBannerId !== null;
 
       if (editingBannerId) {
-        await updateAdminBanner(
-          editingBannerId,
-          payload,
-        );
+        await updateAdminBanner(editingBannerId, payload);
+
+        if (imageFile) {
+          await uploadAdminBannerImage(
+            editingBannerId,
+            imageFile,
+          );
+        }
       } else {
-        await createAdminBanner(payload);
+        if (!imageFile) return;
+
+        await createAdminBanner(payload, imageFile);
       }
 
       const updatedBanners = await getAdminBanners();
 
       setBanners(updatedBanners);
-      setSuccess(wasEditing
+
+      setSuccess(
+        wasEditing
           ? "Banner updated successfully."
           : "Banner created successfully.",
       );
@@ -130,7 +201,6 @@ export default function AdminBannersPage() {
       resetForm();
     } catch (error) {
       console.error("Failed to save banner:", error);
-
       setError("Failed to save banner.");
     } finally {
       setIsSubmitting(false);
@@ -172,8 +242,8 @@ export default function AdminBannersPage() {
       );
 
       setSuccess(`Banner ${ updatedBanner.isActive
-            ? "activated"
-            : "deactivated"
+          ? "activated"
+          : "deactivated"
         } successfully.`,
       );
     } catch (error) {
@@ -204,7 +274,7 @@ export default function AdminBannersPage() {
 
       setBanners((currentBanners) =>
         currentBanners.filter((currentBanner) =>
-            currentBanner.id !== banner.id,
+          currentBanner.id !== banner.id,
         ),
       );
 
@@ -267,23 +337,102 @@ export default function AdminBannersPage() {
 
           <div>
             <label
-              htmlFor="banner-image"
+              htmlFor="banner-image-file"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Image URL
+              Banner image
             </label>
 
             <input
-              id="banner-image"
-              name="image"
-              value={image}
-              onChange={(event) =>
-                setImage(event.target.value)
-              }
-              required
-              placeholder="http://localhost:3001/static/demo/banner.webp"
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
+              ref={imageInputRef}
+              id="banner-image-file"
+              name="imageFile"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              required={!editingBannerId}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+
+                if (!file) {
+                  clearSelectedImage();
+                  return;
+                }
+
+                const allowedTypes = [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp",
+                  "image/avif",
+                ];
+
+                if (!allowedTypes.includes(file.type)) {
+                  setError("Only JPEG, PNG, WebP and AVIF images are allowed.");
+                  clearSelectedImage();
+                  return;
+                }
+
+                if (file.size > 5 * 1024 * 1024) {
+                  setError("Image must be smaller than 5 MB.");
+                  clearSelectedImage();
+                  return;
+                }
+
+                setError("");
+                setImageFile(file);
+                setImagePreviewUrl(URL.createObjectURL(file));
+              }}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-700 file:mr-4 file:rounded-lg file:border-0 file:bg-gray-100 file:px-4 file:py-2"
             />
+
+            <p className="mt-2 text-xs text-gray-500">
+              JPEG, PNG, WebP or AVIF. Maximum size: 5 MB.
+            </p>
+
+            {imageFile && imagePreviewUrl && (
+              <div className="mt-4 rounded-xl border border-gray-200 p-4">
+                <p className="mb-3 text-sm font-semibold text-gray-800">
+                  Image preview
+                </p>
+
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imagePreviewUrl}
+                  alt={alt || title || "Banner preview"}
+                  className="h-44 w-full rounded-lg bg-gray-100 object-contain"
+                />
+
+                <p className="mt-3 break-all text-sm font-medium text-gray-800">
+                  {imageFile.name}
+                </p>
+
+                <p className="mt-1 text-xs text-gray-500">
+                  Size: {(imageFile.size / 1024 / 1024).toFixed(2)} MB
+                </p>
+
+                <button
+                  type="button"
+                  onClick={clearSelectedImage}
+                  className="mt-3 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                >
+                  Remove selected image
+                </button>
+              </div>
+            )}
+
+            {editingBannerId && image && !imagePreviewUrl && (
+              <div className="mt-4 rounded-xl border border-gray-200 p-4">
+                <p className="mb-3 text-sm font-medium text-gray-700">
+                  Current image
+                </p>
+
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image}
+                  alt={alt || title || "Current banner"}
+                  className="h-44 w-full rounded-lg bg-gray-100 object-contain"
+                />
+              </div>
+            )}
           </div>
 
           <div>
@@ -323,6 +472,51 @@ export default function AdminBannersPage() {
               placeholder="/catalog"
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="banner-starts-at"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              Start date and time
+            </label>
+
+            <input
+              id="banner-starts-at"
+              name="startsAt"
+              type="datetime-local"
+              value={startsAt}
+              onChange={(event) => setStartsAt(event.target.value)}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
+
+            <p className="mt-1 text-xs text-gray-500">
+              Leave empty to display immediately.
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="banner-ends-at"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              End date and time
+            </label>
+
+            <input
+              id="banner-ends-at"
+              name="endsAt"
+              type="datetime-local"
+              value={endsAt}
+              min={startsAt || undefined}
+              onChange={(event) => setEndsAt(event.target.value)}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
+
+            <p className="mt-1 text-xs text-gray-500">
+              Leave empty for no expiration.
+            </p>
           </div>
 
           <div>

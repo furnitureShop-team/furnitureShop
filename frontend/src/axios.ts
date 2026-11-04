@@ -3,9 +3,6 @@ import { useAuthStore } from "@/store/useAuthStore";
 
 const axiosApi = axios.create({
   baseURL: "/api",
-  headers: {
-    "Content-Type": "application/json",
-  },
   withCredentials: true,
 });
 

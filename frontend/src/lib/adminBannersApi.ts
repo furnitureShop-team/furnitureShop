@@ -16,11 +16,12 @@ export interface AdminBanner {
 
 export interface CreateBannerPayload {
   title: string;
-  image: string;
   alt?: string;
   link?: string;
   isActive?: boolean;
   sortOrder?: number;
+  startsAt?: string | null;
+  endsAt?: string | null;
 }
 
 export const getAdminBanners = async () => {
@@ -30,11 +31,66 @@ export const getAdminBanners = async () => {
   return response.data;
 };
 
+export async function uploadAdminBannerImage(
+  id: string,
+  file: File,
+): Promise<AdminBanner> {
+  const formData = new FormData();
+
+  formData.append("image", file);
+
+  const { data } = await axiosApi.post<AdminBanner>(`/banners/${id}/image`, formData);
+
+  return data;
+}
+
 export const createAdminBanner = async (
   payload: CreateBannerPayload,
+  image: File,
 ) => {
+  const formData = new FormData();
+
+  formData.append("title", payload.title);
+  formData.append("image", image);
+
+  if (payload.alt) {
+    formData.append("alt", payload.alt);
+  }
+
+  if (payload.link) {
+    formData.append("link", payload.link);
+  }
+
+  if (payload.isActive !== undefined) {
+    formData.append(
+      "isActive",
+      String(payload.isActive),
+    );
+  }
+
+  if (payload.sortOrder !== undefined) {
+    formData.append(
+      "sortOrder",
+      String(payload.sortOrder),
+    );
+  }
+
+  if (payload.startsAt) {
+    formData.append(
+      "startsAt",
+      payload.startsAt,
+    );
+  }
+
+  if (payload.endsAt) {
+    formData.append(
+      "endsAt",
+      payload.endsAt,
+    );
+  }
+
   const response =
-    await axiosApi.post<AdminBanner>("/banners", payload);
+    await axiosApi.post<AdminBanner>("/banners", formData);
 
   return response.data;
 };
