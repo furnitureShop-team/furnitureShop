@@ -4,7 +4,7 @@ import {
   Get,
   Param,
   Patch,
-  Post,
+  Post, Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +18,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard.js';
 import type { AuthRequest } from '../auth/types/auth-request.type.js';
+import { GetOrdersQueryDto } from "./dto/get-orders-query.dto.js";
 
 @Controller('orders')
 export class OrdersController {
@@ -39,8 +40,8 @@ export class OrdersController {
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.MANAGER, Role.ADMIN)
-  findAll() {
-    return this.ordersService.findAll();
+  findAll(@Query() query: GetOrdersQueryDto) {
+    return this.ordersService.findAll(query);
   }
 
   @Get(':id/confirmation')

@@ -183,6 +183,25 @@ export class ProductsService {
     });
   }
 
+  async restore(id: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+    });
+
+    if (!product) {
+      throw new ResourceNotFoundException('Product', id);
+    }
+
+    if (product.isActive) {
+      return product;
+    }
+
+    return this.prisma.product.update({
+      where: { id },
+      data: { isActive: true },
+    });
+  }
+
   async addImage(productId: string, url: string) {
     const product = await this.prisma.product.findUnique({
       where: { id: productId },

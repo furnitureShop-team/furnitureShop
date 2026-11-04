@@ -18,6 +18,7 @@ function createDependencies() {
           slug: 'chair',
           price: new Prisma.Decimal('0.10'),
           stock: 5,
+          isActive: true,
           inventoryManaged: false,
         },
         {
@@ -26,6 +27,7 @@ function createDependencies() {
           slug: 'table',
           price: new Prisma.Decimal('0.20'),
           stock: 5,
+          isActive: true,
           inventoryManaged: false,
         },
       ]),
