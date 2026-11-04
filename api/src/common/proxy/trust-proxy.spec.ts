@@ -25,7 +25,6 @@ describe('Trusted Proxy Client IP Detection (Task-116 / B-20)', () => {
     }).compile();
 
     const nestApp = moduleRef.createNestApplication<NestExpressApplication>();
-    // Настраиваем 1 доверенный хоп перед приложением (Next.js)
     nestApp.set('trust proxy', 1);
     await nestApp.init();
     app = nestApp;
