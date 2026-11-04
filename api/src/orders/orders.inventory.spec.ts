@@ -117,7 +117,7 @@ describe('OrdersService warehouse inventory integration', () => {
         },
       ]);
 
-      expect(
+      await expect(
         service.create({
           customerName: 'Customer',
           customerPhone: '123',
