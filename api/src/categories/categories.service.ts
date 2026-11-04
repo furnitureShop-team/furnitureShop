@@ -1,9 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
@@ -89,7 +85,7 @@ export class CategoriesService {
 
     if (dto.parentId !== undefined) {
       if (dto.parentId === id) {
-        throw new ConflictException('Category cannot be its own parent');
+        throw new BadRequestException('Category cannot be its own parent');
       }
 
       if (dto.parentId !== null) {
@@ -102,6 +98,7 @@ export class CategoriesService {
         }
 
         const isDescendant = await this.isDescendantOf(dto.parentId, id);
+
         if (isDescendant) {
           throw new BadRequestException(
             'Cannot set a descendant category as parent (cyclic dependency detected)',

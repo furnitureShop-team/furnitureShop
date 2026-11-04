@@ -9,6 +9,8 @@ import {
   deleteAdminBanner,
   type AdminBanner
 } from "@/lib/adminBannersApi";
+import { useTranslations } from "next-intl";
+import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 
 const toDateTimeLocal = (value: string | null): string => {
   if (!value) return "";
@@ -42,6 +44,8 @@ export default function AdminBannersPage() {
   const [endsAt, setEndsAt] = useState("");
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
+
+  const accessT = useTranslations("CatalogAccess");
 
   useEffect(() => {
     let isCancelled = false;
@@ -199,9 +203,20 @@ export default function AdminBannersPage() {
       );
 
       resetForm();
-    } catch (error) {
-      console.error("Failed to save banner:", error);
-      setError("Failed to save banner.");
+    } catch (requestError) {
+      console.error(
+        "Failed to save banner:",
+        requestError,
+      );
+
+      setSuccess("");
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          "Failed to save banner.",
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -246,10 +261,20 @@ export default function AdminBannersPage() {
           : "deactivated"
         } successfully.`,
       );
-    } catch (error) {
-      console.error("Failed to update banner status:", error);
+    } catch (requestError) {
+      console.error(
+        "Failed to update banner status:",
+        requestError,
+      );
 
-      setError("Failed to update banner status.");
+      setSuccess("");
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          "Failed to update banner status.",
+        ),
+      );
     } finally {
       setUpdatingBannerId(null);
     }
@@ -283,10 +308,20 @@ export default function AdminBannersPage() {
       }
 
       setSuccess("Banner deleted successfully.");
-    } catch (error) {
-      console.error("Failed to delete banner:", error);
+    } catch (requestError) {
+      console.error(
+        "Failed to delete banner:",
+        requestError,
+      );
 
-      setError("Failed to delete banner.");
+      setSuccess("");
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          "Failed to delete banner.",
+        ),
+      );
     }
   };
 
@@ -565,7 +600,7 @@ export default function AdminBannersPage() {
         </div>
 
         {error && (
-          <p className="mt-4 text-sm text-red-600">
+          <p role="alert" className="mt-4 text-sm text-red-600">
             {error}
           </p>
         )}

@@ -9,6 +9,8 @@ import {
   getAdminCategories,
   updateAdminCategory
 } from "@/lib/adminCategoriesApi";
+import { useTranslations } from "next-intl";
+import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 
 interface CategoryRowProps {
   category: AdminCategory;
@@ -96,6 +98,8 @@ export default function AdminCategoriesPage() {
   const [parentId, setParentId] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
 
+  const accessT = useTranslations("CatalogAccess");
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -165,14 +169,19 @@ export default function AdminCategoriesPage() {
       setCategories(updatedCategories);
 
       setSuccess("Category deleted successfully.");
-    } catch (error) {
+    } catch (requestError) {
       console.error(
         "Failed to delete category:",
-        error,
+        requestError,
       );
 
+      setSuccess("");
       setError(
-        "Failed to delete category. It may contain products or child categories.",
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          "Failed to delete category. It may contain products or child categories.",
+        ),
       );
     }
   };
@@ -220,14 +229,19 @@ export default function AdminCategoriesPage() {
       const updatedCategories = await getAdminCategories();
 
       setCategories(updatedCategories);
-    } catch (error) {
+    } catch (requestError) {
       console.error(
-        "Failed to create category:",
-        error,
+        "Failed to save category:",
+        requestError,
       );
 
+      setSuccess("");
       setError(
-        "Failed to create category.",
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          "Failed to save category.",
+        ),
       );
     } finally {
       setIsSubmitting(false);
@@ -385,7 +399,7 @@ export default function AdminCategoriesPage() {
         </div>
 
         {error && (
-          <p className="mt-4 text-sm text-red-600">
+          <p role="alert" className="mt-4 text-sm text-red-600">
             {error}
           </p>
         )}

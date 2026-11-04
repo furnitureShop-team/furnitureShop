@@ -8,12 +8,28 @@ import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { getCorsOrigins } from './cors/cors.config.js';
 
+function parseTrustProxy(value: string | undefined): boolean | number | string {
+  if (value === undefined || value === '') {
+    return 1;
+  }
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  const parsedNumber = Number(value);
+  if (!Number.isNaN(parsedNumber)) {
+    return parsedNumber;
+  }
+  return value;
+}
+
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
 
   const corsOrigins = getCorsOrigins();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+  app.set('trust proxy', trustProxy);
 
   app.useStaticAssets(join(process.cwd(), 'public'), {
     prefix: '/static/',

@@ -4,19 +4,19 @@ import { CreateOrderDto } from './dto/create-order.dto.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { PublicOrderResponseDto } from './dto/public-order-response.dto.js';
-import { OrderWithProduct, toPublicOrderResponse } from './orders.mapper.js';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { toAdminOrderResponse, toPublicOrderResponse } from './orders.mapper.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { canTransition } from "./order-status.policy.js";
+import { GetOrdersQueryDto } from "./dto/get-orders-query.dto.js";
+import { AdminOrderResponseDto } from "./dto/admin-order-response.dto.js";
 
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
-    @Optional()
-    private readonly inventoryService: InventoryService = new InventoryService(
-      prisma,
-    ),
+    private readonly inventoryService: InventoryService,
   ) {}
 
   async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
@@ -54,8 +54,14 @@ export class OrdersService {
       );
 
       for (const item of dto.items) {
-        if (!productsMap.has(item.productId)) {
+        const product = productsMap.get(item.productId);
+        if (!product) {
           throw new ResourceNotFoundException('Product', item.productId);
+        }
+        if (!product.isActive) {
+          throw new BadRequestException(
+            `Product "${product.name}" is inactive or removed and cannot be ordered`,
+          );
         }
       }
 
@@ -126,19 +132,55 @@ export class OrdersService {
     });
   }
 
-  findAll() {
-    return this.prisma.order.findMany({
-      include: {
-        items: {
-          include: {
-            product: true,
-          },
+  async findAll(query: GetOrdersQueryDto) {
+    const { search, status, startDate, endDate, page = 1, limit = 20 } = query;
+
+    const where: Prisma.OrderWhereInput = {};
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (startDate || endDate) {
+      where.createdAt = {
+        gte: startDate ? new Date(startDate) : undefined,
+        lte: endDate ? new Date(new Date(endDate).setHours(23, 59, 59, 999)) : undefined,
+      };
+    }
+
+    if (search) {
+      where.OR = [
+        { customerName: { contains: search, mode: 'insensitive' } },
+        { customerPhone: { contains: search, mode: 'insensitive' } },
+        { id: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: {
+          items: { include: { product: true } },
+          user: { select: { email: true, username: true } },
         },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      items: items.map((item) => toAdminOrderResponse(item)),
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    };
   }
 
   findMine(userId: string) {
@@ -168,20 +210,23 @@ export class OrdersService {
   async findOne(
     id: string,
     user?: { id: string; role: Role },
-  ): Promise<OrderWithProduct | PublicOrderResponseDto> {
+  ): Promise<AdminOrderResponseDto | PublicOrderResponseDto> {
     const isStaff = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
 
     if (isStaff) {
       const order = await this.prisma.order.findUnique({
         where: { id },
-        include: { items: { include: { product: true } } },
+        include: {
+          items: { include: { product: true } },
+          user: { select: { email: true, username: true } },
+        },
       });
 
       if (!order) {
         throw new ResourceNotFoundException('Order', id);
       }
 
-      return order;
+      return toAdminOrderResponse(order);
     }
 
     const order = await this.prisma.order.findUnique({
@@ -225,68 +270,65 @@ export class OrdersService {
   }
 
   async updateStatus(id: string, dto: UpdateOrderStatusDto, actorId?: string) {
-    const existingOrder = await this.prisma.order.findUnique({
-      where: { id },
-      include: {
-        items: true,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existingOrder = await tx.order.findUnique({
+        where: { id },
+        include: { items: true },
+      });
 
-    if (!existingOrder) {
-      throw new ResourceNotFoundException('Order', id);
-    }
+      if (!existingOrder) {
+        throw new ResourceNotFoundException('Order', id);
+      }
 
-    if (
-      dto.status === OrderStatus.CANCELED &&
-      existingOrder.status !== OrderStatus.CANCELED
-    ) {
-      return this.prisma.$transaction(async (tx) => {
-        const updated = await tx.order.updateMany({
-          where: { id, status: existingOrder.status },
-          data: { status: dto.status },
-        });
-        if (updated.count !== 1) {
-          throw new BadRequestException(
-            'Order status changed during cancellation; retry',
-          );
-        }
+      if (!canTransition(existingOrder.status, dto.status)) {
+        throw new ConflictException(
+          `Invalid status transition from ${existingOrder.status} to ${dto.status}`,
+        );
+      }
+
+      const updated = await tx.order.updateMany({
+        where: {
+          id,
+          status: existingOrder.status,
+        },
+        data: { status: dto.status },
+      });
+
+      if (updated.count === 0) {
+        throw new ConflictException(
+          'Order status was changed by another process. Please refresh and try again.',
+        );
+      }
+
+      if (dto.status === OrderStatus.CANCELED) {
         await this.inventoryService.restoreCanceledOrder(
           tx,
           id,
           existingOrder.items,
           actorId,
         );
-
-        return tx.order.findUnique({
-          where: { id },
-        });
-      });
-    }
-
-    if (
-      dto.status === OrderStatus.DELIVERED &&
-      existingOrder.status !== OrderStatus.DELIVERED
-    ) {
-      return this.prisma.$transaction(async (tx) => {
-        const order = await tx.order.update({
-          where: { id },
-          data: { status: dto.status },
-        });
+      } else if (dto.status === OrderStatus.DELIVERED) {
         await this.inventoryService.sellReservedOrderUnits(
           tx,
           id,
           existingOrder.items,
           actorId,
         );
-        return order;
-      });
-    }
+      }
 
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        status: dto.status,
-      },
+      const updatedOrder = await tx.order.findUnique({
+        where: { id },
+        include: {
+          items: { include: { product: true } },
+          user: { select: { email: true, username: true } },
+        },
+      });
+
+      if (!updatedOrder) {
+        throw new ResourceNotFoundException('Order', id);
+      }
+
+      return toAdminOrderResponse(updatedOrder);
     });
   }
 }
