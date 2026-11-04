@@ -1,9 +1,9 @@
-import { OrderStatus, Prisma, Role } from '@prisma/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
-import { InventoryService } from '../inventory/inventory.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersService } from './orders.service.js';
+import { OrderStatus, Prisma, Role } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { InventoryService } from '../inventory/inventory.service.js';
 
 describe('OrdersService warehouse inventory integration', () => {
   let service: OrdersService;
@@ -47,6 +47,7 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        isActive: true,
         inventoryManaged: true,
       },
     ]);
@@ -84,6 +85,7 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        isActive: true,
         inventoryManaged: false,
       },
     ]);
@@ -98,6 +100,61 @@ describe('OrdersService warehouse inventory integration', () => {
     } as any);
 
     expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+    expect(tx.product.updateMany).toHaveBeenCalledOnce();
+  });
+
+  it.each(['inactive', 'soft-deleted'])(
+    'rejects %s products before creating an order or changing stock',
+    async () => {
+      tx.product.findMany.mockResolvedValue([
+        {
+          id: 'product-1',
+          name: 'Chair',
+          slug: 'chair',
+          price: new Prisma.Decimal(10),
+          isActive: false,
+          inventoryManaged: false,
+        },
+      ]);
+
+      expect(
+        service.create({
+          customerName: 'Customer',
+          customerPhone: '123',
+          paymentMethod: 'CASH_ON_DELIVERY',
+          deliveryMethod: 'PICKUP',
+          items: [{ productId: 'product-1', quantity: 1 }],
+        } as any),
+      ).rejects.toThrow('inactive or removed and cannot be ordered');
+
+      expect(tx.order.create).not.toHaveBeenCalled();
+      expect(tx.product.updateMany).not.toHaveBeenCalled();
+      expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows an order after a soft-deleted product has been restored', async () => {
+    tx.product.findMany.mockResolvedValue([
+      {
+        id: 'product-1',
+        name: 'Chair',
+        slug: 'chair',
+        price: new Prisma.Decimal(10),
+        isActive: true,
+        inventoryManaged: false,
+      },
+    ]);
+    tx.order.create.mockResolvedValue({ id: 'order-1' });
+
+    await service.create({
+      customerName: 'Customer',
+      customerPhone: '123',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      deliveryMethod: 'PICKUP',
+      items: [{ productId: 'product-1', quantity: 1 }],
+    } as any);
+
+    expect(tx.order.create).toHaveBeenCalledOnce();
     expect(tx.product.updateMany).toHaveBeenCalledOnce();
   });
 
