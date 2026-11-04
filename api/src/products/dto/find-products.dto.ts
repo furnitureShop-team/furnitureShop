@@ -1,9 +1,30 @@
-import { IsBooleanString, IsOptional, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsBooleanString,
+  IsOptional,
+  IsString,
+  ValidateIf,
+} from 'class-validator';
 
 export class FindProductsDto {
-  @IsOptional()
-  @IsBooleanString({ message: 'sale must be a boolean string' })
-  sale?: string;
+  @Transform(
+    ({ value }) => {
+      if (value === 'true' || value === '1') {
+        return true;
+      }
+
+      if (value === 'false' || value === '0') {
+        return false;
+      }
+
+      return value;
+    },
+    { toClassOnly: true },
+  )
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean({ message: 'sale must be one of: true, false, 1, 0' })
+  sale?: boolean;
 
   @IsOptional()
   @IsBooleanString({ message: 'new must be a boolean string' })

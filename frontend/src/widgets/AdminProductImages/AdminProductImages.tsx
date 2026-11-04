@@ -10,6 +10,7 @@ import {
   uploadAdminProductImage,
   type AdminProductImage,
 } from "@/lib/adminProductsApi";
+import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 
 interface AdminProductImagesProps {
   productId: string;
@@ -20,6 +21,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 export default function AdminProductImages({ productId, initialImages }: AdminProductImagesProps) {
   const t = useTranslations("AdminProductImages");
+  const accessT = useTranslations("CatalogAccess");
 
   const [images, setImages] = useState( [...initialImages].sort(
       (a, b) => a.sortOrder - b.sortOrder),
@@ -80,8 +82,14 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
 
       await refreshImages();
       setFile(null);
-    } catch {
-      setError(t("uploadError"));
+    } catch (requestError) {
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("uploadError"),
+        ),
+      );
     } finally {
       setIsUploading(false);
     }
@@ -120,8 +128,14 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
       );
 
       await refreshImages();
-    } catch {
-      setError(t("saveError"));
+    } catch (requestError) {
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("saveError"),
+        ),
+      );
     } finally {
       setSavingId(null);
     }
@@ -143,8 +157,14 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
       );
 
       await refreshImages();
-    } catch {
-      setError(t("saveError"));
+    } catch (requestError) {
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("saveError"),
+        ),
+      );
     } finally {
       setSavingId(null);
     }
@@ -167,8 +187,14 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
       );
 
       await refreshImages();
-    } catch {
-      setError(t("deleteError"));
+    } catch (requestError) {
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("deleteError"),
+        ),
+      );
     } finally {
       setDeletingId(null);
     }

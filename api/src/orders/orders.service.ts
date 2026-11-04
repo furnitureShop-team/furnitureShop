@@ -1,22 +1,20 @@
+import { canTransition } from "./order-status.policy.js";
 import { OrderStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { PublicOrderResponseDto } from './dto/public-order-response.dto.js';
 import { OrderWithProduct, toPublicOrderResponse } from './orders.mapper.js';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
-    @Optional()
-    private readonly inventoryService: InventoryService = new InventoryService(
-      prisma,
-    ),
+    private readonly inventoryService: InventoryService,
   ) {}
 
   async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
@@ -54,8 +52,14 @@ export class OrdersService {
       );
 
       for (const item of dto.items) {
-        if (!productsMap.has(item.productId)) {
+        const product = productsMap.get(item.productId);
+        if (!product) {
           throw new ResourceNotFoundException('Product', item.productId);
+        }
+        if (!product.isActive) {
+          throw new BadRequestException(
+            `Product "${product.name}" is inactive or removed and cannot be ordered`,
+          );
         }
       }
 
@@ -225,68 +229,56 @@ export class OrdersService {
   }
 
   async updateStatus(id: string, dto: UpdateOrderStatusDto, actorId?: string) {
-    const existingOrder = await this.prisma.order.findUnique({
-      where: { id },
-      include: {
-        items: true,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existingOrder = await tx.order.findUnique({
+        where: { id },
+        include: { items: true },
+      });
 
-    if (!existingOrder) {
-      throw new ResourceNotFoundException('Order', id);
-    }
+      if (!existingOrder) {
+        throw new ResourceNotFoundException('Order', id);
+      }
 
-    if (
-      dto.status === OrderStatus.CANCELED &&
-      existingOrder.status !== OrderStatus.CANCELED
-    ) {
-      return this.prisma.$transaction(async (tx) => {
-        const updated = await tx.order.updateMany({
-          where: { id, status: existingOrder.status },
-          data: { status: dto.status },
-        });
-        if (updated.count !== 1) {
-          throw new BadRequestException(
-            'Order status changed during cancellation; retry',
-          );
-        }
+      if (!canTransition(existingOrder.status, dto.status)) {
+        throw new ConflictException(
+          `Invalid status transition from ${existingOrder.status} to ${dto.status}`,
+        );
+      }
+
+      const updated = await tx.order.updateMany({
+        where: {
+          id,
+          status: existingOrder.status,
+        },
+        data: { status: dto.status },
+      });
+
+      if (updated.count === 0) {
+        throw new ConflictException(
+          'Order status was changed by another process. Please refresh and try again.',
+        );
+      }
+
+      if (dto.status === OrderStatus.CANCELED) {
         await this.inventoryService.restoreCanceledOrder(
           tx,
           id,
           existingOrder.items,
           actorId,
         );
-
-        return tx.order.findUnique({
-          where: { id },
-        });
-      });
-    }
-
-    if (
-      dto.status === OrderStatus.DELIVERED &&
-      existingOrder.status !== OrderStatus.DELIVERED
-    ) {
-      return this.prisma.$transaction(async (tx) => {
-        const order = await tx.order.update({
-          where: { id },
-          data: { status: dto.status },
-        });
+      } else if (dto.status === OrderStatus.DELIVERED) {
         await this.inventoryService.sellReservedOrderUnits(
           tx,
           id,
           existingOrder.items,
           actorId,
         );
-        return order;
-      });
-    }
+      }
 
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        status: dto.status,
-      },
+      return tx.order.findUnique({
+        where: { id },
+        include: { items: { include: { product: true } } }
+      });
     });
   }
 }

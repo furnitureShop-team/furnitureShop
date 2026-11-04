@@ -46,6 +46,8 @@ export default function CartPage() {
     deliveryMethod: "COURIER" as DeliveryMethod,
   });
 
+  const focusClass = "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+
   useEffect(() => {
     if (hydrated) {
       void refreshCart();
@@ -122,7 +124,7 @@ export default function CartPage() {
 
         <button
           onClick={() => void refreshCart()}
-          className="bg-brand hover:bg-brand-hover px-6 py-3 rounded-xl"
+          className={`bg-brand hover:bg-brand-hover px-6 py-3 rounded-xl ${focusClass}`}
         >
           {t("retry")}
         </button>
@@ -171,7 +173,7 @@ export default function CartPage() {
         role="tab"
         aria-selected={activeSection === "cart"}
         onClick={() => setActiveSection("cart")}
-        className={`px-4 py-3 text-sm font-semibold border-b-2 transition ${activeSection === "cart" ? "border-brand text-charcoal" : "border-transparent text-gray-500 hover:text-charcoal"}`}
+        className={`px-4 py-3 text-sm font-semibold border-b-2 transition ${focusClass} ${activeSection === "cart" ? "border-brand text-charcoal" : "border-transparent text-gray-500 hover:text-charcoal"}`}
       >
         {t("cartTab")}
       </button>
@@ -187,7 +189,7 @@ export default function CartPage() {
             setActiveSection("orders");
           }
         }}
-        className={`px-4 py-3 text-sm font-semibold border-b-2 transition ${activeSection === "orders" ? "border-brand text-charcoal" : "border-transparent text-gray-500 hover:text-charcoal"}`}
+        className={`px-4 py-3 text-sm font-semibold border-b-2 transition ${focusClass} ${activeSection === "orders" ? "border-brand text-charcoal" : "border-transparent text-gray-500 hover:text-charcoal"}`}
       >
         {t("ordersTab")}
       </button>
@@ -196,7 +198,7 @@ export default function CartPage() {
 
   if (activeSection === "orders" && user) {
     return (
-      <main className="bg-bone min-h-screen py-10">
+      <div className="bg-bone min-h-screen py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-3xl font-bold text-charcoal mb-6">{ordersT("title")}</h1>
           {sectionTabs}
@@ -205,7 +207,7 @@ export default function CartPage() {
           ) : ordersError ? (
             <div className="py-12 text-center">
               <p role="alert" className="mb-4 text-red-600">{ordersT("error")}</p>
-              <button onClick={() => void loadMyOrders()} className="rounded-xl bg-brand px-5 py-3 font-semibold text-charcoal">{ordersT("retry")}</button>
+              <button onClick={() => void loadMyOrders()} className={`rounded-xl bg-brand px-5 py-3 font-semibold text-charcoal ${focusClass}`}>{ordersT("retry")}</button>
             </div>
           ) : myOrders.length === 0 ? (
             <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-sm">
@@ -216,42 +218,42 @@ export default function CartPage() {
               {myOrders.map((order) => {
                 const total = getFiniteOrderAmount(order.totalAmount);
                 return (
-                <article key={order.id} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
-                    <div>
-                      <p className="font-semibold text-charcoal">{ordersT("orderNumber", { id: order.id })}</p>
-                      <p className="mt-1 text-sm text-gray-500">
-                        {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.createdAt))}
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-brand/20 px-3 py-1 text-sm font-semibold text-charcoal">
+                  <article key={order.id} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                      <div>
+                        <p className="font-semibold text-charcoal">{ordersT("orderNumber", { id: order.id })}</p>
+                        <p className="mt-1 text-sm text-gray-500">
+                          {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.createdAt))}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-brand/20 px-3 py-1 text-sm font-semibold text-charcoal">
                       {statusLabels[order.status]}
                     </span>
-                  </div>
-                  <ul className="space-y-2 py-4 text-sm text-gray-600">
-                    {order.items.map((item) => {
-                      const lineTotal = getOrderLineTotal(item);
-                      return (
-                        <li key={`${order.id}-${item.productSlug}`} className="flex justify-between gap-4">
-                          <span>{item.productName} × {item.quantity}</span>
-                          <span className="shrink-0">
+                    </div>
+                    <ul className="space-y-2 py-4 text-sm text-gray-600">
+                      {order.items.map((item) => {
+                        const lineTotal = getOrderLineTotal(item);
+                        return (
+                          <li key={`${order.id}-${item.productSlug}`} className="flex justify-between gap-4">
+                            <span>{item.productName} × {item.quantity}</span>
+                            <span className="shrink-0">
                             {lineTotal === null ? ordersT("priceUnavailable") : formatPrice(lineTotal)}
                           </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div className="flex justify-between border-t border-gray-100 pt-4 font-bold text-charcoal">
-                    <span>{ordersT("total")}</span>
-                    <span>{total === null ? ordersT("priceUnavailable") : formatPrice(total)}</span>
-                  </div>
-                </article>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="flex justify-between border-t border-gray-100 pt-4 font-bold text-charcoal">
+                      <span>{ordersT("total")}</span>
+                      <span>{total === null ? ordersT("priceUnavailable") : formatPrice(total)}</span>
+                    </div>
+                  </article>
                 );
               })}
             </div>
           )}
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -268,7 +270,7 @@ export default function CartPage() {
         <p className="text-gray-500 mb-8 max-w-md">{t("emptyText")}</p>
         <Link
           href="/catalog"
-          className="bg-brand hover:bg-brand-hover text-charcoal font-medium px-8 py-3.5 rounded-full transition shadow-lg"
+          className={`bg-brand hover:bg-brand-hover text-charcoal font-medium px-8 py-3.5 rounded-full transition shadow-lg ${focusClass}`}
         >
           {t("emptyCta")}
         </Link>
@@ -333,7 +335,7 @@ export default function CartPage() {
           </h1>
           <button
             onClick={clearCart}
-            className="text-xs text-red-500 hover:underline font-medium"
+            className={`text-xs text-red-500 hover:underline font-medium ${focusClass}`}
           >
             {t("clear")}
           </button>
@@ -384,7 +386,7 @@ export default function CartPage() {
                 setCheckoutError("");
                 setShowCheckoutForm(true);
               }}
-              className="w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98]"
+              className={`w-full bg-brand hover:bg-brand-hover text-charcoal font-bold py-4 rounded-2xl transition shadow-lg active:scale-[0.98] ${focusClass}`}
             >
               {t("checkout")}
             </button>
@@ -409,21 +411,43 @@ export default function CartPage() {
                 <h2 id="checkout-modal-title" className="text-2xl font-bold text-charcoal">{t("checkoutModalTitle")}</h2>
                 <p className="mt-1 text-sm text-gray-500">{t("total")}: {formatPrice(totalPrice)}</p>
               </div>
-              <button type="button" aria-label={t("closeCheckout")} disabled={isSubmitting} onClick={() => setShowCheckoutForm(false)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50">✕</button>
+              <button type="button" aria-label={t("closeCheckout")} disabled={isSubmitting} onClick={() => setShowCheckoutForm(false)} className={`rounded-full p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50 ${focusClass}`}>✕</button>
             </div>
-            {checkoutError && <p role="alert" className="mb-4 text-sm font-medium text-red-600">{checkoutError}</p>}
+            {checkoutError && <p id="checkout-error" role="alert" className="mb-4 text-sm font-medium text-red-600">{checkoutError}</p>}
             <form onSubmit={handleCheckoutSubmit} aria-busy={isSubmitting} className="space-y-4">
               <div>
                 <label htmlFor="checkout-name" className="mb-1 block text-xs font-medium text-gray-700">{t("nameLabel")}</label>
-                <input id="checkout-name" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none" placeholder={t("namePlaceholder")} />
+                <input
+                  id="checkout-name"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  aria-invalid={!!checkoutError && !formData.name.trim()}
+                  aria-describedby={checkoutError ? "checkout-error" : undefined}
+                  className={`w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${focusClass}`}
+                  placeholder={t("namePlaceholder")}
+                />
               </div>
               <div>
                 <label htmlFor="checkout-phone" className="mb-1 block text-xs font-medium text-gray-700">{t("phoneLabel")}</label>
-                <input id="checkout-phone" type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none" placeholder={t("phonePlaceholder")} />
+                <input
+                  id="checkout-phone"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  aria-invalid={!!checkoutError && !formData.phone.trim()}
+                  aria-describedby={checkoutError ? "checkout-error" : undefined}
+                  className={`w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${focusClass}`}
+                  placeholder={t("phonePlaceholder")}
+                />
               </div>
               <div>
                 <label htmlFor="checkout-delivery-method" className="mb-1 block text-xs font-medium text-gray-700">{t("deliveryMethodLabel")}</label>
-                <select id="checkout-delivery-method" value={formData.deliveryMethod} onChange={(e) => setFormData({ ...formData, deliveryMethod: e.target.value as DeliveryMethod })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none">
+                <select id="checkout-delivery-method" value={formData.deliveryMethod} onChange={(e) => setFormData({ ...formData, deliveryMethod: e.target.value as DeliveryMethod })} className={`w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${focusClass}`}>
                   <option value="COURIER">{t("courier")}</option>
                   <option value="PICKUP">{t("pickup")}</option>
                 </select>
@@ -431,12 +455,23 @@ export default function CartPage() {
               {formData.deliveryMethod === "COURIER" && (
                 <div>
                   <label htmlFor="checkout-address" className="mb-1 block text-xs font-medium text-gray-700">{t("addressLabel")} *</label>
-                  <input id="checkout-address" type="text" required value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none" placeholder={t("addressPlaceholder")} />
+                  <input
+                    id="checkout-address"
+                    type="text"
+                    required
+                    autoComplete="street-address"
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    aria-invalid={!!checkoutError && !formData.address.trim()}
+                    aria-describedby={checkoutError ? "checkout-error" : undefined}
+                    className={`w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${focusClass}`}
+                    placeholder={t("addressPlaceholder")}
+                  />
                 </div>
               )}
               <div>
                 <label htmlFor="checkout-payment-method" className="mb-1 block text-xs font-medium text-gray-700">{t("paymentMethodLabel")}</label>
-                <select id="checkout-payment-method" value={formData.paymentMethod} onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value as PaymentMethod })} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none">
+                <select id="checkout-payment-method" value={formData.paymentMethod} onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value as PaymentMethod })} className={`w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${focusClass}`}>
                   <option value="CASH_ON_DELIVERY">{t("cashOnDelivery")}</option>
                   <option value="MBANK">{t("mbank")}</option>
                   <option value="O_DENGI">{t("oDengi")}</option>
@@ -444,7 +479,7 @@ export default function CartPage() {
                   <option value="BANK_TRANSFER">{t("bankTransfer")}</option>
                 </select>
               </div>
-              <button type="submit" disabled={isSubmitting} className="w-full rounded-2xl bg-brand py-3.5 font-bold text-charcoal shadow-md transition hover:bg-brand-hover disabled:opacity-50">
+              <button type="submit" disabled={isSubmitting} className={`w-full rounded-2xl bg-brand py-3.5 font-bold text-charcoal shadow-md transition hover:bg-brand-hover disabled:opacity-50 ${focusClass}`}>
                 {isSubmitting ? t("submitting") : t("submitOrder")}
               </button>
             </form>

@@ -15,8 +15,8 @@ interface OrderConfirmationPageProps {
 }
 
 export default function OrderConfirmationPage({
-  searchParams,
-}: OrderConfirmationPageProps) {
+                                                searchParams,
+                                              }: OrderConfirmationPageProps) {
   const t = useTranslations("OrderConfirmation");
   const formatPrice = usePriceFormatter();
   const params = use(searchParams);
@@ -25,6 +25,8 @@ export default function OrderConfirmationPage({
   const [order, setOrder] = useState<PublicOrderConfirmation | null>(null);
   const [loading, setLoading] = useState<boolean>(() => Boolean(orderId));
   const [error, setError] = useState(false);
+
+  const focusClass = "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
   useEffect(() => {
     if (!orderId) {
@@ -66,7 +68,7 @@ export default function OrderConfirmationPage({
 
   if (error || !order) {
     return (
-      <main className="max-w-3xl mx-auto px-4 py-16 text-center">
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
           <div className="text-4xl mb-4">📦</div>
           <h1 className="text-2xl font-bold text-charcoal mb-2">
@@ -75,19 +77,19 @@ export default function OrderConfirmationPage({
           <p className="text-gray-500 mb-6">{t("unavailableMessage")}</p>
           <Link
             href="/catalog"
-            className="inline-block bg-brand hover:bg-brand-hover text-charcoal font-semibold px-8 py-3.5 rounded-full transition"
+            className={`inline-block bg-brand hover:bg-brand-hover text-charcoal font-semibold px-8 py-3.5 rounded-full transition ${focusClass}`}
           >
             {t("returnToCatalog")}
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
   const finalTotal = getFiniteOrderAmount(order.totalAmount);
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-16">
+    <div className="max-w-3xl mx-auto px-4 py-16">
       <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">
@@ -146,12 +148,12 @@ export default function OrderConfirmationPage({
         <div className="text-center">
           <Link
             href="/catalog"
-            className="inline-block bg-brand hover:bg-brand-hover text-charcoal font-semibold px-8 py-3.5 rounded-full transition shadow-md"
+            className={`inline-block bg-brand hover:bg-brand-hover text-charcoal font-semibold px-8 py-3.5 rounded-full transition shadow-md ${focusClass}`}
           >
             {t("continueShopping")}
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

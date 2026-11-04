@@ -3,7 +3,14 @@ import { Role } from '@prisma/client';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { OrdersService } from './orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+
+const mockInventoryService = {
+  reserveForOrder: vi.fn().mockResolvedValue(undefined),
+  restoreCanceledOrder: vi.fn().mockResolvedValue(undefined),
+  sellReservedOrderUnits: vi.fn().mockResolvedValue(undefined),
+};
 
 describe('OrdersService public confirmation', () => {
   const prisma = {
@@ -15,7 +22,10 @@ describe('OrdersService public confirmation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new OrdersService(prisma as unknown as PrismaService);
+    service = new OrdersService(
+      prisma as unknown as PrismaService,
+      mockInventoryService as unknown as InventoryService,
+    );
   });
 
   it('returns confirmation details without customer personal data', async () => {
@@ -61,9 +71,9 @@ describe('OrdersService public confirmation', () => {
   it('returns 404 for an unknown order', async () => {
     prisma.order.findUnique.mockResolvedValue(null);
 
-    await expect(service.getPublicConfirmation('missing-id')).rejects.toBeInstanceOf(
-      ResourceNotFoundException,
-    );
+    await expect(
+      service.getPublicConfirmation('missing-id'),
+    ).rejects.toBeInstanceOf(ResourceNotFoundException);
   });
 });
 
@@ -112,6 +122,7 @@ describe('PII masking', () => {
       providers: [
         OrdersService,
         { provide: PrismaService, useValue: prisma },
+        { provide: InventoryService, useValue: mockInventoryService },
       ],
     }).compile();
 
@@ -127,23 +138,35 @@ describe('PII masking', () => {
   });
 
   it('MANAGER receives full data', async () => {
-    const res: any = await service.findOne('order-1', { id: 'm-1', role: Role.MANAGER });
+    const res: any = await service.findOne('order-1', {
+      id: 'm-1',
+      role: Role.MANAGER,
+    });
     expect(res.customerPhone).toBe('+996700123456');
     expect(res.deliveryAddress).toBe('ул. Ленина, 10, кв. 5');
   });
 
   it('ADMIN receives full data', async () => {
-    const res: any = await service.findOne('order-1', { id: 'a-1', role: Role.ADMIN });
+    const res: any = await service.findOne('order-1', {
+      id: 'a-1',
+      role: Role.ADMIN,
+    });
     expect(res.customerPhone).toBe('+996700123456');
   });
 
   it('owner (USER) receives full data', async () => {
-    const res: any = await service.findOne('order-1', { id: 'customer-1', role: Role.USER });
+    const res: any = await service.findOne('order-1', {
+      id: 'customer-1',
+      role: Role.USER,
+    });
     expect(res.customer.phone).toBe('+996700123456');
   });
 
   it('other user receives masked data', async () => {
-    const res: any = await service.findOne('order-1', { id: 'customer-2', role: Role.USER });
+    const res: any = await service.findOne('order-1', {
+      id: 'customer-2',
+      role: Role.USER,
+    });
     expect(res.customer.phone).toBe('+996 *** ** 56');
     expect(res.customer.deliveryAddress).toBe('ул. ***');
   });
@@ -201,6 +224,7 @@ describe('safe public order response', () => {
       providers: [
         OrdersService,
         { provide: PrismaService, useValue: prisma },
+        { provide: InventoryService, useValue: mockInventoryService },
       ],
     }).compile();
 

@@ -33,7 +33,7 @@ export class ProductsService {
     return this.prisma.product.findMany({
       where: {
         isActive: true,
-        ...(filters.sale !== undefined && { isSale: filters.sale === 'true' }),
+        ...(filters.sale !== undefined && { isSale: filters.sale }),
         ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
         ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
         ...(categoryId && {
@@ -48,17 +48,17 @@ export class ProductsService {
     });
   }
 
-  async findOne(id: string) {
+  async findOne(idOrSlug: string) {
     const product = await this.prisma.product.findFirst({
       where: {
-        id,
         isActive: true,
+        OR: [{ id: idOrSlug }, { slug: idOrSlug }],
       },
       select: publicProductSelect,
     });
 
     if (!product) {
-      throw new ResourceNotFoundException('Product', id);
+      throw new ResourceNotFoundException('Product', idOrSlug);
     }
 
     return product;
@@ -175,12 +175,30 @@ export class ProductsService {
       throw new ResourceNotFoundException('Product', id);
     }
 
-    // Мягкое удаление: переводим в неактивный статус без удаления записей из БД
     return this.prisma.product.update({
       where: { id },
       data: {
         isActive: false,
       },
+    });
+  }
+
+  async restore(id: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+    });
+
+    if (!product) {
+      throw new ResourceNotFoundException('Product', id);
+    }
+
+    if (product.isActive) {
+      return product;
+    }
+
+    return this.prisma.product.update({
+      where: { id },
+      data: { isActive: true },
     });
   }
 
