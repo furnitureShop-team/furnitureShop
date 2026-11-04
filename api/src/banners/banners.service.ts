@@ -68,7 +68,7 @@ export class BannersService {
     return banner;
   }
 
-  async create(dto: CreateBannerDto) {
+  async create(dto: CreateBannerDto, image: string) {
     const startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
     const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
 
@@ -77,7 +77,7 @@ export class BannersService {
     return this.prisma.banner.create({
       data: {
         title: dto.title,
-        image: dto.image,
+        image,
         alt: dto.alt,
         link: dto.link,
         isActive: dto.isActive,
@@ -111,7 +111,6 @@ export class BannersService {
       where: { id },
       data: {
         title: dto.title,
-        image: dto.image,
         alt: dto.alt,
         link: dto.link,
         isActive: dto.isActive,
@@ -128,6 +127,17 @@ export class BannersService {
             : dto.endsAt
               ? new Date(dto.endsAt)
               : null,
+      },
+    });
+  }
+
+  async updateImage(id: string, image: string) {
+    await this.findOne(id);
+
+    return this.prisma.banner.update({
+      where: { id },
+      data: {
+        image,
       },
     });
   }

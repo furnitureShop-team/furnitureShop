@@ -27,15 +27,19 @@ describe('BannersService', () => {
       id: 'banner-1',
     });
 
-    await service.create({
-      title: 'Banner',
-      image: '/banner.webp',
-    });
+    const imageUrl = 'http://localhost:3001/static/uploads/banners/banner.webp';
+
+    await service.create(
+      {
+        title: 'Banner',
+      },
+      imageUrl,
+    );
 
     expect(prismaMock.banner.create).toHaveBeenCalledWith({
       data: {
         title: 'Banner',
-        image: '/banner.webp',
+        image: imageUrl,
         alt: undefined,
         link: undefined,
         isActive: undefined,
@@ -51,15 +55,20 @@ describe('BannersService', () => {
       id: 'banner-1',
     });
 
-    await service.create({
-      title: 'Banner',
-      image: '/banner.webp',
-      startsAt: '2026-11-01T00:00:00.000Z',
-      endsAt: '2026-11-10T00:00:00.000Z',
-    });
+    const imageUrl = 'http://localhost:3001/static/uploads/banners/banner.webp';
+
+    await service.create(
+      {
+        title: 'Banner',
+        startsAt: '2026-11-01T00:00:00.000Z',
+        endsAt: '2026-11-10T00:00:00.000Z',
+      },
+      imageUrl,
+    );
 
     expect(prismaMock.banner.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
+        image: imageUrl,
         startsAt: new Date('2026-11-01T00:00:00.000Z'),
         endsAt: new Date('2026-11-10T00:00:00.000Z'),
       }),
@@ -68,23 +77,27 @@ describe('BannersService', () => {
 
   it('throws 400 when endsAt is earlier than startsAt', async () => {
     await expect(
-      service.create({
-        title: 'Banner',
-        image: '/banner.webp',
-        startsAt: '2026-11-10T00:00:00.000Z',
-        endsAt: '2026-11-01T00:00:00.000Z',
-      }),
+      service.create(
+        {
+          title: 'Banner',
+          startsAt: '2026-11-10T00:00:00.000Z',
+          endsAt: '2026-11-01T00:00:00.000Z',
+        },
+        'http://localhost:3001/static/uploads/banners/banner.webp',
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('throws 400 when startsAt and endsAt are equal', async () => {
     await expect(
-      service.create({
-        title: 'Banner',
-        image: '/banner.webp',
-        startsAt: '2026-11-10T00:00:00.000Z',
-        endsAt: '2026-11-10T00:00:00.000Z',
-      }),
+      service.create(
+        {
+          title: 'Banner',
+          startsAt: '2026-11-10T00:00:00.000Z',
+          endsAt: '2026-11-01T00:00:00.000Z',
+        },
+        'http://localhost:3001/static/uploads/banners/banner.webp',
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

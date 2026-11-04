@@ -8,16 +8,13 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 
 export class CreateBannerDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
   title: string;
-
-  @IsString()
-  @IsNotEmpty()
-  image: string;
 
   @IsOptional()
   @IsString()
@@ -28,10 +25,16 @@ export class CreateBannerDto {
   link?: string;
 
   @IsOptional()
+  @Transform(({ value }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
   @IsBoolean()
   isActive?: boolean;
 
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(0)
   sortOrder?: number;
