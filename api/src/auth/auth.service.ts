@@ -30,8 +30,14 @@ export class AuthService {
     this.refreshExpiresIn = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
     this.saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS || 12);
 
-    if (!Number.isInteger(this.saltRounds) || this.saltRounds < 10 || this.saltRounds > 15) {
-      throw new Error('BCRYPT_SALT_ROUNDS must be an integer between 10 and 15');
+    if (
+      !Number.isInteger(this.saltRounds) ||
+      this.saltRounds < 10 ||
+      this.saltRounds > 15
+    ) {
+      throw new Error(
+        'BCRYPT_SALT_ROUNDS must be an integer between 10 and 15',
+      );
     }
   }
 
@@ -53,17 +59,24 @@ export class AuthService {
     return this.generateTokenPair(user.id, user.role);
   }
 
-  async login(identifier: { email?: string; username?: string }, password: string) {
+  async login(
+    identifier: { email?: string; username?: string },
+    password: string,
+  ) {
     if (Buffer.byteLength(password, 'utf8') > 72) {
       throw new UnauthorizedException('Invalid email/username or password');
     }
     const user = identifier.email
-      ? await this.usersService.findByEmail(identifier.email.trim().toLowerCase())
+      ? await this.usersService.findByEmail(
+          identifier.email.trim().toLowerCase(),
+        )
       : identifier.username
         ? await this.usersService.findByUsername(identifier.username.trim())
         : null;
 
-    const validPassword = user ? await bcrypt.compare(password, user.password) : false;
+    const validPassword = user
+      ? await bcrypt.compare(password, user.password)
+      : false;
 
     if (!user || !validPassword) {
       throw new UnauthorizedException('Invalid email/username or password');
@@ -92,7 +105,9 @@ export class AuthService {
         where: { userId: storedToken.userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      throw new UnauthorizedException('Token reuse detected. All sessions revoked.');
+      throw new UnauthorizedException(
+        'Token reuse detected. All sessions revoked.',
+      );
     }
 
     if (storedToken.revokedAt || storedToken.expiresAt < new Date()) {
@@ -126,10 +141,13 @@ export class AuthService {
     return user;
   }
 
-
-  private async generateTokenPair(userId: string, role: Role, oldTokenId?: string) {
+  private async generateTokenPair(
+    userId: string,
+    role: Role,
+    oldTokenId?: string,
+  ) {
     const accessTokenPayload = this.issueAccessToken(userId, role);
-    const { rawToken, expiresAt, id: newTokenId } = await this.createRefreshToken(userId);
+    const { rawToken, id: newTokenId } = await this.createRefreshToken(userId);
 
     if (oldTokenId) {
       await this.prisma.refreshToken.update({
@@ -153,8 +171,10 @@ export class AuthService {
     const match = this.refreshExpiresIn.match(/^(\d+)(s|m|h|d)$/);
     if (match) {
       const value = Number(match[1]);
-      const unit = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2] as 's'|'m'|'h'|'d'];
-      expiresAt.setTime(expiresAt.getTime() + (value * unit));
+      const unit = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[
+        match[2] as 's' | 'm' | 'h' | 'd'
+      ];
+      expiresAt.setTime(expiresAt.getTime() + value * unit);
     } else {
       expiresAt.setDate(expiresAt.getDate() + 7);
     }
@@ -171,9 +191,12 @@ export class AuthService {
   }
 
   private issueAccessToken(userId: string, role: Role) {
-    const accessToken = this.jwtService.sign(
-      { sub: userId, userId, role, tokenUse: 'access' },
-    );
+    const accessToken = this.jwtService.sign({
+      sub: userId,
+      userId,
+      role,
+      tokenUse: 'access',
+    });
     return { accessToken, tokenType: 'Bearer' as const };
   }
 }
