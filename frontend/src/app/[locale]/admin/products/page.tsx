@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { deleteAdminProduct, getAdminProducts, type AdminProduct } from "@/lib/adminProductsApi";
-import { Link } from "@/i18n/navigation";
+import { PRODUCT_PLACEHOLDER } from "@/lib/product";
 import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
+import { deleteAdminProduct, getAdminProducts, restoreAdminProduct, type AdminProduct } from "@/lib/adminProductsApi";
 
 const formatPrice = (
   value: string,
@@ -24,7 +26,7 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [isLoading, setIsLoading] =  useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,15 +80,15 @@ export default function AdminProductsPage() {
       return;
     }
 
-    setDeletingId(product.id);
+    setProcessingId(product.id);
     setError(null);
 
     try {
       await deleteAdminProduct(product.id);
 
       setProducts((current) =>
-        current.filter(
-          (item) => item.id !== product.id,
+        current.map((item) =>
+          item.id === product.id ? { ...item, isActive: false } : item,
         ),
       );
     } catch (requestError) {
@@ -98,7 +100,31 @@ export default function AdminProductsPage() {
         ),
       );
     } finally {
-      setDeletingId(null);
+      setProcessingId(null);
+    }
+  };
+
+  const handleRestore = async (product: AdminProduct) => {
+    setProcessingId(product.id);
+    setError(null);
+
+    try {
+      const restoredProduct = await restoreAdminProduct(product.id);
+      setProducts((current) =>
+        current.map((item) =>
+          item.id === product.id ? restoredProduct : item,
+        ),
+      );
+    } catch (requestError) {
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("restoreError"),
+        ),
+      );
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -180,11 +206,19 @@ export default function AdminProductsPage() {
                 </th>
 
                 <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  {t("wholesalePrice")}
+                </th>
+
+                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
                   {t("stock")}
                 </th>
 
                 <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
                   {t("labels")}
+                </th>
+
+                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  {t("status")}
                 </th>
 
                 <th className="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
@@ -200,13 +234,36 @@ export default function AdminProductsPage() {
                   className="hover:bg-gray-50"
                 >
                   <td className="px-5 py-4">
-                    <p className="font-medium text-gray-900">
-                      {product.name}
-                    </p>
+                    <div className="flex min-w-56 items-center gap-3">
+                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                        <Image
+                          src={
+                            product.images?.find(
+                              (image) => image.type === "IMAGE" && image.isMain,
+                            )?.url ??
+                              product.images?.find(
+                                (image) => image.type === "IMAGE",
+                              )?.url ??
+                              PRODUCT_PLACEHOLDER
+                          }
+                          alt={product.name}
+                          fill
+                          sizes="56px"
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </div>
 
-                    <p className="mt-1 text-xs text-gray-500">
-                      {product.slug}
-                    </p>
+                      <div className="min-w-0">
+                        <p className="font-medium text-gray-900">
+                          {product.name}
+                        </p>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          {product.slug}
+                        </p>
+                      </div>
+                    </div>
                   </td>
 
                   <td className="whitespace-nowrap px-5 py-4 text-sm text-gray-600">
@@ -230,6 +287,12 @@ export default function AdminProductsPage() {
                         )}
                       </p>
                     )}
+                  </td>
+
+                  <td className="whitespace-nowrap px-5 py-4">
+                    {product.wholesalePrice !== null
+                      ? formatPrice(product.wholesalePrice, product.currency)
+                      : "—"}
                   </td>
 
                   <td className="whitespace-nowrap px-5 py-4">
@@ -274,27 +337,80 @@ export default function AdminProductsPage() {
                     </div>
                   </td>
 
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${product.isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}>
+                      {product.isActive ? t("active") : t("inactive")}
+                    </span>
+                  </td>
+
                   <td className="whitespace-nowrap px-5 py-4 text-right">
-                    <Link
-                      href={`/admin/products/${product.id}/edit`}
-                      className="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
-                    >
-                      {t("edit")}
-                    </Link>
-                    <button
-                      type="button"
-                      disabled={
-                        deletingId === product.id
-                      }
-                      onClick={() =>
-                        void handleDelete(product)
-                      }
-                      className="rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-50"
-                    >
-                      {deletingId === product.id
-                        ? t("deleting")
-                        : t("delete")}
-                    </button>
+                    <div className="flex items-center justify-end gap-2">
+                      <Link
+                        href={`/admin/products/${product.id}/edit`}
+                        aria-label={t("edit")}
+                        title={t("edit")}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-5 w-5"
+                        >
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                        </svg>
+                      </Link>
+                      {product.isActive ? (
+                        <button
+                          type="button"
+                          disabled={processingId === product.id}
+                          onClick={() => void handleDelete(product)}
+                          aria-label={
+                            processingId === product.id
+                              ? t("deleting")
+                              : t("delete")
+                          }
+                          title={
+                            processingId === product.id
+                              ? t("deleting")
+                              : t("delete")
+                          }
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-50"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-5 w-5"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4h8v2" />
+                            <path d="m19 6-1 14H6L5 6" />
+                            <path d="M10 11v5M14 11v5" />
+                          </svg>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={processingId === product.id}
+                          onClick={() => void handleRestore(product)}
+                          className="rounded-lg px-3 py-2 text-sm font-medium text-green-700 transition hover:bg-green-50 disabled:cursor-wait disabled:opacity-50"
+                        >
+                          {processingId === product.id
+                            ? t("restoring")
+                            : t("restore")}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
