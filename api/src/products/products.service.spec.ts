@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { ProductsService } from './products.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 
 describe('ProductsService inventory managed stock', () => {
   let service: ProductsService;
@@ -91,5 +92,57 @@ describe('ProductsService sale filter', () => {
         },
       }),
     );
+  });
+});
+
+describe('ProductsService restore', () => {
+  let service: ProductsService;
+  let prisma: any;
+
+  beforeEach(() => {
+    prisma = {
+      product: {
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+    };
+    service = new ProductsService(prisma as PrismaService);
+  });
+
+  it('restores a soft-deleted product without changing its order history', async () => {
+    const deletedProduct = {
+      id: 'product-1',
+      isActive: false,
+      name: 'Chair',
+      orderItems: [{ id: 'order-item-1', productName: 'Chair' }],
+    };
+    const restoredProduct = { ...deletedProduct, isActive: true };
+    prisma.product.findUnique.mockResolvedValue(deletedProduct);
+    prisma.product.update.mockResolvedValue(restoredProduct);
+
+    const result = await service.restore('product-1');
+
+    expect(prisma.product.update).toHaveBeenCalledWith({
+      where: { id: 'product-1' },
+      data: { isActive: true },
+    });
+    expect(result).toEqual(restoredProduct);
+  });
+
+  it('is idempotent when the product is already active', async () => {
+    const activeProduct = { id: 'product-1', isActive: true };
+    prisma.product.findUnique.mockResolvedValue(activeProduct);
+
+    await expect(service.restore('product-1')).resolves.toEqual(activeProduct);
+    expect(prisma.product.update).not.toHaveBeenCalled();
+  });
+
+  it('returns not found when the product does not exist', async () => {
+    prisma.product.findUnique.mockResolvedValue(null);
+
+    await expect(service.restore('missing-product')).rejects.toBeInstanceOf(
+      ResourceNotFoundException,
+    );
+    expect(prisma.product.update).not.toHaveBeenCalled();
   });
 });

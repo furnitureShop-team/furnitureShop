@@ -4,8 +4,8 @@ import { CreateOrderDto } from './dto/create-order.dto.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PublicOrderResponseDto } from './dto/public-order-response.dto.js';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { toAdminOrderResponse, toPublicOrderResponse } from './orders.mapper.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { canTransition } from "./order-status.policy.js";
@@ -54,8 +54,14 @@ export class OrdersService {
       );
 
       for (const item of dto.items) {
-        if (!productsMap.has(item.productId)) {
+        const product = productsMap.get(item.productId);
+        if (!product) {
           throw new ResourceNotFoundException('Product', item.productId);
+        }
+        if (!product.isActive) {
+          throw new BadRequestException(
+            `Product "${product.name}" is inactive or removed and cannot be ordered`,
+          );
         }
       }
 
