@@ -207,6 +207,7 @@ export class ProductsService {
   async restore(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
+      select: adminProductSelect,
     });
 
     if (!product) {
@@ -220,6 +221,7 @@ export class ProductsService {
     return this.prisma.product.update({
       where: { id },
       data: { isActive: true },
+      select: adminProductSelect,
     });
   }
 
