@@ -8,16 +8,20 @@ import {
   IsOptional,
   IsPhoneNumber,
   IsString,
+  MaxLength,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { DeliveryMethod, PaymentMethod } from '@prisma/client';
+import { trimString } from '../../common/utils/trim-string.transform.js';
 
 export class CreateOrderItemDto {
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   productId: string;
 
   @IsInt()
@@ -29,29 +33,43 @@ export class CreateOrderItemDto {
 }
 
 export class CreateOrderDto {
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   customerName: string;
 
+  @Transform(trimString)
   @IsPhoneNumber('KG')
+  @MaxLength(32)
   customerPhone: string;
 
+  @Transform(trimString)
   @IsOptional()
   @IsEmail()
+  @MaxLength(320)
   customerEmail?: string;
 
+  @Transform(trimString)
   @IsEnum(PaymentMethod)
   paymentMethod: PaymentMethod;
 
+  @Transform(trimString)
   @IsEnum(DeliveryMethod)
   deliveryMethod: DeliveryMethod;
 
+  @Transform(trimString)
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
   deliveryAddress?: string;
 
+  @Transform(trimString)
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
   comment?: string;
 
   @IsArray()

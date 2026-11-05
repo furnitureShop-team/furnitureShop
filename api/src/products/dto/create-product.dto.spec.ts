@@ -39,6 +39,56 @@ describe('CreateProductDto', () => {
     },
   );
 
+  it.each(['name', 'slug', 'categoryId'])(
+    'rejects whitespace-only required field: %s',
+    async (field) => {
+      await expect(
+        validate({ ...validProduct, [field]: '   ' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it('trims product names, slugs, descriptions and category IDs', async () => {
+    const result = await validate({
+      ...validProduct,
+      name: '  Office chair  ',
+      slug: '  office-chair-123  ',
+      description: '  Comfortable chair  ',
+      categoryId: '  category-id  ',
+    });
+
+    expect(result).toMatchObject({
+      name: 'Office chair',
+      slug: 'office-chair-123',
+      description: 'Comfortable chair',
+      categoryId: 'category-id',
+    });
+  });
+
+  it('enforces the product description length limit', async () => {
+    await expect(
+      validate({ ...validProduct, description: 'd'.repeat(5000) }),
+    ).resolves.toBeDefined();
+    await expect(
+      validate({ ...validProduct, description: 'd'.repeat(5001) }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('normalizes a three-letter currency code', async () => {
+    await expect(
+      validate({ ...validProduct, currency: ' kgs ' }),
+    ).resolves.toMatchObject({ currency: 'KGS' });
+  });
+
+  it.each(['KG', 'US$', 'KGS1', 'US DOLLAR', '', null])(
+    'rejects unsupported currency format: %s',
+    async (currency) => {
+      await expect(
+        validate({ ...validProduct, currency }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
   it.each(['price', 'oldPrice', 'wholesalePrice'] as const)(
     'rejects invalid values for %s',
     async (field) => {

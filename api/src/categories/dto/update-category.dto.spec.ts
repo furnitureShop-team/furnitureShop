@@ -31,6 +31,15 @@ describe('UpdateCategoryDto', () => {
     ).resolves.toMatchObject({ slug: 'office-chairs-123' });
   });
 
+  it('trims partial name and slug updates', async () => {
+    await expect(
+      validate({ name: '  New office  ', slug: ' office-chairs-123 ' }),
+    ).resolves.toMatchObject({
+      name: 'New office',
+      slug: 'office-chairs-123',
+    });
+  });
+
   it.each(['name', 'slug'])('rejects null for %s', async (field) => {
     await expect(validate({ [field]: null })).rejects.toBeInstanceOf(
       BadRequestException,
