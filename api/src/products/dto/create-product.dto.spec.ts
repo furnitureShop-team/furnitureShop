@@ -80,7 +80,7 @@ describe('CreateProductDto', () => {
     ).resolves.toMatchObject({ currency: 'KGS' });
   });
 
-  it.each(['KG', 'US$', 'KGS1', 'US DOLLAR', ''])(
+  it.each(['KG', 'US$', 'KGS1', 'US DOLLAR', '', null])(
     'rejects unsupported currency format: %s',
     async (currency) => {
       await expect(

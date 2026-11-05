@@ -74,7 +74,7 @@ export class CreateProductDto {
   })
   wholesalePrice?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )

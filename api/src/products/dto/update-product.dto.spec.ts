@@ -49,7 +49,7 @@ describe('UpdateProductDto', () => {
     },
   );
 
-  it.each(['name', 'slug', 'price', 'stock', 'categoryId'])(
+  it.each(['name', 'slug', 'price', 'stock', 'categoryId', 'currency'])(
     'rejects null for %s',
     async (field) => {
       await expect(validate({ [field]: null })).rejects.toBeInstanceOf(
