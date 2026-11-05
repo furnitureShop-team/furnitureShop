@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDate } from "@/lib/format";
 import {
   type AdminUser,
   type AssignableUserRole,
@@ -9,6 +11,8 @@ import {
 } from "@/lib/adminUsersApi";
 
 export default function AdminUsersPage() {
+  const t = useTranslations("AdminUsers");
+  const locale = useLocale();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
@@ -32,7 +36,7 @@ export default function AdminUsersPage() {
 
         if (!isCancelled) {
           setError(
-            "Failed to load users.",
+            t("loadError"),
           );
         }
       })
@@ -45,7 +49,7 @@ export default function AdminUsersPage() {
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const handleRoleChange = async (
     user: AdminUser,
@@ -74,9 +78,7 @@ export default function AdminUsersPage() {
         ),
       );
 
-      setSuccess(
-        `Role for ${updatedUser.email} updated successfully.`,
-      );
+      setSuccess(t("roleUpdated", { email: updatedUser.email }));
     } catch (error) {
       console.error(
         "Failed to update user role:",
@@ -84,7 +86,7 @@ export default function AdminUsersPage() {
       );
 
       setError(
-        "Failed to update user role.",
+        t("roleUpdateError"),
       );
     } finally {
       setUpdatingUserId(null);
@@ -95,7 +97,7 @@ export default function AdminUsersPage() {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-6">
         <p className="text-gray-600">
-          Loading users...
+          {t("loading")}
         </p>
       </div>
     );
@@ -105,11 +107,11 @@ export default function AdminUsersPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">
-          Users
+          {t("title")}
         </h1>
 
         <p className="mt-2 text-gray-600">
-          View users and manage access roles.
+          {t("description")}
         </p>
       </div>
 
@@ -132,7 +134,7 @@ export default function AdminUsersPage() {
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {users.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
-            No users found.
+          {t("empty")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -140,23 +142,23 @@ export default function AdminUsersPage() {
               <thead className="bg-gray-50">
               <tr className="border-b border-gray-200 text-left">
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  User
+                  {t("user")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Email
+                  {t("email")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Type
+                  {t("type")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Created
+                  {t("created")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Role
+                  {t("role")}
                 </th>
               </tr>
               </thead>
@@ -190,19 +192,17 @@ export default function AdminUsersPage() {
                     </td>
 
                     <td className="px-4 py-4 text-sm text-gray-600">
-                      {user.userType}
+                      {t(`userTypes.${user.userType}`)}
                     </td>
 
                     <td className="px-4 py-4 text-sm text-gray-600">
-                      {new Date(
-                        user.createdAt,
-                      ).toLocaleDateString()}
+                      {formatDate(user.createdAt, locale)}
                     </td>
 
                     <td className="px-4 py-4">
                       {isAdmin ? (
                         <span className="inline-flex rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
-                            ADMIN
+                            {t("roles.ADMIN")}
                           </span>
                       ) : (
                         <select
@@ -220,18 +220,22 @@ export default function AdminUsersPage() {
                           className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:opacity-50"
                         >
                           <option value="USER">
-                            USER
+                            {t("roles.USER")}
                           </option>
 
                           <option value="MANAGER">
-                            MANAGER
+                            {t("roles.MANAGER")}
+                          </option>
+
+                          <option value="WAREHOUSE">
+                            {t("roles.WAREHOUSE")}
                           </option>
                         </select>
                       )}
 
                       {isUpdating && (
                         <p className="mt-1 text-xs text-gray-500">
-                          Saving...
+                          {t("saving")}
                         </p>
                       )}
                     </td>

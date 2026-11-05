@@ -48,6 +48,47 @@ describe('CreateOrderDto', () => {
     await expect(validate(body)).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it.each(['customerName', 'customerPhone'])(
+    'rejects whitespace-only required field: %s',
+    async (field) => {
+      await expect(
+        validate({ ...validOrder, [field]: '   ' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it('trims customer name and nested product IDs', async () => {
+    const result = await validate({
+      ...validOrder,
+      customerName: '  Customer  ',
+      items: [{ productId: '  product-id  ', quantity: 1 }],
+    });
+
+    expect(result.customerName).toBe('Customer');
+    expect(result.items[0].productId).toBe('product-id');
+  });
+
+  it.each([
+    ['customerName', 'n'.repeat(121)],
+    ['deliveryAddress', 'a'.repeat(501)],
+    ['comment', 'c'.repeat(1001)],
+  ])('rejects an overlong order field: %s', async (field, value) => {
+    await expect(
+      validate({ ...validOrder, [field]: value }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accepts order text fields at their documented limits', async () => {
+    await expect(
+      validate({
+        ...validOrder,
+        customerName: 'n'.repeat(120),
+        deliveryAddress: 'a'.repeat(500),
+        comment: 'c'.repeat(1000),
+      }),
+    ).resolves.toBeDefined();
+  });
+
   it.each([-1, 0, 1.5, 100_000_000, '2', null])(
     'rejects an invalid nested quantity: %j',
     async (quantity) => {
@@ -86,6 +127,15 @@ describe('CreateOrderDto', () => {
       validate({
         ...validOrder,
         items: [{ quantity: 1 }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a whitespace-only nested productId', async () => {
+    await expect(
+      validate({
+        ...validOrder,
+        items: [{ productId: '   ', quantity: 1 }],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });

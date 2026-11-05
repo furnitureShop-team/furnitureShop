@@ -224,7 +224,14 @@
     "dashboard": "Панель управления",
     "welcome": "Добро пожаловать, {name}",
     "dashboardPlaceholder": "Панель управления готова к настройке.",
-    "role": "Роль: {role}"
+    "role": "Роль: {role}",
+    "currentRole": "Текущая роль",
+    "roles": {
+      "USER": "Покупатель",
+      "MANAGER": "Менеджер",
+      "ADMIN": "Администратор",
+      "WAREHOUSE": "Кладовщик"
+    }
   },
   "AdminOrders": {
     "title": "Заказы",
@@ -244,6 +251,11 @@
       "PROCESSING": "В обработке",
       "DELIVERED": "Доставлен",
       "CANCELED": "Отменен"
+    },
+    "totalCount": "Всего: {count}",
+    "deliveryMethods": {
+      "COURIER": "Курьерская доставка",
+      "PICKUP": "Самовывоз"
     }
   },
   "Warehouse": {
@@ -370,6 +382,7 @@
     "refresh": "Обновить",
     "loadError": "Не удалось загрузить товары",
     "deleteError": "Не удалось удалить товар",
+    "restoreError": "Не удалось восстановить товар",
     "deleteConfirm": "Удалить товар «{name}»?",
     "product": "Товар",
     "category": "Категория",
@@ -389,6 +402,11 @@
     "pricingAndStock": "Цена и остаток",
     "oldPrice": "Старая цена",
     "wholesalePrice": "Оптовая цена",
+    "status": "Статус",
+    "active": "Активен",
+    "inactive": "Скрыт",
+    "restore": "Восстановить",
+    "restoring": "Восстановление...",
     "characteristics": "Характеристики",
     "characteristicsHint": "Введите характеристики в формате JSON, например: '{\"материал\":\"дерево\"}'",
     "selectCategory": "Выберите категорию",
@@ -400,7 +418,11 @@
     "cancel": "Отмена",
     "saveError": "Не удалось сохранить товар",
     "productLoadError": "Не удалось загрузить товар",
-    "loadingProduct": "Загрузка товара..."
+    "loadingProduct": "Загрузка товара...",
+    "slug": "Слаг",
+    "newLabel": "Новинка",
+    "hitLabel": "Хит",
+    "saleLabel": "Акция"
   },
   "AdminProductImages": {
     "title": "Изображения товара",
@@ -419,7 +441,8 @@
     "delete": "Удалить",
     "deleting": "Удаление...",
     "deleteConfirm": "Удалить это изображение?",
-    "deleteError": "Не удалось удалить изображение"
+    "deleteError": "Не удалось удалить изображение",
+    "alt": "Альтернативный текст"
   },
   "Auth": {
     "login": "Войти",
@@ -467,5 +490,138 @@
       "passwordMismatch": "Пароли не совпадают",
       "required": "Обязательное поле"
     }
+  },
+  "AdminNavigation": {
+    "brand": "Панель магазина",
+    "dashboard": "Панель управления",
+    "role": "Роль",
+    "openMenu": "Открыть меню",
+    "closeMenu": "Закрыть меню",
+    "logout": "Выйти",
+    "items": {
+      "dashboard": "Главная",
+      "warehouse": "Склад",
+      "products": "Товары",
+      "categories": "Категории",
+      "orders": "Заказы",
+      "users": "Пользователи",
+      "banners": "Баннеры",
+      "analytics": "Аналитика"
+    },
+    "roles": {
+      "USER": "Покупатель",
+      "MANAGER": "Менеджер",
+      "ADMIN": "Администратор",
+      "WAREHOUSE": "Кладовщик"
+    },
+    "language": "Язык"
+  },
+  "AdminUsers": {
+    "title": "Пользователи",
+    "description": "Просмотр пользователей и управление их ролями.",
+    "loading": "Загрузка пользователей...",
+    "loadError": "Не удалось загрузить пользователей.",
+    "roleUpdateError": "Не удалось изменить роль пользователя.",
+    "roleUpdated": "Роль пользователя {email} успешно изменена.",
+    "empty": "Пользователи не найдены.",
+    "user": "Пользователь",
+    "type": "Тип",
+    "created": "Дата регистрации",
+    "role": "Роль",
+    "saving": "Сохранение...",
+    "roles": {
+      "USER": "Покупатель",
+      "MANAGER": "Менеджер",
+      "ADMIN": "Администратор",
+      "WAREHOUSE": "Кладовщик"
+    },
+    "userTypes": {
+      "INDIVIDUAL": "Частное лицо",
+      "COMPANY": "Компания"
+    },
+    "email": "Электронная почта"
+  },
+  "AdminAnalytics": {
+    "title": "Аналитика",
+    "description": "Обзор продаж и активности магазина.",
+    "loading": "Загрузка аналитики...",
+    "loadError": "Не удалось загрузить аналитику.",
+    "unavailable": "Данные аналитики недоступны.",
+    "totalRevenue": "Общая выручка",
+    "totalOrders": "Всего заказов",
+    "newOrders": "Новые заказы",
+    "processingOrders": "Заказы в обработке",
+    "deliveredOrders": "Доставленные заказы",
+    "canceledOrders": "Отменённые заказы",
+    "users": "Пользователи",
+    "products": "Товары"
+  },
+  "AdminCategories": {
+    "title": "Категории",
+    "description": "Управление категориями каталога и их иерархией.",
+    "loading": "Загрузка категорий...",
+    "loadError": "Не удалось загрузить категории.",
+    "deleteConfirm": "Удалить категорию «{name}»?",
+    "deleteSuccess": "Категория удалена.",
+    "deleteError": "Не удалось удалить категорию. Возможно, в ней есть товары или вложенные категории.",
+    "updateSuccess": "Категория обновлена.",
+    "createSuccess": "Категория создана.",
+    "saveError": "Не удалось сохранить категорию.",
+    "editCategory": "Изменить категорию",
+    "createCategory": "Создать категорию",
+    "name": "Название",
+    "slug": "Слаг",
+    "segment": "Сегмент",
+    "parent": "Родительская категория",
+    "noParent": "Без родительской категории",
+    "saving": "Сохранение...",
+    "saveChanges": "Сохранить изменения",
+    "cancel": "Отмена",
+    "empty": "Категории не найдены.",
+    "parentId": "ID родителя",
+    "actions": "Действия",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "segments": {
+      "COMMON": "Общая",
+      "HOME": "Для дома",
+      "OFFICE": "Для офиса"
+    }
+  },
+  "AdminBanners": {
+    "title": "Баннеры",
+    "description": "Управление баннерами на главной странице.",
+    "loading": "Загрузка баннеров...",
+    "loadError": "Не удалось загрузить баннеры.",
+    "updateSuccess": "Баннер обновлён.",
+    "createSuccess": "Баннер создан.",
+    "saveError": "Не удалось сохранить баннер.",
+    "statusUpdateError": "Не удалось изменить статус баннера.",
+    "activatedSuccess": "Баннер активирован.",
+    "deactivatedSuccess": "Баннер деактивирован.",
+    "deleteConfirm": "Удалить баннер «{title}»?",
+    "deleteSuccess": "Баннер удалён.",
+    "deleteError": "Не удалось удалить баннер.",
+    "editBanner": "Изменить баннер",
+    "createBanner": "Создать баннер",
+    "titleField": "Заголовок",
+    "imageUrl": "URL изображения",
+    "altText": "Альтернативный текст",
+    "link": "Ссылка",
+    "sortOrder": "Порядок сортировки",
+    "active": "Активен",
+    "inactive": "Неактивен",
+    "saving": "Сохранение...",
+    "saveChanges": "Сохранить изменения",
+    "cancel": "Отмена",
+    "empty": "Баннеры не найдены.",
+    "image": "Изображение",
+    "status": "Статус",
+    "order": "Порядок",
+    "actions": "Действия",
+    "edit": "Изменить",
+    "disable": "Отключить",
+    "enable": "Включить",
+    "delete": "Удалить"
   }
 }

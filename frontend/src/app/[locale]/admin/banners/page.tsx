@@ -45,6 +45,7 @@ export default function AdminBannersPage() {
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
   const accessT = useTranslations("CatalogAccess");
+  const t = useTranslations("AdminBanners");
 
   useEffect(() => {
     let isCancelled = false;
@@ -63,7 +64,7 @@ export default function AdminBannersPage() {
 
         if (!isCancelled) {
           setError(
-            "Failed to load banners.",
+            t("loadError"),
           );
         }
       })
@@ -76,7 +77,7 @@ export default function AdminBannersPage() {
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     return () => {
@@ -195,10 +196,10 @@ export default function AdminBannersPage() {
 
       setBanners(updatedBanners);
 
-      setSuccess(
-        wasEditing
-          ? "Banner updated successfully."
-          : "Banner created successfully.",
+      setSuccess(wasEditing
+          ? t("updateSuccess")
+          : t("createSuccess"),
+
       );
 
       resetForm();
@@ -213,7 +214,7 @@ export default function AdminBannersPage() {
         getCatalogMutationErrorMessage(
           requestError,
           accessT,
-          "Failed to save banner.",
+          t("saveError"),
         ),
       );
     } finally {
@@ -225,7 +226,7 @@ export default function AdminBannersPage() {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-6">
         <p className="text-gray-600">
-          Loading banners...
+          {t("loading")}
         </p>
       </div>
     );
@@ -254,16 +255,20 @@ export default function AdminBannersPage() {
             : currentBanner,
         ),
       );
-
-      setSuccess(`Banner ${ updatedBanner.isActive
-          ? "activated"
-          : "deactivated"
-        } successfully.`,
+      setSuccess(t(updatedBanner.isActive ? "activatedSuccess" : "deactivatedSuccess"));
+    } catch (requestError) {
+      console.error(
+        "Failed to update banner status:",
+        requestError,
       );
-    } catch (error) {
-      console.error("Failed to update banner status:", error);
-
-      setError("Failed to update banner status.");
+      setSuccess("");
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("statusUpdateError"),
+        ),
+      );
     } finally {
       setUpdatingBannerId(null);
     }
@@ -273,7 +278,7 @@ export default function AdminBannersPage() {
     banner: AdminBanner,
   ) => {
     const confirmed = window.confirm(
-      `Delete banner "${banner.title}"?`,
+      t("deleteConfirm", { title: banner.title }),
     );
 
     if (!confirmed) {
@@ -295,12 +300,21 @@ export default function AdminBannersPage() {
       if (editingBannerId === banner.id) {
         resetForm();
       }
+      setSuccess(t("deleteSuccess"));
+    } catch (requestError) {
+      console.error(
+        "Failed to delete banner:",
+        requestError,
+      );
 
-      setSuccess("Banner deleted successfully.");
-    } catch (error) {
-      console.error("Failed to delete banner:", error);
-
-      setError("Failed to delete banner.");
+      setSuccess("");
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          t("deleteError"),
+        ),
+      );
     }
   };
 
@@ -308,12 +322,11 @@ export default function AdminBannersPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">
-          Banners
+          {t("title")}
         </h1>
 
         <p className="mt-2 text-gray-600">
-          Manage banners displayed on the
-          home page.
+          {t("description")}
         </p>
       </div>
 
@@ -323,8 +336,8 @@ export default function AdminBannersPage() {
       >
         <h2 className="text-xl font-semibold text-gray-900">
           {editingBannerId
-            ? "Edit banner"
-            : "Create banner"}
+            ? t("editBanner")
+            : t("createBanner")}
         </h2>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -333,7 +346,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-title"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Title
+              {t("titleField")}
             </label>
 
             <input
@@ -454,7 +467,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-alt"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Alt text
+              {t("altText")}
             </label>
 
             <input
@@ -473,7 +486,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-link"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Link
+              {t("link")}
             </label>
 
             <input
@@ -538,7 +551,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-sort-order"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Sort order
+              {t("sortOrder")}
             </label>
 
             <input
@@ -572,7 +585,7 @@ export default function AdminBannersPage() {
               />
 
               <span className="text-sm font-medium text-gray-700">
-                Active
+                {t("active")}
               </span>
             </label>
           </div>
@@ -597,10 +610,10 @@ export default function AdminBannersPage() {
             className="rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
           >
             {isSubmitting
-              ? "Saving..."
+              ? t("saving")
               : editingBannerId
-                ? "Save changes"
-                : "Create banner"}
+                ? t("saveChanges")
+                : t("createBanner")}
           </button>
 
           {editingBannerId && (
@@ -609,7 +622,7 @@ export default function AdminBannersPage() {
               onClick={handleCancelEdit}
               className="rounded-xl border border-gray-300 px-5 py-3 font-medium text-gray-700"
             >
-              Cancel
+              {t("cancel")}
             </button>
           )}
         </div>
@@ -618,7 +631,7 @@ export default function AdminBannersPage() {
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {banners.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
-            No banners found.
+            {t("empty")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -626,27 +639,27 @@ export default function AdminBannersPage() {
               <thead className="bg-gray-50">
               <tr className="border-b border-gray-200 text-left">
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  Title
+                  {t("titleField")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  Image
+                  {t("image")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  Status
+                  {t("status")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  Order
+                  {t("order")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  Link
+                  {t("link")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  Actions
+                  {t("actions")}
                 </th>
               </tr>
               </thead>
@@ -684,8 +697,8 @@ export default function AdminBannersPage() {
                         }
                       >
                         {banner.isActive
-                          ? "Active"
-                          : "Inactive"}
+                          ? t("active")
+                          : t("inactive")}
                       </span>
                   </td>
 
@@ -704,7 +717,7 @@ export default function AdminBannersPage() {
                         onClick={() => handleEdit(banner)}
                         className="text-sm font-medium text-blue-600 hover:text-blue-800"
                       >
-                        Edit
+                        {t("edit")}
                       </button>
 
                       <button
@@ -718,10 +731,10 @@ export default function AdminBannersPage() {
                         className="text-sm font-medium text-amber-600 hover:text-amber-800 disabled:opacity-50"
                       >
                         {updatingBannerId === banner.id
-                          ? "Saving..."
+                          ? t("saving")
                           : banner.isActive
-                            ? "Disable"
-                            : "Enable"}
+                            ? t("disable")
+                            : t("enable")}
                       </button>
 
                       <button
@@ -731,7 +744,7 @@ export default function AdminBannersPage() {
                         }
                         className="text-sm font-medium text-red-600 hover:text-red-800"
                       >
-                        Delete
+                        {t("delete")}
                       </button>
                     </div>
                   </td>

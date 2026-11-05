@@ -46,6 +46,20 @@ export class ProductsController {
     return this.productsService.findAll(query);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Get('admin/list')
+  findAllAdmin() {
+    return this.productsService.findAllAdmin();
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Get('admin/:id')
+  findOneAdmin(@Param('id') id: string) {
+    return this.productsService.findOneAdmin(id);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.productsService.findOne(id);

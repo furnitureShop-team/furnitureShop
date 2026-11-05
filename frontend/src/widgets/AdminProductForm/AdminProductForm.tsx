@@ -85,6 +85,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [wholesalePriceTouched, setWholesalePriceTouched] = useState(false);
 
   const [form, setForm] = useState<FormState>(() => ({
     name: product?.name ?? "",
@@ -174,6 +175,18 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       return;
     }
 
+    const wholesalePricePayload = product
+      ? wholesalePriceTouched
+        ? {
+            wholesalePrice: form.wholesalePrice.trim()
+              ? Number(form.wholesalePrice)
+              : null,
+          }
+        : {}
+      : form.wholesalePrice.trim()
+        ? { wholesalePrice: Number(form.wholesalePrice) }
+        : {};
+
     const payload: AdminProductPayload = {
       name: form.name.trim(),
       slug: form.slug.trim(),
@@ -182,9 +195,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       oldPrice: form.oldPrice
         ? Number(form.oldPrice)
         : null,
-      wholesalePrice: form.wholesalePrice
-        ? Number(form.wholesalePrice)
-        : null,
+      ...wholesalePricePayload,
       currency: form.currency.trim() || "KGS",
       stock: Number(form.stock),
       characteristics,
@@ -264,7 +275,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              Slug
+              {t("slug")}
             </span>
 
             <input
@@ -392,12 +403,13 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               min="0"
               step="0.01"
               value={form.wholesalePrice}
-              onChange={(event) =>
+              onChange={(event) => {
+                setWholesalePriceTouched(true);
                 updateField(
                   "wholesalePrice",
                   event.target.value,
-                )
-              }
+                );
+              }}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </label>

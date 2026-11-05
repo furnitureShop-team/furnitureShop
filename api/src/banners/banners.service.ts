@@ -68,7 +68,13 @@ export class BannersService {
     return banner;
   }
 
-  async create(dto: CreateBannerDto, image: string) {
+  async create(dto: CreateBannerDto, uploadedImageUrl?: string) {
+    const image = uploadedImageUrl ?? dto.image;
+
+    if (!image) {
+      throw new BadRequestException('Banner image is required');
+    }
+
     const startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
     const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
 

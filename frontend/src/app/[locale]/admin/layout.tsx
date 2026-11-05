@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -24,6 +25,7 @@ const ADMIN_ONLY_PATHS = [
 ];
 
 export default function AdminLayout({ children }: AdminLayoutProps) {
+  const t = useTranslations("AdminAuth");
   const router = useRouter();
   const pathname = usePathname();
 
@@ -94,7 +96,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
         <p className="text-gray-600">
-          Checking session...
+          {t("checkingSession")}
         </p>
       </div>
     );

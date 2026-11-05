@@ -30,6 +30,8 @@ export interface AdminProduct {
   currency: string;
 
   stock: number;
+  inventoryManaged: boolean;
+  isActive: boolean;
 
   isNew: boolean;
   isHit: boolean;
@@ -46,7 +48,7 @@ export interface AdminProduct {
 
 export const getAdminProducts = async () => {
   const response =
-    await axiosApi.get<AdminProduct[]>("/products");
+    await axiosApi.get<AdminProduct[]>("/products/admin/list");
 
   return response.data;
 };
@@ -55,6 +57,16 @@ export const deleteAdminProduct = async (
   productId: string,
 ) => {
   await axiosApi.delete(`/products/${productId}`);
+};
+
+export const restoreAdminProduct = async (
+  productId: string,
+) => {
+  const response = await axiosApi.patch<AdminProduct>(
+    `/products/${productId}/restore`,
+  );
+
+  return response.data;
 };
 
 export interface AdminProductPayload {
@@ -77,7 +89,7 @@ export const getAdminProduct = async (
   productId: string,
 ) => {
   const response = await axiosApi.get<AdminProduct>(
-    `/products/${productId}`,
+    `/products/admin/${productId}`,
   );
 
   return response.data;

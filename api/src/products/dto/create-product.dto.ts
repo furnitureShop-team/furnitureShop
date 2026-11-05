@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
@@ -14,13 +15,16 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { trimString } from '../../common/utils/trim-string.transform.js';
 
 export class CreateProductDto {
+  @Transform(trimString)
   @IsString({ message: 'Product name must be a string' })
   @IsNotEmpty({ message: 'Product name is required' })
   @MaxLength(255, { message: 'Product name must not exceed 255 characters' })
   name: string;
 
+  @Transform(trimString)
   @IsString({ message: 'Product slug must be a string' })
   @IsNotEmpty({ message: 'Product slug is required' })
   @MaxLength(255, { message: 'Product slug must not exceed 255 characters' })
@@ -31,7 +35,11 @@ export class CreateProductDto {
   slug: string;
 
   @IsOptional()
+  @Transform(trimString)
   @IsString({ message: 'Product description must be a string' })
+  @MaxLength(5000, {
+    message: 'Product description must not exceed 5000 characters',
+  })
   description?: string;
 
   @IsNumber(
@@ -66,9 +74,15 @@ export class CreateProductDto {
   })
   wholesalePrice?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString({ message: 'Currency must be a string' })
-  @MaxLength(10, { message: 'Currency must not exceed 10 characters' })
+  @Matches(/^[A-Z]{3}$/, {
+    message:
+      'Currency must be a three-letter uppercase code (for example, KGS)',
+  })
   currency?: string;
 
   @ValidateIf((_object, value) => value !== undefined)
@@ -95,6 +109,7 @@ export class CreateProductDto {
   @IsBoolean({ message: 'isSale must be a boolean' })
   isSale?: boolean;
 
+  @Transform(trimString)
   @IsString({ message: 'Category ID must be a string' })
   @IsNotEmpty({ message: 'Category ID is required' })
   categoryId: string;

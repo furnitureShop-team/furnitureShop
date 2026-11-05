@@ -66,7 +66,13 @@ export class BannersController {
     @Req() request: Request,
   ) {
     if (!file) {
-      throw new BadRequestException('Image file is required');
+      return this.bannersService.create(dto);
+    }
+
+    if (dto.image !== undefined) {
+      throw new BadRequestException(
+        'Provide either an image URL or an image file, not both',
+      );
     }
 
     const allowedTypes: Record<string, string> = {
