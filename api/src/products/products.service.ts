@@ -2,6 +2,7 @@ import { basename, join } from 'node:path';
 import { unlink } from 'node:fs/promises';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FindProductsDto } from './dto/find-products.dto.js';
+import { adminProductSelect } from './admin-product.select.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import { publicProductSelect } from './public-product.select.js';
@@ -59,6 +60,26 @@ export class ProductsService {
 
     if (!product) {
       throw new ResourceNotFoundException('Product', idOrSlug);
+    }
+
+    return product;
+  }
+
+  findAllAdmin() {
+    return this.prisma.product.findMany({
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: adminProductSelect,
+    });
+  }
+
+  async findOneAdmin(id: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: adminProductSelect,
+    });
+
+    if (!product) {
+      throw new ResourceNotFoundException('Product', id);
     }
 
     return product;
@@ -186,6 +207,7 @@ export class ProductsService {
   async restore(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
+      select: adminProductSelect,
     });
 
     if (!product) {
@@ -199,6 +221,7 @@ export class ProductsService {
     return this.prisma.product.update({
       where: { id },
       data: { isActive: true },
+      select: adminProductSelect,
     });
   }
 

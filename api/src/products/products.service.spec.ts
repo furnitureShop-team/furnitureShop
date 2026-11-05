@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ProductsService } from './products.service.js';
+import { adminProductSelect } from './admin-product.select.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
@@ -125,6 +126,7 @@ describe('ProductsService restore', () => {
     expect(prisma.product.update).toHaveBeenCalledWith({
       where: { id: 'product-1' },
       data: { isActive: true },
+      select: adminProductSelect,
     });
     expect(result).toEqual(restoredProduct);
   });
