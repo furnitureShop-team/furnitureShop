@@ -9,6 +9,8 @@ import {
   deleteAdminBanner,
   type AdminBanner
 } from "@/lib/adminBannersApi";
+import { useTranslations } from "next-intl";
+import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 
 const toDateTimeLocal = (value: string | null): string => {
   if (!value) return "";
@@ -42,6 +44,7 @@ export default function AdminBannersPage() {
   const [endsAt, setEndsAt] = useState("");
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
+  const accessT = useTranslations("CatalogAccess");
 
   useEffect(() => {
     let isCancelled = false;
@@ -199,9 +202,20 @@ export default function AdminBannersPage() {
       );
 
       resetForm();
-    } catch (error) {
-      console.error("Failed to save banner:", error);
-      setError("Failed to save banner.");
+    } catch (requestError) {
+      console.error(
+        "Failed to save banner:",
+        requestError,
+      );
+
+      setSuccess("");
+      setError(
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          "Failed to save banner.",
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
