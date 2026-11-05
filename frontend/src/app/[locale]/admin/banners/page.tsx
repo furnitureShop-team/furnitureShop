@@ -5,7 +5,6 @@ import {
   createAdminBanner,
   getAdminBanners,
   updateAdminBanner,
-  uploadAdminBannerImage,
   deleteAdminBanner,
   type AdminBanner
 } from "@/lib/adminBannersApi";
@@ -178,14 +177,11 @@ export default function AdminBannersPage() {
       const wasEditing = editingBannerId !== null;
 
       if (editingBannerId) {
-        await updateAdminBanner(editingBannerId, payload);
-
-        if (imageFile) {
-          await uploadAdminBannerImage(
-            editingBannerId,
-            imageFile,
-          );
-        }
+        await updateAdminBanner(
+          editingBannerId,
+          payload,
+          imageFile,
+        );
       } else {
         if (!imageFile) return;
 

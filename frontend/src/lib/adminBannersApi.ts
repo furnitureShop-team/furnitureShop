@@ -100,9 +100,34 @@ export type UpdateBannerPayload = Partial<CreateBannerPayload>;
 export const updateAdminBanner = async (
   id: string,
   payload: UpdateBannerPayload,
-) => {
-  const response =
-    await axiosApi.patch<AdminBanner>(`/banners/${id}`, payload);
+  imageFile?: File | null,
+): Promise<AdminBanner> => {
+  if (!imageFile) {
+    const response = await axiosApi.patch<AdminBanner>(
+      `/banners/${id}`,
+      payload,
+    );
+
+    return response.data;
+  }
+
+  const formData = new FormData();
+
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined) {
+      formData.append(
+        key,
+        value === null ? "null" : String(value),
+      );
+    }
+  });
+
+  formData.append("image", imageFile);
+
+  const response = await axiosApi.patch<AdminBanner>(
+    `/banners/${id}`,
+    formData,
+  );
 
   return response.data;
 };
