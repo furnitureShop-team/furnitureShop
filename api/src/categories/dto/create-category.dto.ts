@@ -1,4 +1,5 @@
 import { CategorySegment } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsNotEmpty,
@@ -8,13 +9,16 @@ import {
   Matches,
   ValidateIf,
 } from 'class-validator';
+import { trimString } from '../../common/utils/trim-string.transform.js';
 
 export class CreateCategoryDto {
+  @Transform(trimString)
   @IsString({ message: 'Category name must be a string' })
   @IsNotEmpty({ message: 'Category name is required' })
   @MaxLength(255, { message: 'Category name must not exceed 255 characters' })
   name: string;
 
+  @Transform(trimString)
   @IsString({ message: 'Category slug must be a string' })
   @IsNotEmpty({ message: 'Category slug is required' })
   @MaxLength(255, { message: 'Category slug must not exceed 255 characters' })
@@ -25,10 +29,15 @@ export class CreateCategoryDto {
   slug: string;
 
   @IsOptional()
+  @Transform(trimString)
   @IsString({ message: 'Category image must be a string' })
+  @MaxLength(2048, {
+    message: 'Category image must not exceed 2048 characters',
+  })
   image?: string;
 
   @IsOptional()
+  @Transform(trimString)
   @IsEnum(CategorySegment, {
     message: 'Category segment must be HOME, OFFICE or COMMON',
   })
@@ -36,6 +45,7 @@ export class CreateCategoryDto {
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
+  @Transform(trimString)
   @IsString({ message: 'Parent ID must be a string' })
   @IsNotEmpty({ message: 'Parent ID cannot be empty' })
   parentId?: string | null;
