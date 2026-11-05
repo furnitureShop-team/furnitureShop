@@ -1,6 +1,6 @@
 import { LoginDto } from './dto/login.dto.js';
 import { AuthService } from './auth.service.js';
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { RegisterDto } from './dto/register.dto.js';
 import type { AuthRequest } from './types/auth-request.type.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
@@ -21,6 +21,13 @@ import { authThrottle } from './auth-rate-limit.config.js';
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/';
+
+export const getRefreshCookieOptions = (): CookieOptions => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: process.env.REFRESH_COOKIE_PATH ?? REFRESH_COOKIE_PATH,
+});
 
 @Controller('auth')
 export class AuthController {
@@ -89,12 +96,7 @@ export class AuthController {
   ) {
     await this.authService.logout(this.readRefreshCookie(request));
 
-    response.clearCookie(REFRESH_COOKIE, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      path: REFRESH_COOKIE_PATH,
-    });
+    response.clearCookie(REFRESH_COOKIE, getRefreshCookieOptions());
   }
 
   @Get('me')
@@ -131,10 +133,7 @@ export class AuthController {
       : undefined;
 
     response.cookie(REFRESH_COOKIE, token, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      path: REFRESH_COOKIE_PATH,
+      ...getRefreshCookieOptions(),
       ...(maxAge && { maxAge }),
     });
   }
