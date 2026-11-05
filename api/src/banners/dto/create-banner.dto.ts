@@ -64,10 +64,12 @@ export class CreateBannerDto {
   sortOrder?: number;
 
   @IsOptional()
+  @Transform(({ value }) => (value === 'null' ? null : value))
   @IsISO8601()
   startsAt?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) => (value === 'null' ? null : value))
   @IsISO8601()
   endsAt?: string | null;
 }

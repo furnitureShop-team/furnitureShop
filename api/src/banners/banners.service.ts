@@ -1,11 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { CreateBannerDto } from './dto/create-banner.dto.js';
 import { UpdateBannerDto } from './dto/update-banner.dto.js';
+import { deleteStoredBannerImage } from './banner-image-storage.js';
 
 @Injectable()
 export class BannersService {
+  private readonly logger = new Logger(BannersService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   findActive() {
@@ -94,8 +97,22 @@ export class BannersService {
     });
   }
 
-  async update(id: string, dto: UpdateBannerDto) {
+  async update(
+    id: string,
+    dto: UpdateBannerDto,
+    uploadedImageUrl?: string,
+    requestOrigin?: string,
+  ) {
+    if (uploadedImageUrl !== undefined && dto.image !== undefined) {
+      throw new BadRequestException(
+        'Provide either an image URL or an image file, not both',
+      );
+    }
     const banner = await this.findOne(id);
+
+    if (dto.image === null) {
+      throw new BadRequestException('Banner image URL cannot be null');
+    }
 
     const startsAt =
       dto.startsAt === undefined
@@ -113,10 +130,11 @@ export class BannersService {
 
     this.validateSchedule(startsAt, endsAt);
 
-    return this.prisma.banner.update({
+    const updatedBanner = await this.prisma.banner.update({
       where: { id },
       data: {
         title: dto.title,
+        image: uploadedImageUrl ?? dto.image,
         alt: dto.alt,
         link: dto.link,
         isActive: dto.isActive,
@@ -135,25 +153,67 @@ export class BannersService {
               : null,
       },
     });
+    const newImage = uploadedImageUrl ?? dto.image;
+
+    if (newImage !== undefined && newImage !== banner.image) {
+      await this.removeUnusedImage(banner.image, requestOrigin);
+    }
+
+    return updatedBanner;
   }
 
-  async updateImage(id: string, image: string) {
-    await this.findOne(id);
+  async updateImage(id: string, image: string, requestOrigin?: string) {
+    const banner = await this.findOne(id);
 
-    return this.prisma.banner.update({
+    const updatedBanner = await this.prisma.banner.update({
       where: { id },
       data: {
         image,
       },
     });
+
+    if (banner.image !== image) {
+      await this.removeUnusedImage(banner.image, requestOrigin);
+    }
+
+    return updatedBanner;
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, requestOrigin?: string) {
+    const banner = await this.findOne(id);
 
     await this.prisma.banner.delete({
       where: { id },
     });
+
+    await this.removeUnusedImage(banner.image, requestOrigin);
+  }
+
+  private async removeUnusedImage(
+    oldImage: string | null | undefined,
+    requestOrigin?: string,
+  ): Promise<void> {
+    if (!oldImage) {
+      return;
+    }
+
+    try {
+      const references = await this.prisma.banner.count({
+        where: {
+          image: oldImage,
+        },
+      });
+
+      if (references === 0) {
+        await deleteStoredBannerImage(oldImage, requestOrigin);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to clean up banner image: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   private validateSchedule(startsAt: Date | null, endsAt: Date | null): void {

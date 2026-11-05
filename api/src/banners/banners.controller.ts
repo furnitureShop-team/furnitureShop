@@ -182,7 +182,11 @@ export class BannersController {
     const url = `${baseUrl}/static/uploads/banners/${filename}`;
 
     try {
-      return await this.bannersService.updateImage(id, url);
+      return await this.bannersService.updateImage(
+        id,
+        url,
+        `${request.protocol}://${request.get('host')}`,
+      );
     } catch (error) {
       try {
         await unlink(filePath);
@@ -195,15 +199,84 @@ export class BannersController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateBannerDto) {
-    return this.bannersService.update(id, dto);
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateBannerDto,
+    @UploadedFile() file: UploadedImageFile | undefined,
+    @Req() request: Request,
+  ) {
+    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+
+    if (!file) {
+      return this.bannersService.update(id, dto, undefined, requestOrigin);
+    }
+
+    if (dto.image !== undefined) {
+      throw new BadRequestException(
+        'Provide either an image URL or an image file, not both',
+      );
+    }
+
+    const allowedTypes: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/avif': '.avif',
+    };
+
+    const extension = allowedTypes[file.mimetype];
+
+    if (!extension) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, WebP and AVIF images are allowed',
+      );
+    }
+
+    const uploadsDirectory = join(
+      process.cwd(),
+      'public',
+      'uploads',
+      'banners',
+    );
+
+    await mkdir(uploadsDirectory, {
+      recursive: true,
+    });
+
+    const filename = `${randomUUID()}${extension}`;
+    const filePath = join(uploadsDirectory, filename);
+
+    await writeFile(filePath, file.buffer);
+
+    const baseUrl =
+      process.env.PUBLIC_API_URL ||
+      `${request.protocol}://${request.get('host')}`;
+
+    const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
+
+    try {
+      return await this.bannersService.update(id, dto, imageUrl, requestOrigin);
+    } catch (error) {
+      await unlink(filePath).catch(() => {});
+
+      throw error;
+    }
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string) {
-    return this.bannersService.remove(id);
+  remove(@Param('id') id: string, @Req() request: Request) {
+    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+
+    return this.bannersService.remove(id, requestOrigin);
   }
 }
