@@ -3,11 +3,13 @@ import axiosApi from "@/axios";
 export type AdminUserRole =
   | "USER"
   | "MANAGER"
-  | "ADMIN";
+  | "ADMIN"
+  | "WAREHOUSE";
 
 export type AssignableUserRole =
   | "USER"
-  | "MANAGER";
+  | "MANAGER"
+  | "WAREHOUSE";
 
 export type AdminUserType =
   | "INDIVIDUAL"

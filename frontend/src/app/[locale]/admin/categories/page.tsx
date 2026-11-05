@@ -20,6 +20,7 @@ interface CategoryRowProps {
 }
 
 function CategoryRow({ category, level = 0, onEdit, onDelete }: CategoryRowProps) {
+  const t = useTranslations("AdminCategories");
   return (
     <>
       <tr className="border-b border-gray-100">
@@ -45,7 +46,7 @@ function CategoryRow({ category, level = 0, onEdit, onDelete }: CategoryRowProps
         </td>
 
         <td className="px-4 py-4 text-sm text-gray-600">
-          {category.segment ?? "—"}
+          {category.segment ? t(`segments.${category.segment}`) : "—"}
         </td>
 
         <td className="px-4 py-4 text-sm text-gray-600">
@@ -59,7 +60,7 @@ function CategoryRow({ category, level = 0, onEdit, onDelete }: CategoryRowProps
               onClick={() => onEdit(category)}
               className="text-sm font-medium text-blue-600 hover:text-blue-800"
             >
-              Edit
+              {t("edit")}
             </button>
 
             <button
@@ -67,7 +68,7 @@ function CategoryRow({ category, level = 0, onEdit, onDelete }: CategoryRowProps
               onClick={() => onDelete(category)}
               className="text-sm font-medium text-red-600 hover:text-red-800"
             >
-              Delete
+              {t("delete")}
             </button>
           </div>
         </td>
@@ -99,6 +100,7 @@ export default function AdminCategoriesPage() {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
 
   const accessT = useTranslations("CatalogAccess");
+  const t = useTranslations("AdminCategories");
 
   useEffect(() => {
     let isCancelled = false;
@@ -117,7 +119,7 @@ export default function AdminCategoriesPage() {
 
         if (!isCancelled) {
           setError(
-            "Failed to load categories.",
+            t("loadError"),
           );
         }
       })
@@ -130,7 +132,7 @@ export default function AdminCategoriesPage() {
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const handleEdit = (category: AdminCategory) => {
     setEditingCategoryId(category.id);
@@ -151,7 +153,7 @@ export default function AdminCategoriesPage() {
     category: AdminCategory,
   ) => {
     const confirmed = window.confirm(
-      `Delete category "${category.name}"?`,
+      t("deleteConfirm", { name: category.name }),
     );
 
     if (!confirmed) {
@@ -168,7 +170,7 @@ export default function AdminCategoriesPage() {
 
       setCategories(updatedCategories);
 
-      setSuccess("Category deleted successfully.");
+      setSuccess(t("deleteSuccess"));
     } catch (requestError) {
       console.error(
         "Failed to delete category:",
@@ -180,7 +182,7 @@ export default function AdminCategoriesPage() {
         getCatalogMutationErrorMessage(
           requestError,
           accessT,
-          "Failed to delete category. It may contain products or child categories.",
+          t("deleteError"),
         ),
       );
     }
@@ -216,8 +218,8 @@ export default function AdminCategoriesPage() {
 
       setSuccess(
         editingCategoryId
-          ? "Category updated successfully."
-          : "Category created successfully.",
+          ? t("updateSuccess")
+          : t("createSuccess"),
       );
 
       setEditingCategoryId(null);
@@ -240,7 +242,7 @@ export default function AdminCategoriesPage() {
         getCatalogMutationErrorMessage(
           requestError,
           accessT,
-          "Failed to save category.",
+          t("saveError"),
         ),
       );
     } finally {
@@ -258,7 +260,7 @@ export default function AdminCategoriesPage() {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-6">
         <p className="text-gray-600">
-          Loading categories...
+          {t("loading")}
         </p>
       </div>
     );
@@ -268,12 +270,11 @@ export default function AdminCategoriesPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">
-          Categories
+          {t("title")}
         </h1>
 
         <p className="mt-2 text-gray-600">
-          Manage catalog categories and their
-          hierarchy.
+          {t("description")}
         </p>
       </div>
 
@@ -283,8 +284,8 @@ export default function AdminCategoriesPage() {
       >
         <h2 className="text-xl font-semibold text-gray-900">
           {editingCategoryId
-            ? "Edit category"
-            : "Create category"}
+            ? t("editCategory")
+            : t("createCategory")}
         </h2>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -293,7 +294,7 @@ export default function AdminCategoriesPage() {
               htmlFor="category-name"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Name
+              {t("name")}
             </label>
 
             <input
@@ -313,7 +314,7 @@ export default function AdminCategoriesPage() {
               htmlFor="category-slug"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Slug
+              {t("slug")}
             </label>
 
             <input
@@ -334,7 +335,7 @@ export default function AdminCategoriesPage() {
               htmlFor="category-segment"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Segment
+              {t("segment")}
             </label>
 
             <select
@@ -350,13 +351,13 @@ export default function AdminCategoriesPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             >
               <option value="COMMON">
-                COMMON
+                {t("segments.COMMON")}
               </option>
               <option value="HOME">
-                HOME
+                {t("segments.HOME")}
               </option>
               <option value="OFFICE">
-                OFFICE
+                {t("segments.OFFICE")}
               </option>
             </select>
           </div>
@@ -366,7 +367,7 @@ export default function AdminCategoriesPage() {
               htmlFor="category-parent"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Parent
+              {t("parent")}
             </label>
 
             <select
@@ -381,7 +382,7 @@ export default function AdminCategoriesPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             >
               <option value="">
-                No parent
+                {t("noParent")}
               </option>
 
               {rootCategories.map(
@@ -417,10 +418,10 @@ export default function AdminCategoriesPage() {
             className="rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
           >
             {isSubmitting
-              ? "Saving..."
+              ? t("saving")
               : editingCategoryId
-                ? "Save changes"
-                : "Create category"}
+                ? t("saveChanges")
+                : t("createCategory")}
           </button>
 
           {editingCategoryId && (
@@ -429,7 +430,7 @@ export default function AdminCategoriesPage() {
               onClick={handleCancelEdit}
               className="rounded-xl border border-gray-300 px-5 py-3 font-medium text-gray-700"
             >
-              Cancel
+              {t("cancel")}
             </button>
           )}
         </div>
@@ -438,7 +439,7 @@ export default function AdminCategoriesPage() {
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {rootCategories.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
-            No categories found.
+            {t("empty")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -446,23 +447,23 @@ export default function AdminCategoriesPage() {
               <thead className="bg-gray-50">
               <tr className="border-b border-gray-200 text-left">
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Name
+                  {t("name")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Slug
+                  {t("slug")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Segment
+                  {t("segment")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Parent ID
+                  {t("parentId")}
                 </th>
 
                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Actions
+                  {t("actions")}
                 </th>
               </tr>
               </thead>

@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatCurrency } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
 import { getAnalyticsSummary, type AnalyticsSummary } from "@/lib/adminAnalyticsApi";
 
 export default function AdminAnalyticsPage() {
+  const t = useTranslations("AdminAnalytics");
+  const locale = useLocale();
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,7 +29,7 @@ export default function AdminAnalyticsPage() {
 
         if (!isCancelled) {
           setError(
-            "Failed to load analytics.",
+            t("loadError"),
           );
         }
       })
@@ -38,13 +42,13 @@ export default function AdminAnalyticsPage() {
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [t]);
 
   if (isLoading) {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-6">
         <p className="text-gray-600">
-          Loading analytics...
+          {t("loading")}
         </p>
       </div>
     );
@@ -54,7 +58,7 @@ export default function AdminAnalyticsPage() {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-6">
         <p className="text-red-700">
-          {error || "Analytics data is unavailable."}
+          {error || t("unavailable")}
         </p>
       </div>
     );
@@ -62,35 +66,35 @@ export default function AdminAnalyticsPage() {
 
   const cards = [
     {
-      label: "Total Revenue",
-      value: `${summary.totalRevenue} KGS`,
+      label: t("totalRevenue"),
+      value: formatCurrency(summary.totalRevenue, "KGS", locale),
     },
     {
-      label: "Total Orders",
+      label: t("totalOrders"),
       value: summary.totalOrders,
     },
     {
-      label: "New Orders",
+      label: t("newOrders"),
       value: summary.newOrders,
     },
     {
-      label: "Processing Orders",
+      label: t("processingOrders"),
       value: summary.processingOrders,
     },
     {
-      label: "Delivered Orders",
+      label: t("deliveredOrders"),
       value: summary.deliveredOrders,
     },
     {
-      label: "Canceled Orders",
+      label: t("canceledOrders"),
       value: summary.canceledOrders,
     },
     {
-      label: "Users",
+      label: t("users"),
       value: summary.totalUsers,
     },
     {
-      label: "Products",
+      label: t("products"),
       value: summary.totalProducts,
     },
   ];
@@ -99,11 +103,11 @@ export default function AdminAnalyticsPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">
-          Analytics
+          {t("title")}
         </h1>
 
         <p className="mt-2 text-gray-600">
-          Overview of sales and store activity.
+          {t("description")}
         </p>
       </div>
 

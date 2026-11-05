@@ -224,7 +224,14 @@
     "dashboard": "Admin panel",
     "welcome": "Welcome, {name}",
     "dashboardPlaceholder": "The management panel is ready for further setup.",
-    "role": "Role: {role}"
+    "role": "Role: {role}",
+    "currentRole": "Current role",
+    "roles": {
+      "USER": "Customer",
+      "MANAGER": "Manager",
+      "ADMIN": "Administrator",
+      "WAREHOUSE": "Warehouse staff"
+    }
   },
   "AdminOrders": {
     "title": "Orders",
@@ -244,6 +251,11 @@
       "PROCESSING": "Processing",
       "DELIVERED": "Delivered",
       "CANCELED": "Canceled"
+    },
+    "totalCount": "{count} total",
+    "deliveryMethods": {
+      "COURIER": "Courier delivery",
+      "PICKUP": "Pickup"
     }
   },
   "Warehouse": {
@@ -406,7 +418,11 @@
     "cancel": "Cancel",
     "saveError": "Failed to save product",
     "productLoadError": "Failed to load product",
-    "loadingProduct": "Loading product..."
+    "loadingProduct": "Loading product...",
+    "slug": "Slug",
+    "newLabel": "New",
+    "hitLabel": "Bestseller",
+    "saleLabel": "Sale"
   },
   "AdminProductImages": {
     "title": "Product images",
@@ -425,7 +441,8 @@
     "delete": "Delete",
     "deleting": "Deleting...",
     "deleteConfirm": "Delete this image?",
-    "deleteError": "Failed to delete image"
+    "deleteError": "Failed to delete image",
+    "alt": "Alt text"
   },
   "Auth": {
     "login": "Login",
@@ -473,5 +490,138 @@
       "passwordMismatch": "Passwords do not match",
       "required": "Required field"
     }
+  },
+  "AdminNavigation": {
+    "brand": "Furniture Admin",
+    "dashboard": "Dashboard",
+    "role": "Role",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "logout": "Logout",
+    "items": {
+      "dashboard": "Dashboard",
+      "warehouse": "Warehouse",
+      "products": "Products",
+      "categories": "Categories",
+      "orders": "Orders",
+      "users": "Users",
+      "banners": "Banners",
+      "analytics": "Analytics"
+    },
+    "roles": {
+      "USER": "Customer",
+      "MANAGER": "Manager",
+      "ADMIN": "Administrator",
+      "WAREHOUSE": "Warehouse staff"
+    },
+    "language": "Language"
+  },
+  "AdminUsers": {
+    "title": "Users",
+    "description": "View users and manage access roles.",
+    "loading": "Loading users...",
+    "loadError": "Failed to load users.",
+    "roleUpdateError": "Failed to update user role.",
+    "roleUpdated": "Role for {email} updated successfully.",
+    "empty": "No users found.",
+    "user": "User",
+    "type": "Type",
+    "created": "Created",
+    "role": "Role",
+    "saving": "Saving...",
+    "roles": {
+      "USER": "Customer",
+      "MANAGER": "Manager",
+      "ADMIN": "Administrator",
+      "WAREHOUSE": "Warehouse staff"
+    },
+    "userTypes": {
+      "INDIVIDUAL": "Individual",
+      "COMPANY": "Company"
+    },
+    "email": "Email"
+  },
+  "AdminAnalytics": {
+    "title": "Analytics",
+    "description": "Overview of sales and store activity.",
+    "loading": "Loading analytics...",
+    "loadError": "Failed to load analytics.",
+    "unavailable": "Analytics data is unavailable.",
+    "totalRevenue": "Total revenue",
+    "totalOrders": "Total orders",
+    "newOrders": "New orders",
+    "processingOrders": "Processing orders",
+    "deliveredOrders": "Delivered orders",
+    "canceledOrders": "Canceled orders",
+    "users": "Users",
+    "products": "Products"
+  },
+  "AdminCategories": {
+    "title": "Categories",
+    "description": "Manage catalog categories and their hierarchy.",
+    "loading": "Loading categories...",
+    "loadError": "Failed to load categories.",
+    "deleteConfirm": "Delete category “{name}”?",
+    "deleteSuccess": "Category deleted successfully.",
+    "deleteError": "Failed to delete category. It may contain products or child categories.",
+    "updateSuccess": "Category updated successfully.",
+    "createSuccess": "Category created successfully.",
+    "saveError": "Failed to save category.",
+    "editCategory": "Edit category",
+    "createCategory": "Create category",
+    "name": "Name",
+    "slug": "Slug",
+    "segment": "Segment",
+    "parent": "Parent",
+    "noParent": "No parent",
+    "saving": "Saving...",
+    "saveChanges": "Save changes",
+    "cancel": "Cancel",
+    "empty": "No categories found.",
+    "parentId": "Parent ID",
+    "actions": "Actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "segments": {
+      "COMMON": "Common",
+      "HOME": "Home",
+      "OFFICE": "Office"
+    }
+  },
+  "AdminBanners": {
+    "title": "Banners",
+    "description": "Manage banners displayed on the home page.",
+    "loading": "Loading banners...",
+    "loadError": "Failed to load banners.",
+    "updateSuccess": "Banner updated successfully.",
+    "createSuccess": "Banner created successfully.",
+    "saveError": "Failed to save banner.",
+    "statusUpdateError": "Failed to update banner status.",
+    "activatedSuccess": "Banner activated successfully.",
+    "deactivatedSuccess": "Banner deactivated successfully.",
+    "deleteConfirm": "Delete banner “{title}”?",
+    "deleteSuccess": "Banner deleted successfully.",
+    "deleteError": "Failed to delete banner.",
+    "editBanner": "Edit banner",
+    "createBanner": "Create banner",
+    "titleField": "Title",
+    "imageUrl": "Image URL",
+    "altText": "Alt text",
+    "link": "Link",
+    "sortOrder": "Sort order",
+    "active": "Active",
+    "inactive": "Inactive",
+    "saving": "Saving...",
+    "saveChanges": "Save changes",
+    "cancel": "Cancel",
+    "empty": "No banners found.",
+    "image": "Image",
+    "status": "Status",
+    "order": "Order",
+    "actions": "Actions",
+    "edit": "Edit",
+    "disable": "Disable",
+    "enable": "Enable",
+    "delete": "Delete"
   }
 }
