@@ -95,6 +95,7 @@ describe('Banner scheduling HTTP API', () => {
   };
 
   beforeAll(async () => {
+    vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const moduleFixture = await Test.createTestingModule({
       imports: [BannersModule],
     })
@@ -127,7 +128,11 @@ describe('Banner scheduling HTTP API', () => {
   });
 
   afterAll(async () => {
-    await app?.close();
+    try {
+      await app?.close();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('creates a banner without schedule dates', async () => {

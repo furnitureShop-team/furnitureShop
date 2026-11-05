@@ -1,15 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredBannerImage } from './banner-image-storage.js';
 
 describe('Banner image storage', () => {
+  beforeEach(() => {
+    vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   const uploadsDirectory = join(process.cwd(), 'public', 'uploads', 'banners');
 
-  const trustedOrigin = new URL(
-    process.env.PUBLIC_API_URL || 'http://localhost:3001',
-  ).origin;
+  const trustedOrigin = 'http://localhost:3001';
 
   async function createTestImage() {
     await mkdir(uploadsDirectory, { recursive: true });

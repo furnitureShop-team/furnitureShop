@@ -13,6 +13,7 @@ import {
   Req,
   UploadedFile,
   UseInterceptors,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { BannersService } from './banners.service.js';
@@ -63,7 +64,6 @@ export class BannersController {
   async create(
     @Body() dto: CreateBannerDto,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Req() request: Request,
   ) {
     if (!file) {
       return this.bannersService.create(dto);
@@ -90,6 +90,8 @@ export class BannersController {
       );
     }
 
+    const baseUrl = this.getPublicApiUrl();
+
     const uploadsDirectory = join(
       process.cwd(),
       'public',
@@ -105,11 +107,6 @@ export class BannersController {
     const filePath = join(uploadsDirectory, filename);
 
     await writeFile(filePath, file.buffer);
-
-    const baseUrl =
-      process.env.PUBLIC_API_URL ||
-      `${request.protocol}://${request.get('host')}`;
-
     const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
 
     try {
@@ -159,6 +156,8 @@ export class BannersController {
       );
     }
 
+    const baseUrl = this.getPublicApiUrl();
+
     const uploadsDirectory = join(
       process.cwd(),
       'public',
@@ -174,10 +173,6 @@ export class BannersController {
     const filePath = join(uploadsDirectory, filename);
 
     await writeFile(filePath, file.buffer);
-
-    const baseUrl =
-      process.env.PUBLIC_API_URL ||
-      `${request.protocol}://${request.get('host')}`;
 
     const url = `${baseUrl}/static/uploads/banners/${filename}`;
 
@@ -239,6 +234,8 @@ export class BannersController {
       );
     }
 
+    const baseUrl = this.getPublicApiUrl();
+
     const uploadsDirectory = join(
       process.cwd(),
       'public',
@@ -254,10 +251,6 @@ export class BannersController {
     const filePath = join(uploadsDirectory, filename);
 
     await writeFile(filePath, file.buffer);
-
-    const baseUrl =
-      process.env.PUBLIC_API_URL ||
-      `${request.protocol}://${request.get('host')}`;
 
     const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
 
@@ -278,5 +271,27 @@ export class BannersController {
     const requestOrigin = `${request.protocol}://${request.get('host')}`;
 
     return this.bannersService.remove(id, requestOrigin);
+  }
+
+  private getPublicApiUrl(): string {
+    const configuredUrl = process.env.PUBLIC_API_URL;
+
+    if (!configuredUrl) {
+      throw new InternalServerErrorException(
+        'PUBLIC_API_URL is not configured',
+      );
+    }
+
+    try {
+      const url = new URL(configuredUrl);
+
+      if (!['http:', 'https:'].includes(url.protocol)) {
+        throw new Error('Invalid protocol');
+      }
+
+      return url.origin;
+    } catch {
+      throw new InternalServerErrorException('PUBLIC_API_URL is invalid');
+    }
   }
 }
