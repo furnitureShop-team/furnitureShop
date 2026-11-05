@@ -4,18 +4,12 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { getAdminOrders, updateAdminOrderStatus } from "@/lib/adminOrdersApi";
 import type { AdminOrder, AdminOrdersResponse, OrderStatus } from "@/types/order";
-
-const formatPrice = (value: string | number, currency: string) => {
-  const amount = Number(value);
-  return new Intl.NumberFormat("ru-RU", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
-};
+import { useLocale } from "next-intl";
+import { formatCurrency, formatDateTime } from "@/lib/format";
 
 export default function AdminOrdersPage() {
   const t = useTranslations("AdminOrders");
+  const locale = useLocale();
 
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,7 +94,7 @@ export default function AdminOrdersPage() {
           <h1 className="text-3xl font-bold text-gray-900">{t("title")}</h1>
           <p className="mt-2 text-gray-600">
             {t("description")}
-            {meta && ` • Всего: ${meta.total}`}
+            {meta && ` • ${t("totalCount", { count: new Intl.NumberFormat(locale).format(meta.total) })}`}
           </p>
         </div>
 
@@ -161,7 +155,7 @@ export default function AdminOrdersPage() {
                         #{order.id.slice(0, 8)}
                       </p>
                       <p className="mt-1 text-xs text-gray-500">
-                        {order.deliveryMethod}
+                        {t(`deliveryMethods.${order.deliveryMethod}`)}
                       </p>
                     </td>
 
@@ -180,14 +174,11 @@ export default function AdminOrdersPage() {
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4 text-sm text-gray-600">
-                      {new Intl.DateTimeFormat("ru-RU", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      }).format(new Date(order.createdAt))}
+                      {formatDateTime(order.createdAt, locale)}
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
-                      {formatPrice(order.totalAmount, order.currency)}
+                      {formatCurrency(order.totalAmount, order.currency, locale)}
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4">

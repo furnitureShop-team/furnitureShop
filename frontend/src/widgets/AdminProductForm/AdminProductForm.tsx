@@ -275,7 +275,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              Slug
+              {t("slug")}
             </span>
 
             <input

@@ -271,7 +271,7 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
               <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
                 <label>
                   <span className="mb-2 block text-sm font-medium text-gray-700">
-                    Alt
+                    {t("alt")}
                   </span>
 
                   <input

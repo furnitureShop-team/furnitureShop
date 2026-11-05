@@ -7,21 +7,13 @@ import { useTranslations } from "next-intl";
 import { PRODUCT_PLACEHOLDER } from "@/lib/product";
 import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
 import { deleteAdminProduct, getAdminProducts, restoreAdminProduct, type AdminProduct } from "@/lib/adminProductsApi";
-
-const formatPrice = (
-  value: string,
-  currency: string,
-) => {
-  return new Intl.NumberFormat("ru-RU", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Number(value));
-};
+import { useLocale } from "next-intl";
+import { formatCurrency } from "@/lib/format";
 
 export default function AdminProductsPage() {
   const t = useTranslations("AdminProducts");
   const accessT = useTranslations("CatalogAccess");
+  const locale = useLocale();
 
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [isLoading, setIsLoading] =  useState(true);
@@ -273,17 +265,19 @@ export default function AdminProductsPage() {
 
                   <td className="whitespace-nowrap px-5 py-4">
                     <p className="font-semibold text-gray-900">
-                      {formatPrice(
+                      {formatCurrency(
                         product.price,
                         product.currency,
+                        locale,
                       )}
                     </p>
 
                     {product.oldPrice && (
                       <p className="mt-1 text-xs text-gray-400 line-through">
-                        {formatPrice(
+                        {formatCurrency(
                           product.oldPrice,
                           product.currency,
+                          locale,
                         )}
                       </p>
                     )}
@@ -291,7 +285,7 @@ export default function AdminProductsPage() {
 
                   <td className="whitespace-nowrap px-5 py-4">
                     {product.wholesalePrice !== null
-                      ? formatPrice(product.wholesalePrice, product.currency)
+                      ? formatCurrency(product.wholesalePrice, product.currency, locale)
                       : "—"}
                   </td>
 
@@ -311,19 +305,19 @@ export default function AdminProductsPage() {
                     <div className="flex flex-wrap gap-1">
                       {product.isNew && (
                         <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
-                            NEW
+                            {t("newLabel")}
                         </span>
                       )}
 
                       {product.isHit && (
                         <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
-                            HIT
+                            {t("hitLabel")}
                         </span>
                       )}
 
                       {product.isSale && (
                         <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
-                            SALE
+                            {t("saleLabel")}
                         </span>
                       )}
 

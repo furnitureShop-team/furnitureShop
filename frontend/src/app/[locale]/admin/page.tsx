@@ -26,11 +26,11 @@ export default function AdminPage() {
       <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-gray-200 bg-white p-6">
           <p className="text-sm text-gray-500">
-            Current role
+            {t("currentRole")}
           </p>
 
           <p className="mt-2 text-2xl font-bold text-gray-900">
-            {user.role}
+            {t(`roles.${user.role}`)}
           </p>
         </div>
       </div>
