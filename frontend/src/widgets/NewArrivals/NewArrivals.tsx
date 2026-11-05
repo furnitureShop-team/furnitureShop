@@ -10,9 +10,7 @@ interface NewArrivalsProps {
 export default async function NewArrivals({ products }: NewArrivalsProps) {
   const t = await getTranslations();
 
-  const newProducts = products
-    .filter((product) => product.isNew)
-    .slice(0, 4);
+  const newProducts = products;
 
   if (newProducts.length === 0) {
     return null;
@@ -31,7 +29,7 @@ export default async function NewArrivals({ products }: NewArrivalsProps) {
         </div>
 
         <Link
-          href="/catalog"
+          href="/catalog?new=true"
           className="hidden font-medium text-brand hover:text-brand-dark md:block"
         >
           {t("NewArrivals.viewAll")}
@@ -45,7 +43,7 @@ export default async function NewArrivals({ products }: NewArrivalsProps) {
       </div>
 
       <Link
-        href="/catalog"
+        href="/catalog?new=true"
         className="mt-8 inline-block font-medium text-brand hover:text-brand-dark md:hidden"
       >
         {t("NewArrivals.viewAll")}
