@@ -10,43 +10,75 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { Prisma } from "@prisma/client";
 
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filters: FindProductsDto = {}) {
-    let categoryId = filters.categoryId;
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 25;
+    const skip = (page - 1) * limit;
 
-    if (filters.categorySlug) {
-      const category = await this.prisma.category.findUnique({
-        where: { slug: filters.categorySlug },
-        select: { id: true },
-      });
+    return this.prisma.$transaction(
+      async (tx) => {
+        let categoryId = filters.categoryId;
 
-      if (category) {
-        categoryId = category.id;
-      } else {
-        return [];
-      }
-    }
+        if (filters.categorySlug) {
+          const category = await tx.category.findUnique({
+            where: { slug: filters.categorySlug },
+            select: { id: true },
+          });
 
-    return this.prisma.product.findMany({
-      where: {
-        isActive: true,
-        ...(filters.sale !== undefined && { isSale: filters.sale }),
-        ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
-        ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
-        ...(categoryId && {
-          OR: [
-            { categoryId: categoryId },
-            { category: { parentId: categoryId } },
-          ],
-        }),
+          if (!category) {
+            return {
+              data: [],
+              total: 0,
+              page,
+              limit,
+              totalPages: 0,
+            };
+          }
+
+          categoryId = category.id;
+        }
+
+        const where: Prisma.ProductWhereInput = {
+          isActive: true,
+          ...(filters.sale !== undefined && { isSale: filters.sale }),
+          ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
+          ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
+          ...(categoryId && {
+            OR: [
+              { categoryId },
+              { category: { parentId: categoryId } },
+            ],
+          }),
+        };
+
+        const data = await tx.product.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: publicProductSelect,
+        });
+
+        const total = await tx.product.count({ where });
+
+        return {
+          data,
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        };
       },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      select: publicProductSelect,
-    });
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
   }
 
   async findOne(idOrSlug: string) {

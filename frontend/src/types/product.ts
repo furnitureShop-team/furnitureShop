@@ -39,3 +39,11 @@ export interface Product {
   category: Category;
   images: ProductImage[];
 }
+
+export interface ProductPage {
+  data: Product[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}

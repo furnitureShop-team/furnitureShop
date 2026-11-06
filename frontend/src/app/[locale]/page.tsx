@@ -10,12 +10,37 @@ import Image from "next/image";
 export default async function Home() {
   const t = await getTranslations();
 
-  const [newProducts, saleProducts, categories, banners] = await Promise.all([
-    getProducts({ new: true }),
-    getProducts({ sale: true }),
+  const results = await Promise.allSettled([
+    getProducts({ new: true, limit: 4 }),
+    getProducts({ sale: true, limit: 4 }),
     getCategories(),
     getActiveBanners(),
   ]);
+
+  const [newProductsResult, saleProductsResult, categoriesResult, bannersResult] =
+    results;
+
+  const newProducts =
+    newProductsResult.status === 'fulfilled' ? newProductsResult.value : [];
+  const saleProducts =
+    saleProductsResult.status === 'fulfilled' ? saleProductsResult.value : [];
+  const categories =
+    categoriesResult.status === 'fulfilled' ? categoriesResult.value : [];
+  const banners =
+    bannersResult.status === 'fulfilled' ? bannersResult.value : [];
+
+  if (newProductsResult.status === 'rejected') {
+    console.error('Failed to load new arrivals:', newProductsResult.reason);
+  }
+  if (saleProductsResult.status === 'rejected') {
+    console.error('Failed to load sale products:', saleProductsResult.reason);
+  }
+  if (categoriesResult.status === 'rejected') {
+    console.error('Failed to load categories:', categoriesResult.reason);
+  }
+  if (bannersResult.status === 'rejected') {
+    console.error('Failed to load banners:', bannersResult.reason);
+  }
 
   return (
     <div className="bg-bone text-charcoal min-h-screen">
