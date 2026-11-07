@@ -39,7 +39,9 @@ export const createAdminBanner = async (
   return response.data;
 };
 
-export type UpdateBannerPayload = Partial<CreateBannerPayload>;
+export type UpdateBannerPayload = Omit<Partial<CreateBannerPayload>, "link"> & {
+  link?: string | null;
+};
 
 export const updateAdminBanner = async (
   id: string,

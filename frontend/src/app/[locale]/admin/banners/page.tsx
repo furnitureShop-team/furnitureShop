@@ -116,10 +116,10 @@ export default function AdminBannersPage() {
       const wasEditing = editingBannerId !== null;
 
       if (editingBannerId) {
-        await updateAdminBanner(
-          editingBannerId,
-          payload,
-        );
+        await updateAdminBanner(editingBannerId, {
+          ...payload,
+          link: link.trim() || null,
+        });
       } else {
         await createAdminBanner(payload);
       }
