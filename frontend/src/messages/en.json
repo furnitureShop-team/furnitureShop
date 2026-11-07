@@ -379,6 +379,15 @@
     }
   },
   "AdminProducts": {
+    "allStatuses": "All statuses",
+    "pageSize": "Products per page",
+    "totalProducts": "Matching products: {count}",
+    "emptyFiltered": "No products match the selected status.",
+    "retry": "Retry loading",
+    "pagination": "Product pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageIndicator": "Page {page} of {total}",
     "title": "Products",
     "description": "Manage products, prices and stock",
     "loading": "Loading products...",

@@ -1,4 +1,5 @@
 import axiosApi from "@/axios";
+import type { AdminProductsQuery } from "@/lib/adminProductsQuery";
 
 export interface AdminProductCategory {
   id: string;
@@ -46,9 +47,31 @@ export interface AdminProduct {
   updatedAt: string;
 }
 
-export const getAdminProducts = async () => {
-  const response =
-    await axiosApi.get<AdminProduct[]>("/products/admin/list");
+export interface AdminProductsPageResponse {
+  data: AdminProduct[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const getAdminProducts = async (
+  query: AdminProductsQuery,
+  signal?: AbortSignal,
+): Promise<AdminProductsPageResponse> => {
+  const { page, limit, status } = query;
+
+  const response = await axiosApi.get<AdminProductsPageResponse>(
+    "/products/admin/list",
+    {
+      params: {
+        page,
+        limit,
+        status: status === "all" ? undefined : status,
+      },
+      signal,
+    },
+  );
 
   return response.data;
 };

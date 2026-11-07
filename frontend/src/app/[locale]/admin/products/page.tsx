@@ -1,94 +1,146 @@
 "use client";
 
 import Image from "next/image";
-import { Link } from "@/i18n/navigation";
-import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { PRODUCT_PLACEHOLDER } from "@/lib/product";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
+import {
+  deleteAdminProduct,
+  getAdminProducts,
+  restoreAdminProduct,
+  type AdminProduct,
+  type AdminProductsPageResponse,
+} from "@/lib/adminProductsApi";
+import {
+  buildAdminProductsHref,
+  changeAdminProductsQuery,
+  getValidAdminProductsPage,
+  readAdminProductsQuery,
+  type AdminProductsQuery,
+  type AdminProductsStatus,
+} from "@/lib/adminProductsQuery";
 import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
-import { deleteAdminProduct, getAdminProducts, restoreAdminProduct, type AdminProduct } from "@/lib/adminProductsApi";
-import { useLocale } from "next-intl";
 import { formatCurrency } from "@/lib/format";
+import { PRODUCT_PLACEHOLDER } from "@/lib/product";
+
+type ProductsLoadResult = {
+  key: string;
+  data: AdminProductsPageResponse | null;
+  error: string | null;
+};
+
+const pageSizes = [10, 25, 50, 100];
 
 export default function AdminProductsPage() {
   const t = useTranslations("AdminProducts");
+
+  return (
+    <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      <AdminProductsList />
+    </Suspense>
+  );
+}
+
+function AdminProductsList() {
+  const t = useTranslations("AdminProducts");
   const accessT = useTranslations("CatalogAccess");
   const locale = useLocale();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const [products, setProducts] = useState<AdminProduct[]>([]);
-  const [isLoading, setIsLoading] =  useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const query = readAdminProductsQuery(searchParams.toString());
+  const { page, limit, status } = query;
+
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [loadResult, setLoadResult] = useState<ProductsLoadResult | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const requestKey = `${page}:${limit}:${status}:${refreshVersion}`;
+  const currentResult = loadResult?.key === requestKey ? loadResult : null;
+  const result = currentResult?.data;
+  const products = result?.data ?? [];
+  const isLoading = currentResult === null;
+  const loadError = currentResult?.error;
+  const availablePageSizes = pageSizes.includes(limit)
+    ? pageSizes
+    : [...pageSizes, limit].sort((a, b) => a - b);
 
-    getAdminProducts()
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void getAdminProducts({ page, limit, status }, controller.signal)
       .then((data) => {
-        if (!cancelled) {
-          setProducts(data);
+        if (controller.signal.aborted) return;
+
+        const validPage = getValidAdminProductsPage(page, data.totalPages);
+
+        if (validPage !== page) {
+          router.replace(
+            buildAdminProductsHref({ page: validPage, limit, status }),
+            { scroll: false },
+          );
+          return;
         }
+
+        setLoadResult({ key: requestKey, data, error: null });
       })
-      .catch(() => {
-        if (!cancelled) {
-          setError(t("loadError"));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+
+        setLoadResult({
+          key: requestKey,
+          data: null,
+          error: getCatalogMutationErrorMessage(error, accessT, t("loadError")),
+        });
       });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [t]);
+    return () => controller.abort();
+  }, [page, limit, status, requestKey, router, t, accessT]);
 
-  const loadProducts = async () => {
-    setIsLoading(true);
-    setError(null);
+  const navigate = (update: Partial<AdminProductsQuery>) => {
+    setMutationError(null);
 
-    try {
-      const data = await getAdminProducts();
-      setProducts(data);
-    } catch {
-      setError(t("loadError"));
-    } finally {
-      setIsLoading(false);
-    }
+    router.push(
+      buildAdminProductsHref(changeAdminProductsQuery(query, update)),
+      { scroll: false },
+    );
   };
 
-  const handleDelete = async (
-    product: AdminProduct,
-  ) => {
-    const confirmed = window.confirm(
-      t("deleteConfirm", {
-        name: product.name,
-      }),
-    );
+  const loadProducts = () => {
+    setMutationError(null);
+    setRefreshVersion((version) => version + 1);
+  };
 
-    if (!confirmed) {
+  const changeProductStatus = async (
+    product: AdminProduct,
+    nextActive: boolean,
+  ) => {
+    if (
+      !nextActive &&
+      !window.confirm(t("deleteConfirm", { name: product.name }))
+    ) {
       return;
     }
 
     setProcessingId(product.id);
-    setError(null);
+    setMutationError(null);
 
     try {
-      await deleteAdminProduct(product.id);
+      if (nextActive) {
+        await restoreAdminProduct(product.id);
+      } else {
+        await deleteAdminProduct(product.id);
+      }
 
-      setProducts((current) =>
-        current.map((item) =>
-          item.id === product.id ? { ...item, isActive: false } : item,
-        ),
-      );
-    } catch (requestError) {
-      setError(
+      loadProducts();
+    } catch (error) {
+      setMutationError(
         getCatalogMutationErrorMessage(
-          requestError,
+          error,
           accessT,
-          t("deleteError"),
+          t(nextActive ? "restoreError" : "deleteError"),
         ),
       );
     } finally {
@@ -96,43 +148,11 @@ export default function AdminProductsPage() {
     }
   };
 
-  const handleRestore = async (product: AdminProduct) => {
-    setProcessingId(product.id);
-    setError(null);
+  const handleDelete = (product: AdminProduct) =>
+    changeProductStatus(product, false);
 
-    try {
-      const restoredProduct = await restoreAdminProduct(product.id);
-      setProducts((current) =>
-        current.map((item) =>
-          item.id === product.id ? restoredProduct : item,
-        ),
-      );
-    } catch (requestError) {
-      setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("restoreError"),
-        ),
-      );
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          {t("title")}
-        </h1>
-
-        <p className="mt-6 text-gray-600">
-          {t("loading")}
-        </p>
-      </div>
-    );
-  }
+  const handleRestore = (product: AdminProduct) =>
+    changeProductStatus(product, true);
 
   return (
     <div>
@@ -156,7 +176,8 @@ export default function AdminProductsPage() {
 
           <button
             type="button"
-            onClick={() => void loadProducts()}
+            onClick={loadProducts}
+            disabled={processingId !== null}
             className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700"
           >
             {t("refresh")}
@@ -164,19 +185,69 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {error}
+      <div className="mt-6 flex flex-wrap items-end gap-4">
+        <label className="flex flex-col gap-1 text-sm text-gray-700">
+          {t("status")}
+          <select
+            value={status}
+            disabled={processingId !== null}
+            onChange={(event) =>
+              navigate({ status: event.target.value as AdminProductsStatus })
+            }
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          >
+            <option value="all">{t("allStatuses")}</option>
+            <option value="active">{t("active")}</option>
+            <option value="inactive">{t("inactive")}</option>
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm text-gray-700">
+          {t("pageSize")}
+          <select
+            value={limit}
+            disabled={processingId !== null}
+            onChange={(event) => navigate({ limit: Number(event.target.value) })}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          >
+            {availablePageSizes.map((size) => (
+              <option key={size} value={size}>{size}</option>
+            ))}
+          </select>
+        </label>
+
+        {result && (
+          <p role="status" className="pb-2 text-sm text-gray-600">
+            {t("totalProducts", { count: result.total })}
+          </p>
+        )}
+      </div>
+
+      {mutationError && (
+        <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">
+          {mutationError}
+        </p>
+      )}
+
+      {loadError && (
+        <div className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">
+          <p role="alert">{loadError}</p>
+          <button
+            type="button"
+            onClick={loadProducts}
+            className="mt-2 rounded-lg border border-red-300 px-3 py-2"
+          >
+            {t("retry")}
+          </button>
         </div>
       )}
 
-      {products.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-8 text-center">
-          <p className="text-gray-600">
-            {t("empty")}
+      {isLoading ? (
+        <p role="status" className="mt-8 text-gray-600">{t("loading")}</p>
+      ) : loadError ? null : products.length === 0 ? (
+        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-8 text-center">
+          <p className="text-sm text-gray-600">
+            {t(status === "all" ? "empty" : "emptyFiltered")}
           </p>
         </div>
       ) : (
@@ -362,7 +433,7 @@ export default function AdminProductsPage() {
                       {product.isActive ? (
                         <button
                           type="button"
-                          disabled={processingId === product.id}
+                          disabled={processingId !== null}
                           onClick={() => void handleDelete(product)}
                           aria-label={
                             processingId === product.id
@@ -395,7 +466,7 @@ export default function AdminProductsPage() {
                       ) : (
                         <button
                           type="button"
-                          disabled={processingId === product.id}
+                          disabled={processingId !== null}
                           onClick={() => void handleRestore(product)}
                           className="rounded-lg px-3 py-2 text-sm font-medium text-green-700 transition hover:bg-green-50 disabled:cursor-wait disabled:opacity-50"
                         >
@@ -412,6 +483,35 @@ export default function AdminProductsPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {result && result.totalPages > 1 && (
+        <nav
+          aria-label={t("pagination")}
+          className="mt-6 flex flex-wrap items-center gap-3"
+        >
+          <button
+            type="button"
+            disabled={result.page <= 1 || processingId !== null}
+            onClick={() => navigate({ page: result.page - 1 })}
+            className="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50"
+          >
+            {t("previousPage")}
+          </button>
+
+          <span className="text-sm text-gray-700">
+            {t("pageIndicator", { page: result.page, total: result.totalPages })}
+          </span>
+
+          <button
+            type="button"
+            disabled={result.page >= result.totalPages || processingId !== null}
+            onClick={() => navigate({ page: result.page + 1 })}
+            className="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50"
+          >
+            {t("nextPage")}
+          </button>
+        </nav>
       )}
     </div>
   );
