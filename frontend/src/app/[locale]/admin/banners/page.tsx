@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, type SubmitEvent } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import {
+  type AdminBanner,
   createAdminBanner,
-  getAdminBanners,
-  updateAdminBanner,
   deleteAdminBanner,
-  type AdminBanner
+  getAdminBanners,
+  updateAdminBanner
 } from "@/lib/adminBannersApi";
 import { useTranslations } from "next-intl";
 import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
@@ -129,8 +129,8 @@ export default function AdminBannersPage() {
 
       setBanners(updatedBanners);
       setSuccess(wasEditing
-          ? t("updateSuccess")
-          : t("createSuccess"),
+        ? t("updateSuccess")
+        : t("createSuccess"),
       );
 
       resetForm();
@@ -211,7 +211,7 @@ export default function AdminBannersPage() {
     banner: AdminBanner,
   ) => {
     const confirmed = window.confirm(
-      t("deleteConfirm", { title: banner.title }),
+      t("deleteConfirm", {title: banner.title}),
     );
 
     if (!confirmed) {
@@ -226,7 +226,7 @@ export default function AdminBannersPage() {
 
       setBanners((currentBanners) =>
         currentBanners.filter((currentBanner) =>
-            currentBanner.id !== banner.id,
+          currentBanner.id !== banner.id,
         ),
       );
 
@@ -447,58 +447,58 @@ export default function AdminBannersPage() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">
-              <tr className="border-b border-gray-200 text-left">
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("titleField")}
-                </th>
+                <tr className="border-b border-gray-200 text-left">
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t("titleField")}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("image")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t("image")}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("status")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t("status")}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("order")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t("order")}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("link")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t("link")}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("actions")}
-                </th>
-              </tr>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t("actions")}
+                  </th>
+                </tr>
               </thead>
 
               <tbody>
-              {banners.map((banner) => (
-                <tr
-                  key={banner.id}
-                  className="border-b border-gray-100 last:border-b-0"
-                >
-                  <td className="px-4 py-4">
-                    <p className="font-medium text-gray-900">
-                      {banner.title}
-                    </p>
-
-                    {banner.alt && (
-                      <p className="mt-1 text-xs text-gray-500">
-                        {banner.alt}
+                {banners.map((banner) => (
+                  <tr
+                    key={banner.id}
+                    className="border-b border-gray-100 last:border-b-0"
+                  >
+                    <td className="px-4 py-4">
+                      <p className="font-medium text-gray-900">
+                        {banner.title}
                       </p>
-                    )}
-                  </td>
 
-                  <td className="max-w-xs px-4 py-4 text-sm text-gray-600">
+                      {banner.alt && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          {banner.alt}
+                        </p>
+                      )}
+                    </td>
+
+                    <td className="max-w-xs px-4 py-4 text-sm text-gray-600">
                       <span className="break-all">
                         {banner.image}
                       </span>
-                  </td>
+                    </td>
 
-                  <td className="px-4 py-4">
+                    <td className="px-4 py-4">
                       <span
                         className={
                           banner.isActive
@@ -510,56 +510,56 @@ export default function AdminBannersPage() {
                           ? t("active")
                           : t("inactive")}
                       </span>
-                  </td>
+                    </td>
 
-                  <td className="px-4 py-4 text-sm text-gray-600">
-                    {banner.sortOrder}
-                  </td>
+                    <td className="px-4 py-4 text-sm text-gray-600">
+                      {banner.sortOrder}
+                    </td>
 
-                  <td className="px-4 py-4 text-sm text-gray-600">
-                    {banner.link || "—"}
-                  </td>
+                    <td className="px-4 py-4 text-sm text-gray-600">
+                      {banner.link || "—"}
+                    </td>
 
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(banner)}
-                        className="text-sm font-medium text-blue-600 hover:text-blue-800"
-                      >
-                        {t("edit")}
-                      </button>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(banner)}
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                        >
+                          {t("edit")}
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={
-                          updatingBannerId === banner.id
-                        }
-                        onClick={() =>
-                          void handleToggleActive(banner)
-                        }
-                        className="text-sm font-medium text-amber-600 hover:text-amber-800 disabled:opacity-50"
-                      >
-                        {updatingBannerId === banner.id
-                          ? t("saving")
-                          : banner.isActive
-                            ? t("disable")
-                            : t("enable")}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={
+                            updatingBannerId === banner.id
+                          }
+                          onClick={() =>
+                            void handleToggleActive(banner)
+                          }
+                          className="text-sm font-medium text-amber-600 hover:text-amber-800 disabled:opacity-50"
+                        >
+                          {updatingBannerId === banner.id
+                            ? t("saving")
+                            : banner.isActive
+                              ? t("disable")
+                              : t("enable")}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDelete(banner)
-                        }
-                        className="text-sm font-medium text-red-600 hover:text-red-800"
-                      >
-                        {t("delete")}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDelete(banner)
+                          }
+                          className="text-sm font-medium text-red-600 hover:text-red-800"
+                        >
+                          {t("delete")}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
