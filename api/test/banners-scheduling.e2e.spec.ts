@@ -1,6 +1,6 @@
 import { ExecutionContext, INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BannersModule } from '../src/banners/banners.module.js';
@@ -182,6 +182,26 @@ describe('Banner scheduling HTTP API', () => {
       name: 'reversed dates',
       dates: { startsAt: end, endsAt: start },
     },
+    {
+      name: 'invalid leap day',
+      dates: { startsAt: '2025-02-29T10:00:00.000Z' },
+    },
+    {
+      name: 'invalid month',
+      dates: { startsAt: '2026-13-01T10:00:00.000Z' },
+    },
+    {
+      name: 'date without time',
+      dates: { startsAt: '2026-11-10' },
+    },
+    {
+      name: 'date without timezone',
+      dates: { startsAt: '2026-11-10T10:00:00' },
+    },
+    {
+      name: 'ISO week format',
+      dates: { startsAt: '2026-W45' },
+    },
   ])('rejects creation with $name', async ({ dates }) => {
     await request(app.getHttpServer())
       .post('/banners')
@@ -219,6 +239,47 @@ describe('Banner scheduling HTTP API', () => {
         endsAt: new Date(end),
       }),
     });
+  });
+
+  it('returns HTTP 400 when database rejects a concurrent schedule update', async () => {
+    prisma.banner.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError(
+        'Check constraint failed: Banner_period_valid',
+        {
+          code: 'P2004',
+          clientVersion: '6.19.3',
+          meta: {
+            database_error: 'Check constraint failed: Banner_period_valid',
+          },
+        },
+      ),
+    );
+
+    const response = await request(app.getHttpServer())
+      .patch('/banners/banner-1')
+      .set('Authorization', 'Bearer admin-token')
+      .send({
+        startsAt: '2026-11-12T00:00:00.000Z',
+      })
+      .expect(400);
+
+    expect(response.body.message).toBe('endsAt must be later than startsAt');
+
+    expect(prisma.banner.update).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a non-existent calendar date', async () => {
+    await request(app.getHttpServer())
+      .post('/banners')
+      .set('Authorization', 'Bearer admin-token')
+      .send({
+        title: 'Invalid date banner',
+        image: 'https://example.com/banner.webp',
+        startsAt: '2026-02-30T10:00:00.000Z',
+      })
+      .expect(400);
+
+    expect(prisma.banner.create).not.toHaveBeenCalled();
   });
 
   it('updates a banner without changing its dates', async () => {
@@ -265,6 +326,26 @@ describe('Banner scheduling HTTP API', () => {
     {
       name: 'reversed dates',
       dates: { startsAt: end, endsAt: start },
+    },
+    {
+      name: 'invalid leap day',
+      dates: { startsAt: '2025-02-29T10:00:00.000Z' },
+    },
+    {
+      name: 'invalid month',
+      dates: { startsAt: '2026-13-01T10:00:00.000Z' },
+    },
+    {
+      name: 'date without time',
+      dates: { startsAt: '2026-11-10' },
+    },
+    {
+      name: 'date without timezone',
+      dates: { startsAt: '2026-11-10T10:00:00' },
+    },
+    {
+      name: 'ISO week format',
+      dates: { startsAt: '2026-W45' },
     },
   ])('rejects update with $name', async ({ dates }) => {
     await request(app.getHttpServer())
@@ -427,14 +508,28 @@ describe('Banner scheduling HTTP API', () => {
     }
   });
 
-  it('allows public access to active banners endpoint', async () => {
-    await request(app.getHttpServer()).get('/banners').expect(200);
+  it('queries only active banners within their schedule', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/banners')
+      .expect(200);
+
+    expect(response.body).toEqual([]);
+
+    expect(prisma.banner.findMany).toHaveBeenCalledOnce();
 
     expect(prisma.banner.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
+        where: {
           isActive: true,
-        }),
+          AND: [
+            {
+              OR: [{ startsAt: null }, { startsAt: { lte: expect.any(Date) } }],
+            },
+            {
+              OR: [{ endsAt: null }, { endsAt: { gt: expect.any(Date) } }],
+            },
+          ],
+        },
       }),
     );
   });

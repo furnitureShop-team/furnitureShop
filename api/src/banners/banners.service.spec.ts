@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { BannersService } from './banners.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '@prisma/client';
 
 const { deleteStoredBannerImageMock } = vi.hoisted(() => ({
   deleteStoredBannerImageMock: vi.fn(),
@@ -116,6 +117,36 @@ describe('BannersService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(prismaMock.banner.create).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when database rejects a concurrent schedule update', async () => {
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: 'https://example.com/banner.webp',
+      startsAt: new Date('2026-11-10T00:00:00.000Z'),
+      endsAt: new Date('2026-11-30T00:00:00.000Z'),
+    });
+
+    prismaMock.banner.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError(
+        'Check constraint failed: Banner_period_valid',
+        {
+          code: 'P2004',
+          clientVersion: '6.19.3',
+          meta: {
+            database_error: 'Check constraint failed: Banner_period_valid',
+          },
+        },
+      ),
+    );
+
+    await expect(
+      service.update('banner-1', {
+        endsAt: '2026-11-15T00:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prismaMock.banner.update).toHaveBeenCalledOnce();
   });
 
   it('validates update using existing banner dates', async () => {

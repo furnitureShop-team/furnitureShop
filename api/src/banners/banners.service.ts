@@ -4,6 +4,27 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 import { CreateBannerDto } from './dto/create-banner.dto.js';
 import { UpdateBannerDto } from './dto/update-banner.dto.js';
 import { deleteStoredBannerImage } from './banner-image-storage.js';
+import { Prisma } from '@prisma/client';
+
+
+function isBannerPeriodConstraintError(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2004'
+  ) {
+    return false;
+  }
+
+  return [
+    error.meta?.database_error,
+    error.meta?.constraint,
+    error.message,
+  ].some(
+    (value) =>
+      typeof value === 'string' && value.includes('Banner_period_valid'),
+  );
+}
+
 
 @Injectable()
 export class BannersService {
@@ -130,29 +151,36 @@ export class BannersService {
 
     this.validateSchedule(startsAt, endsAt);
 
-    const updatedBanner = await this.prisma.banner.update({
-      where: { id },
-      data: {
-        title: dto.title,
-        image: uploadedImageUrl ?? dto.image,
-        alt: dto.alt,
-        link: dto.link,
-        isActive: dto.isActive,
-        sortOrder: dto.sortOrder,
-        startsAt:
-          dto.startsAt === undefined
-            ? undefined
-            : dto.startsAt
-              ? new Date(dto.startsAt)
-              : null,
-        endsAt:
-          dto.endsAt === undefined
-            ? undefined
-            : dto.endsAt
-              ? new Date(dto.endsAt)
-              : null,
-      },
-    });
+    const updatedBanner = await this.prisma.banner
+      .update({
+        where: { id },
+        data: {
+          title: dto.title,
+          image: uploadedImageUrl ?? dto.image,
+          alt: dto.alt,
+          link: dto.link,
+          isActive: dto.isActive,
+          sortOrder: dto.sortOrder,
+          startsAt:
+            dto.startsAt === undefined
+              ? undefined
+              : dto.startsAt
+                ? new Date(dto.startsAt)
+                : null,
+          endsAt:
+            dto.endsAt === undefined
+              ? undefined
+              : dto.endsAt
+                ? new Date(dto.endsAt)
+                : null,
+        },
+      }).catch((error: unknown) => {
+        if (isBannerPeriodConstraintError(error)) {
+          throw new BadRequestException('endsAt must be later than startsAt');
+        }
+
+        throw error;
+      });
     const newImage = uploadedImageUrl ?? dto.image;
 
     if (newImage !== undefined && newImage !== banner.image) {

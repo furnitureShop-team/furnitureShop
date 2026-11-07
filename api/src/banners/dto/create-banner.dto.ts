@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -65,11 +66,19 @@ export class CreateBannerDto {
 
   @IsOptional()
   @Transform(({ value }) => (value === 'null' ? null : value))
-  @IsISO8601()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/,
+    { message: 'startsAt must be a valid ISO datetime with timezone' },
+  )
   startsAt?: string | null;
 
   @IsOptional()
   @Transform(({ value }) => (value === 'null' ? null : value))
-  @IsISO8601()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/,
+    { message: 'endsAt must be a valid ISO datetime with timezone' },
+  )
   endsAt?: string | null;
 }
