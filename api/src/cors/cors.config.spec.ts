@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { getCorsOrigins } from './cors.config.js';
 
 describe('getCorsOrigins', () => {
@@ -44,5 +45,36 @@ describe('getCorsOrigins', () => {
     expect(() => getCorsOrigins({ CORS_ORIGINS: value })).toThrow(
       'Invalid CORS origin',
     );
+  });
+
+  describe('Production environment restrictions (Task-119 / S-08)', () => {
+    it('rejects insecure HTTP origins in production', () => {
+      expect(() =>
+        getCorsOrigins({
+          CORS_ORIGINS: 'http://shop.example.com',
+          NODE_ENV: 'production',
+        }),
+      ).toThrow('Insecure CORS origin');
+    });
+
+    it('rejects localhost origins in production', () => {
+      expect(() =>
+        getCorsOrigins({
+          CORS_ORIGINS: 'https://localhost:3000',
+          NODE_ENV: 'production',
+        }),
+      ).toThrow('Localhost origin');
+    });
+
+    it('accepts valid HTTPS origins in production', () => {
+      const origins = getCorsOrigins({
+        CORS_ORIGINS: 'https://shop.example.com, https://admin.example.com',
+        NODE_ENV: 'production',
+      });
+      expect(origins).toEqual([
+        'https://shop.example.com',
+        'https://admin.example.com',
+      ]);
+    });
   });
 });
