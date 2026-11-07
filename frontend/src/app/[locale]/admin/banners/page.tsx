@@ -119,6 +119,7 @@ export default function AdminBannersPage() {
         await updateAdminBanner(editingBannerId, {
           ...payload,
           link: link.trim() || null,
+          alt: alt.trim() || null,
         });
       } else {
         await createAdminBanner(payload);
