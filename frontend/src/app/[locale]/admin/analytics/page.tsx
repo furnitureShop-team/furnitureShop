@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatCurrency } from "@/lib/format";
-import { useLocale, useTranslations } from "next-intl";
-import { getAnalyticsSummary, type AnalyticsSummary } from "@/lib/adminAnalyticsApi";
+import { usePriceFormatter } from "@/lib/format";
+import { useTranslations } from "next-intl";
+import {
+  type AnalyticsSummary,
+  getAnalyticsSummary
+} from "@/lib/adminAnalyticsApi";
 
 export default function AdminAnalyticsPage() {
   const t = useTranslations("AdminAnalytics");
-  const locale = useLocale();
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-
+  const formatPrice = usePriceFormatter();
   useEffect(() => {
     let isCancelled = false;
 
@@ -67,7 +69,7 @@ export default function AdminAnalyticsPage() {
   const cards = [
     {
       label: t("totalRevenue"),
-      value: formatCurrency(summary.totalRevenue, "KGS", locale),
+      value: formatPrice(Number(summary.totalRevenue), "KGS"),
     },
     {
       label: t("totalOrders"),
