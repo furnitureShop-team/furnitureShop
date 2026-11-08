@@ -8,9 +8,11 @@ import type {
 
 export const getAdminOrders = async (
   params?: GetOrdersParams,
+  signal?: AbortSignal,
 ): Promise<AdminOrdersResponse> => {
   const response = await axiosApi.get<AdminOrdersResponse>('/orders', {
     params,
+    signal,
   });
   return response.data;
 };
@@ -22,5 +24,15 @@ export const updateAdminOrderStatus = async (
   const response = await axiosApi.patch<AdminOrder>(`/orders/${orderId}`, {
     status,
   });
+  return response.data;
+};
+
+export const getAdminOrder = async (
+  orderId: string,
+): Promise<AdminOrder> => {
+  const response = await axiosApi.get<AdminOrder>(
+    `/orders/${encodeURIComponent(orderId)}`,
+  );
+
   return response.data;
 };

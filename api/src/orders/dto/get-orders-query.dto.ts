@@ -4,7 +4,7 @@ import {
   IsString,
   IsDateString,
   IsInt,
-  Min,
+  Min, Matches, MaxLength, Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OrderStatus } from '@prisma/client';
@@ -12,6 +12,7 @@ import { OrderStatus } from '@prisma/client';
 export class GetOrdersQueryDto {
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   search?: string;
 
   @IsOptional()
@@ -19,22 +20,25 @@ export class GetOrdersQueryDto {
   status?: OrderStatus;
 
   @IsOptional()
-  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
   startDate?: string;
 
   @IsOptional()
-  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
   endDate?: string;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page?: number = 1;
+  page = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  limit?: number = 20;
+  @Max(100)
+  limit = 25;
 }

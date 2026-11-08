@@ -72,13 +72,11 @@ export interface CustomerOrder {
 }
 
 export interface AdminOrdersResponse {
-  items: AdminOrder[];
-  meta: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  };
+  data: AdminOrder[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface GetOrdersParams {

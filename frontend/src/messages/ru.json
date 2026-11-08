@@ -242,6 +242,7 @@
     "description": "Просмотр заказов и управление их статусами",
     "loading": "Загрузка заказов...",
     "empty": "Заказов пока нет",
+    "emptyFiltered": "По выбранным фильтрам заказов нет",
     "refresh": "Обновить",
     "loadError": "Не удалось загрузить заказы",
     "updateError": "Не удалось обновить статус заказа",
@@ -254,13 +255,33 @@
       "NEW": "Новый",
       "PROCESSING": "В обработке",
       "DELIVERED": "Доставлен",
-      "CANCELED": "Отменен"
+      "CANCELED": "Отменён"
     },
     "totalCount": "Всего: {count}",
     "deliveryMethods": {
       "COURIER": "Курьерская доставка",
       "PICKUP": "Самовывоз"
-    }
+    },
+    "search": "Поиск",
+    "searchPlaceholder": "Имя, телефон или номер заказа",
+    "allStatuses": "Все статусы",
+    "dateFrom": "С даты",
+    "dateTo": "По дату включительно",
+    "timezoneHelp": "Даты считаются по времени магазина (Asia/Bishkek).",
+    "pageSize": "Заказов на странице",
+    "pagination": "Страницы заказов",
+    "previousPage": "Назад",
+    "nextPage": "Далее",
+    "pageIndicator": "Страница {page} из {total}",
+    "backToOrders": "Назад к заказам",
+    "detailTitle": "Детали заказа",
+    "detailLoadError": "Не удалось загрузить заказ",
+    "customerInfo": "Информация о клиенте",
+    "phone": "Телефон",
+    "email": "Электронная почта",
+    "deliveryAddress": "Адрес доставки",
+    "comment": "Комментарий",
+    "items": "Товары в заказе"
   },
   "Warehouse": {
     "eyebrow": "Складской модуль",
