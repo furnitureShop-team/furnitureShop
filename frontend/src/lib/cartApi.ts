@@ -1,5 +1,6 @@
 import axiosApi from '@/axios';
 import type { Product } from '@/types/product';
+import { getGuestCartProduct } from './cartProductApi';
 
 export interface ServerCartItem {
   productId: string;
@@ -8,6 +9,8 @@ export interface ServerCartItem {
 }
 
 export const cartApi = {
+  getProduct: (productId: string): Promise<Product | null> =>
+    getGuestCartProduct(axiosApi, productId),
   get: async (): Promise<{ items: ServerCartItem[] }> => {
     const { data } = await axiosApi.get<{ items: ServerCartItem[] }>('/cart');
     return data;
