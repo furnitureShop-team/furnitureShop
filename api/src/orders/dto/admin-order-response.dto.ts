@@ -1,4 +1,9 @@
-import { OrderStatus, PaymentMethod, DeliveryMethod, UserType } from '@prisma/client';
+import {
+  OrderStatus,
+  PaymentMethod,
+  DeliveryMethod,
+  UserType,
+} from '@prisma/client';
 
 export class AdminOrderResponseDto {
   id: string;

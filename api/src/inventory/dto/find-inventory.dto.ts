@@ -55,7 +55,6 @@ export class FindInventoryDto extends PaginationQueryDto {
   @IsOptional()
   @IsDateString()
   dateTo?: string;
-
 }
 
 export class FindMovementsDto extends PaginationQueryDto {
@@ -87,5 +86,4 @@ export class FindMovementsDto extends PaginationQueryDto {
   @IsOptional()
   @IsDateString()
   dateTo?: string;
-
 }

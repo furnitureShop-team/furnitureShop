@@ -1,7 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from "../prisma/prisma.service.js";
-import { MergeCartDto } from "./dto/merge-cart.dto.js";
-import { publicProductSelect } from "../products/public-product.select.js";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { MergeCartDto } from './dto/merge-cart.dto.js';
+import { publicProductSelect } from '../products/public-product.select.js';
 
 @Injectable()
 export class CartService {
@@ -66,7 +70,8 @@ export class CartService {
     });
 
     if (!item) throw new NotFoundException('Cart item not found');
-    if (!item.product.isActive) throw new BadRequestException('Product is inactive');
+    if (!item.product.isActive)
+      throw new BadRequestException('Product is inactive');
 
     const safeQuantity = Math.min(quantity, item.product.stock);
 
@@ -111,19 +116,24 @@ export class CartService {
           quantity: Math.min(item.quantity, product.stock),
         };
       })
-      .filter((item): item is { productId: string; quantity: number } => item !== null);
+      .filter(
+        (item): item is { productId: string; quantity: number } =>
+          item !== null,
+      );
 
     if (validMerges.length === 0) return this.getCart(userId);
 
     const existingCartItems = await this.prisma.cartItem.findMany({
       where: {
         userId,
-        productId: { in: validMerges.map((i) => i.productId) }
+        productId: { in: validMerges.map((i) => i.productId) },
       },
-      select: { productId: true, quantity: true }
+      select: { productId: true, quantity: true },
     });
 
-    const existingMap = new Map(existingCartItems.map((i) => [i.productId, i.quantity]));
+    const existingMap = new Map(
+      existingCartItems.map((i) => [i.productId, i.quantity]),
+    );
 
     await this.prisma.$transaction(
       validMerges.map((item) => {
@@ -133,10 +143,14 @@ export class CartService {
 
         return this.prisma.cartItem.upsert({
           where: { userId_productId: { userId, productId: item.productId } },
-          create: { userId, productId: item.productId, quantity: finalQuantity },
+          create: {
+            userId,
+            productId: item.productId,
+            quantity: finalQuantity,
+          },
           update: { quantity: finalQuantity },
         });
-      })
+      }),
     );
 
     return this.getCart(userId);

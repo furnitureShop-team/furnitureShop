@@ -1,4 +1,4 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
 
 export interface AdminProductCategory {
   id: string;
@@ -12,7 +12,7 @@ export interface AdminProductImage {
   alt: string | null;
   isMain: boolean;
   sortOrder: number;
-  type: "IMAGE" | "VIDEO";
+  type: 'IMAGE' | 'VIDEO';
   productId: string;
   createdAt: string;
 }
@@ -47,21 +47,16 @@ export interface AdminProduct {
 }
 
 export const getAdminProducts = async () => {
-  const response =
-    await axiosApi.get<AdminProduct[]>("/products/admin/list");
+  const response = await axiosApi.get<AdminProduct[]>('/products/admin/list');
 
   return response.data;
 };
 
-export const deleteAdminProduct = async (
-  productId: string,
-) => {
+export const deleteAdminProduct = async (productId: string) => {
   await axiosApi.delete(`/products/${productId}`);
 };
 
-export const restoreAdminProduct = async (
-  productId: string,
-) => {
+export const restoreAdminProduct = async (productId: string) => {
   const response = await axiosApi.patch<AdminProduct>(
     `/products/${productId}/restore`,
   );
@@ -85,9 +80,7 @@ export interface AdminProductPayload {
   categoryId: string;
 }
 
-export const getAdminProduct = async (
-  productId: string,
-) => {
+export const getAdminProduct = async (productId: string) => {
   const response = await axiosApi.get<AdminProduct>(
     `/products/admin/${productId}`,
   );
@@ -95,13 +88,8 @@ export const getAdminProduct = async (
   return response.data;
 };
 
-export const createAdminProduct = async (
-  payload: AdminProductPayload,
-) => {
-  const response = await axiosApi.post<AdminProduct>(
-    "/products",
-    payload,
-  );
+export const createAdminProduct = async (payload: AdminProductPayload) => {
+  const response = await axiosApi.post<AdminProduct>('/products', payload);
 
   return response.data;
 };
@@ -129,14 +117,14 @@ export const uploadAdminProductImage = async (
   file: File,
 ) => {
   const formData = new FormData();
-  formData.append("image", file);
+  formData.append('image', file);
 
   const response = await axiosApi.post<AdminProductImage>(
     `/products/${productId}/images`,
     formData,
     {
       headers: {
-        "Content-Type": "multipart/form-data",
+        'Content-Type': 'multipart/form-data',
       },
     },
   );
@@ -161,7 +149,5 @@ export const deleteAdminProductImage = async (
   productId: string,
   imageId: string,
 ) => {
-  await axiosApi.delete(
-    `/products/${productId}/images/${imageId}`,
-  );
+  await axiosApi.delete(`/products/${productId}/images/${imageId}`);
 };

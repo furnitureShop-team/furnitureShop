@@ -10,7 +10,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
-import { Prisma } from "@prisma/client";
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class ProductsService {
@@ -50,10 +50,7 @@ export class ProductsService {
           ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
           ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
           ...(categoryId && {
-            OR: [
-              { categoryId },
-              { category: { parentId: categoryId } },
-            ],
+            OR: [{ categoryId }, { category: { parentId: categoryId } }],
           }),
         };
 

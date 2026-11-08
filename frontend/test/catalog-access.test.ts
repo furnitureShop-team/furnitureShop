@@ -1,14 +1,12 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import test from "node:test";
-import { AxiosError, AxiosHeaders } from "axios";
-import {
-  getCatalogMutationErrorMessage,
-} from "../src/lib/catalogMutationError.ts";
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { AxiosError, AxiosHeaders } from 'axios';
+import { getCatalogMutationErrorMessage } from '../src/lib/catalogMutationError.ts';
 
 const messages = {
-  unauthorized: "Session expired",
-  forbidden: "Admin role required",
+  unauthorized: 'Session expired',
+  forbidden: 'Admin role required',
 };
 
 type CatalogAccessErrorKey = keyof typeof messages;
@@ -23,7 +21,7 @@ function createHttpError(
   status: number,
   data: unknown = {},
 ): AxiosError<unknown> {
-  const error = new AxiosError<unknown>("Request failed");
+  const error = new AxiosError<unknown>('Request failed');
 
   error.response = {
     status,
@@ -38,31 +36,31 @@ function createHttpError(
   return error;
 }
 
-test("401 displays the session-expired message", () => {
+test('401 displays the session-expired message', () => {
   const result = getCatalogMutationErrorMessage(
     createHttpError(401),
     translate,
-    "Save failed",
+    'Save failed',
   );
 
   assert.equal(result, messages.unauthorized);
 });
 
-test("403 displays the admin-rights message", () => {
+test('403 displays the admin-rights message', () => {
   const result = getCatalogMutationErrorMessage(
-    createHttpError(403, { message: "Forbidden" }),
+    createHttpError(403, { message: 'Forbidden' }),
     translate,
-    "Save failed",
+    'Save failed',
   );
 
   assert.equal(result, messages.forbidden);
 });
 
-test("403 is determined by status even when the response body is empty", () => {
+test('403 is determined by status even when the response body is empty', () => {
   const result = getCatalogMutationErrorMessage(
     createHttpError(403, null),
     translate,
-    "Delete failed",
+    'Delete failed',
   );
 
   assert.equal(result, messages.forbidden);
@@ -73,76 +71,59 @@ for (const status of [400, 404, 409, 422, 500]) {
     const result = getCatalogMutationErrorMessage(
       createHttpError(status),
       translate,
-      "Original operation error",
+      'Original operation error',
     );
 
-    assert.equal(result, "Original operation error");
+    assert.equal(result, 'Original operation error');
   });
 }
 
-test("existing validation details can be preserved as the fallback", () => {
+test('existing validation details can be preserved as the fallback', () => {
   const result = getCatalogMutationErrorMessage(
     createHttpError(400),
     translate,
-    "Product name is required, Price must be positive",
+    'Product name is required, Price must be positive',
   );
 
-  assert.equal(
-    result,
-    "Product name is required, Price must be positive",
-  );
+  assert.equal(result, 'Product name is required, Price must be positive');
 });
 
-test("network errors preserve the fallback", () => {
+test('network errors preserve the fallback', () => {
   const result = getCatalogMutationErrorMessage(
-    new AxiosError("Network Error", "ERR_NETWORK"),
+    new AxiosError('Network Error', 'ERR_NETWORK'),
     translate,
-    "Upload failed",
+    'Upload failed',
   );
 
-  assert.equal(result, "Upload failed");
+  assert.equal(result, 'Upload failed');
 });
 
-test("non-Axios errors and missing errors do not crash the handler", () => {
-  const errors: unknown[] = [
-    new Error("Unexpected error"),
-    null,
-    undefined,
-  ];
+test('non-Axios errors and missing errors do not crash the handler', () => {
+  const errors: unknown[] = [new Error('Unexpected error'), null, undefined];
 
   for (const error of errors) {
     assert.equal(
-      getCatalogMutationErrorMessage(
-        error,
-        translate,
-        "Operation failed",
-      ),
-      "Operation failed",
+      getCatalogMutationErrorMessage(error, translate, 'Operation failed'),
+      'Operation failed',
     );
   }
 });
 
-for (const locale of ["ru", "ky", "en"]) {
+for (const locale of ['ru', 'ky', 'en']) {
   test(`${locale} contains both catalog-access translations`, () => {
-    const fileUrl = new URL(
-      `../src/messages/${locale}.json`,
-      import.meta.url,
-    );
+    const fileUrl = new URL(`../src/messages/${locale}.json`, import.meta.url);
 
     const translations = JSON.parse(
-      readFileSync(fileUrl, "utf8"),
+      readFileSync(fileUrl, 'utf8'),
     ) as TranslationFile;
 
-    const keys: CatalogAccessErrorKey[] = [
-      "unauthorized",
-      "forbidden",
-    ];
+    const keys: CatalogAccessErrorKey[] = ['unauthorized', 'forbidden'];
 
     for (const key of keys) {
       const value = translations.CatalogAccess?.[key];
 
       assert.ok(
-        typeof value === "string",
+        typeof value === 'string',
         `${locale}: CatalogAccess.${key} must be a string`,
       );
 

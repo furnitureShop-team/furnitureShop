@@ -5,12 +5,19 @@ import { InventoryService } from '../inventory/inventory.service.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
 import { publicProductSelect } from '../products/public-product.select.js';
 import { PublicOrderResponseDto } from './dto/public-order-response.dto.js';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { toAdminOrderResponse, toPublicOrderResponse } from './orders.mapper.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import {
+  toAdminOrderResponse,
+  toPublicOrderResponse,
+} from './orders.mapper.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
-import { canTransition } from "./order-status.policy.js";
-import { GetOrdersQueryDto } from "./dto/get-orders-query.dto.js";
-import { AdminOrderResponseDto } from "./dto/admin-order-response.dto.js";
+import { canTransition } from './order-status.policy.js';
+import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
+import { AdminOrderResponseDto } from './dto/admin-order-response.dto.js';
 
 @Injectable()
 export class OrdersService {
@@ -144,7 +151,9 @@ export class OrdersService {
     if (startDate || endDate) {
       where.createdAt = {
         gte: startDate ? new Date(startDate) : undefined,
-        lte: endDate ? new Date(new Date(endDate).setHours(23, 59, 59, 999)) : undefined,
+        lte: endDate
+          ? new Date(new Date(endDate).setHours(23, 59, 59, 999))
+          : undefined,
       };
     }
 

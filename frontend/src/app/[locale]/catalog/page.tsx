@@ -16,9 +16,7 @@ interface CatalogPageProps {
   }>;
 }
 
-export default async function CatalogPage({
-                                            searchParams,
-                                          }: CatalogPageProps) {
+export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const params = await searchParams;
   const t = await getTranslations('Catalog');
 
@@ -91,9 +89,9 @@ export default async function CatalogPage({
   const visiblePages =
     firstVisiblePage <= lastVisiblePage
       ? Array.from(
-        { length: lastVisiblePage - firstVisiblePage + 1 },
-        (_, index) => firstVisiblePage + index,
-      )
+          { length: lastVisiblePage - firstVisiblePage + 1 },
+          (_, index) => firstVisiblePage + index,
+        )
       : [];
 
   return (

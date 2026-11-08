@@ -1,19 +1,10 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
 
-export type AdminUserRole =
-  | "USER"
-  | "MANAGER"
-  | "ADMIN"
-  | "WAREHOUSE";
+export type AdminUserRole = 'USER' | 'MANAGER' | 'ADMIN' | 'WAREHOUSE';
 
-export type AssignableUserRole =
-  | "USER"
-  | "MANAGER"
-  | "WAREHOUSE";
+export type AssignableUserRole = 'USER' | 'MANAGER' | 'WAREHOUSE';
 
-export type AdminUserType =
-  | "INDIVIDUAL"
-  | "COMPANY";
+export type AdminUserType = 'INDIVIDUAL' | 'COMPANY';
 
 export interface AdminUser {
   id: string;
@@ -26,8 +17,7 @@ export interface AdminUser {
 }
 
 export const getAdminUsers = async () => {
-  const response =
-    await axiosApi.get<AdminUser[]>("/users");
+  const response = await axiosApi.get<AdminUser[]>('/users');
 
   return response.data;
 };
@@ -36,8 +26,9 @@ export const updateAdminUserRole = async (
   id: string,
   role: AssignableUserRole,
 ) => {
-  const response =
-    await axiosApi.patch<AdminUser>(`/users/${id}/role`, { role });
+  const response = await axiosApi.patch<AdminUser>(`/users/${id}/role`, {
+    role,
+  });
 
   return response.data;
 };

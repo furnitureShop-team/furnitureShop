@@ -1,16 +1,19 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { formatCurrency } from "@/lib/format";
-import { useLocale, useTranslations } from "next-intl";
-import { getAnalyticsSummary, type AnalyticsSummary } from "@/lib/adminAnalyticsApi";
+import { useEffect, useState } from 'react';
+import { formatCurrency } from '@/lib/format';
+import { useLocale, useTranslations } from 'next-intl';
+import {
+  getAnalyticsSummary,
+  type AnalyticsSummary,
+} from '@/lib/adminAnalyticsApi';
 
 export default function AdminAnalyticsPage() {
-  const t = useTranslations("AdminAnalytics");
+  const t = useTranslations('AdminAnalytics');
   const locale = useLocale();
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let isCancelled = false;
@@ -22,15 +25,10 @@ export default function AdminAnalyticsPage() {
         }
       })
       .catch((error) => {
-        console.error(
-          "Failed to load analytics:",
-          error,
-        );
+        console.error('Failed to load analytics:', error);
 
         if (!isCancelled) {
-          setError(
-            t("loadError"),
-          );
+          setError(t('loadError'));
         }
       })
       .finally(() => {
@@ -47,9 +45,7 @@ export default function AdminAnalyticsPage() {
   if (isLoading) {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-6">
-        <p className="text-gray-600">
-          {t("loading")}
-        </p>
+        <p className="text-gray-600">{t('loading')}</p>
       </div>
     );
   }
@@ -57,44 +53,42 @@ export default function AdminAnalyticsPage() {
   if (error || !summary) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-6">
-        <p className="text-red-700">
-          {error || t("unavailable")}
-        </p>
+        <p className="text-red-700">{error || t('unavailable')}</p>
       </div>
     );
   }
 
   const cards = [
     {
-      label: t("totalRevenue"),
-      value: formatCurrency(summary.totalRevenue, "KGS", locale),
+      label: t('totalRevenue'),
+      value: formatCurrency(summary.totalRevenue, 'KGS', locale),
     },
     {
-      label: t("totalOrders"),
+      label: t('totalOrders'),
       value: summary.totalOrders,
     },
     {
-      label: t("newOrders"),
+      label: t('newOrders'),
       value: summary.newOrders,
     },
     {
-      label: t("processingOrders"),
+      label: t('processingOrders'),
       value: summary.processingOrders,
     },
     {
-      label: t("deliveredOrders"),
+      label: t('deliveredOrders'),
       value: summary.deliveredOrders,
     },
     {
-      label: t("canceledOrders"),
+      label: t('canceledOrders'),
       value: summary.canceledOrders,
     },
     {
-      label: t("users"),
+      label: t('users'),
       value: summary.totalUsers,
     },
     {
-      label: t("products"),
+      label: t('products'),
       value: summary.totalProducts,
     },
   ];
@@ -102,13 +96,9 @@ export default function AdminAnalyticsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          {t("title")}
-        </h1>
+        <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
 
-        <p className="mt-2 text-gray-600">
-          {t("description")}
-        </p>
+        <p className="mt-2 text-gray-600">{t('description')}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -117,9 +107,7 @@ export default function AdminAnalyticsPage() {
             key={card.label}
             className="rounded-2xl border border-gray-200 bg-white p-6"
           >
-            <p className="text-sm text-gray-500">
-              {card.label}
-            </p>
+            <p className="text-sm text-gray-500">{card.label}</p>
 
             <p className="mt-3 text-3xl font-bold text-gray-900">
               {card.value}

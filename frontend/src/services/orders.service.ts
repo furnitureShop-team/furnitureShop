@@ -1,5 +1,10 @@
-import axiosApi from "@/axios";
-import type { CustomerOrder, DeliveryMethod, OrderStatus, PaymentMethod } from "@/types/order";
+import axiosApi from '@/axios';
+import type {
+  CustomerOrder,
+  DeliveryMethod,
+  OrderStatus,
+  PaymentMethod,
+} from '@/types/order';
 
 export interface CreateOrderItemDto {
   productId: string;
@@ -34,7 +39,7 @@ export interface PublicOrderConfirmation {
 export async function createOrder(
   dto: CreateOrderDto,
 ): Promise<{ id: string }> {
-  const { data } = await axiosApi.post<{ id: string }>("/orders", dto);
+  const { data } = await axiosApi.post<{ id: string }>('/orders', dto);
   return data;
 }
 
@@ -48,6 +53,6 @@ export async function getOrderConfirmation(
 }
 
 export async function getMyOrders(): Promise<CustomerOrder[]> {
-  const { data } = await axiosApi.get<CustomerOrder[]>("/orders/my");
+  const { data } = await axiosApi.get<CustomerOrder[]>('/orders/my');
   return data;
 }

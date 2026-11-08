@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import { routing } from "@/i18n/routing";
-import { useAuthStore } from "@/store/useAuthStore";
-import { useCartStore } from "@/store/useCartStore";
-import { AuthButtons } from "@/components/AuthButtons";
-import Image from "next/image";
-import { useCartHydrated } from "@/store/useCartHydrated";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useTranslations, useLocale, hasLocale } from "next-intl";
+import { routing } from '@/i18n/routing';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useCartStore } from '@/store/useCartStore';
+import { AuthButtons } from '@/components/AuthButtons';
+import Image from 'next/image';
+import { useCartHydrated } from '@/store/useCartHydrated';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { useTranslations, useLocale, hasLocale } from 'next-intl';
 
 export const Header = () => {
-  const t = useTranslations("Nav");
+  const t = useTranslations('Nav');
   const totalCount = useCartStore((state) => state.getTotalCount());
   const hydrated = useCartHydrated();
 
@@ -19,7 +19,8 @@ export const Header = () => {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
 
-  const focusClass = "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-sm";
+  const focusClass =
+    'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-sm';
 
   return (
     <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
@@ -27,7 +28,7 @@ export const Header = () => {
         <Link href="/" className={`flex items-center gap-3 ${focusClass}`}>
           <Image
             src="/baha_logo_dark.png"
-            alt={t("brandName")}
+            alt={t('brandName')}
             width={56}
             height={56}
             priority
@@ -35,30 +36,45 @@ export const Header = () => {
           />
           <div className="flex flex-col leading-tight">
             <span className="text-xl font-extrabold text-gray-900 tracking-tight">
-              {t("brandName")}
+              {t('brandName')}
             </span>
             <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600">
-              {t("logoSubtitle")}
+              {t('logoSubtitle')}
             </span>
           </div>
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
-          <Link href="/catalog" className={`hover:text-brand transition ${focusClass}`}>
-            {t("catalog")}
+          <Link
+            href="/catalog"
+            className={`hover:text-brand transition ${focusClass}`}
+          >
+            {t('catalog')}
           </Link>
-          <Link href="/catalog?new=true" className={`hover:text-brand transition ${focusClass}`}>
-            {t("newArrivals")}
+          <Link
+            href="/catalog?new=true"
+            className={`hover:text-brand transition ${focusClass}`}
+          >
+            {t('newArrivals')}
           </Link>
-          <Link href="/catalog?sale=true" className={`hover:text-brand transition ${focusClass}`}>
-            {t("promotions")}
+          <Link
+            href="/catalog?sale=true"
+            className={`hover:text-brand transition ${focusClass}`}
+          >
+            {t('promotions')}
           </Link>
-          <Link href="/contacts" className={`hover:text-brand transition ${focusClass}`}>
-            {t("contacts")}
+          <Link
+            href="/contacts"
+            className={`hover:text-brand transition ${focusClass}`}
+          >
+            {t('contacts')}
           </Link>
-          {(user?.role === "WAREHOUSE" || user?.role === "ADMIN") && (
-            <Link href="/admin/warehouse" className={`hover:text-brand transition ${focusClass}`}>
-              {t("warehouse")}
+          {(user?.role === 'WAREHOUSE' || user?.role === 'ADMIN') && (
+            <Link
+              href="/admin/warehouse"
+              className={`hover:text-brand transition ${focusClass}`}
+            >
+              {t('warehouse')}
             </Link>
           )}
         </nav>
@@ -73,7 +89,7 @@ export const Header = () => {
               }
             }}
             className={`text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand cursor-pointer ${focusClass}`}
-            aria-label={t("language")}
+            aria-label={t('language')}
           >
             {routing.locales.map((loc) => (
               <option key={loc} value={loc}>
@@ -84,7 +100,7 @@ export const Header = () => {
 
           <button
             className={`hover:text-brand transition ${focusClass}`}
-            aria-label={t("search")}
+            aria-label={t('search')}
             type="button"
           >
             <svg
@@ -104,7 +120,7 @@ export const Header = () => {
 
           <button
             className={`hover:text-brand transition ${focusClass}`}
-            aria-label={t("favorites")}
+            aria-label={t('favorites')}
             type="button"
           >
             <svg
@@ -122,12 +138,12 @@ export const Header = () => {
             </svg>
           </button>
 
-          <AuthButtons/>
+          <AuthButtons />
 
           <Link
             href="/cart"
             className={`relative hover:text-brand transition ${focusClass}`}
-            aria-label={t("cart")}
+            aria-label={t('cart')}
           >
             <svg
               className="w-5 h-5"

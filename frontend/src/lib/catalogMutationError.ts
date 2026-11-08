@@ -1,10 +1,8 @@
-import axios from "axios";
+import axios from 'axios';
 
-type CatalogAccessErrorKey = "unauthorized" | "forbidden";
+type CatalogAccessErrorKey = 'unauthorized' | 'forbidden';
 
-type CatalogAccessTranslator = (
-  key: CatalogAccessErrorKey,
-) => string;
+type CatalogAccessTranslator = (key: CatalogAccessErrorKey) => string;
 
 export function getCatalogMutationErrorMessage(
   error: unknown,
@@ -18,11 +16,11 @@ export function getCatalogMutationErrorMessage(
   const status = error.response?.status;
 
   if (status === 401) {
-    return translate("unauthorized");
+    return translate('unauthorized');
   }
 
   if (status === 403) {
-    return translate("forbidden");
+    return translate('forbidden');
   }
 
   return fallback;

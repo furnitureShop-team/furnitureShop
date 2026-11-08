@@ -66,14 +66,25 @@ function LoginForm() {
           <h1 className="text-2xl font-bold text-charcoal">{t('title')}</h1>
           <p className="text-sm text-gray-500 mt-2">
             {t('noAccount')}{' '}
-            <Link href="/register" className="text-charcoal font-bold hover:underline">
+            <Link
+              href="/register"
+              className="text-charcoal font-bold hover:underline"
+            >
               {t('registerLink')}
             </Link>
           </p>
         </div>
 
-        <form onSubmit={onSubmit} noValidate aria-busy={isLoading} className="space-y-5">
-          <Field label={t('identifier')} error={form.formState.errors.identifier?.message}>
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          aria-busy={isLoading}
+          className="space-y-5"
+        >
+          <Field
+            label={t('identifier')}
+            error={form.formState.errors.identifier?.message}
+          >
             <input
               type="text"
               autoComplete="username"
@@ -83,7 +94,10 @@ function LoginForm() {
             />
           </Field>
 
-          <Field label={t('password')} error={form.formState.errors.password?.message}>
+          <Field
+            label={t('password')}
+            error={form.formState.errors.password?.message}
+          >
             <input
               type="password"
               autoComplete="current-password"
@@ -94,7 +108,10 @@ function LoginForm() {
           </Field>
 
           {apiError && (
-            <div role="alert" className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
+            <div
+              role="alert"
+              className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100"
+            >
               {apiError}
             </div>
           )}
@@ -114,20 +131,38 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone">Загрузка...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone">
+          Загрузка...
+        </div>
+      }
+    >
       <LoginForm />
     </Suspense>
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div>
       <label className="block text-sm font-semibold text-charcoal mb-1.5">
         {label}
       </label>
       {children}
-      {error && <p role="alert" className="text-xs text-red-500 font-medium mt-1.5">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-red-500 font-medium mt-1.5">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

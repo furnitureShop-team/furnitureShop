@@ -1,4 +1,4 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
 
 export interface AdminBanner {
   id: string;
@@ -24,17 +24,13 @@ export interface CreateBannerPayload {
 }
 
 export const getAdminBanners = async () => {
-  const response =
-    await axiosApi.get<AdminBanner[]>("/banners/admin");
+  const response = await axiosApi.get<AdminBanner[]>('/banners/admin');
 
   return response.data;
 };
 
-export const createAdminBanner = async (
-  payload: CreateBannerPayload,
-) => {
-  const response =
-    await axiosApi.post<AdminBanner>("/banners", payload);
+export const createAdminBanner = async (payload: CreateBannerPayload) => {
+  const response = await axiosApi.post<AdminBanner>('/banners', payload);
 
   return response.data;
 };
@@ -45,14 +41,11 @@ export const updateAdminBanner = async (
   id: string,
   payload: UpdateBannerPayload,
 ) => {
-  const response =
-    await axiosApi.patch<AdminBanner>(`/banners/${id}`, payload);
+  const response = await axiosApi.patch<AdminBanner>(`/banners/${id}`, payload);
 
   return response.data;
 };
 
-export const deleteAdminBanner = async (
-  id: string,
-) => {
+export const deleteAdminBanner = async (id: string) => {
   await axiosApi.delete(`/banners/${id}`);
 };

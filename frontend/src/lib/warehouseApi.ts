@@ -1,11 +1,7 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
 
 export type UnitStatus =
-  | "IN_STOCK"
-  | "RESERVED"
-  | "SOLD"
-  | "WRITTEN_OFF"
-  | "LOST";
+  'IN_STOCK' | 'RESERVED' | 'SOLD' | 'WRITTEN_OFF' | 'LOST';
 
 export interface Warehouse {
   id: string;
@@ -71,12 +67,12 @@ export interface MovementFilters {
 export const WAREHOUSE_PAGE_SIZE = 25;
 
 export const getWarehouses = async () => {
-  const response = await axiosApi.get<Warehouse[]>("/inventory/warehouses");
+  const response = await axiosApi.get<Warehouse[]>('/inventory/warehouses');
   return response.data;
 };
 
 export const getWarehouseProducts = async () => {
-  const response = await axiosApi.get<WarehouseProduct[]>("/products");
+  const response = await axiosApi.get<WarehouseProduct[]>('/products');
   return response.data;
 };
 
@@ -86,7 +82,7 @@ export const getInventoryUnits = async (
   filters: UnitFilters = {},
 ) => {
   const response = await axiosApi.get<InventoryPage<InventoryUnit>>(
-    "/inventory/units",
+    '/inventory/units',
     { params: { page, limit, ...filters } },
   );
   return response.data;
@@ -98,7 +94,7 @@ export const getStockMovements = async (
   filters: MovementFilters = {},
 ) => {
   const response = await axiosApi.get<InventoryPage<StockMovement>>(
-    "/inventory/movements",
+    '/inventory/movements',
     { params: { page, limit, ...filters } },
   );
   return response.data;
@@ -114,7 +110,7 @@ export const receiveInventory = async (payload: {
   const response = await axiosApi.post<{
     received: number;
     units: Array<{ id: string; barcode: string }>;
-  }>("/inventory/receive", payload);
+  }>('/inventory/receive', payload);
   return response.data;
 };
 
@@ -127,7 +123,7 @@ export const scanInventoryUnit = async (barcode: string) => {
 
 export const getInventoryLabel = async (barcode: string) => {
   const response = await axiosApi.get<{
-    format: "CODE128";
+    format: 'CODE128';
     value: string;
     productName: string;
     warehouseName: string;
@@ -143,13 +139,13 @@ export const transferInventoryUnits = async (payload: {
   const response = await axiosApi.post<{
     transferred: number;
     destinationWarehouse: Warehouse;
-  }>("/inventory/transfers", payload);
+  }>('/inventory/transfers', payload);
   return response.data;
 };
 
 export const updateInventoryUnitStatus = async (
   unitId: string,
-  payload: { status: "WRITTEN_OFF" | "LOST"; note?: string },
+  payload: { status: 'WRITTEN_OFF' | 'LOST'; note?: string },
 ) => {
   const response = await axiosApi.patch<InventoryUnit>(
     `/inventory/units/${encodeURIComponent(unitId)}/status`,
