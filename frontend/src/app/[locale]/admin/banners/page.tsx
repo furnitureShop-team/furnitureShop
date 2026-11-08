@@ -20,7 +20,7 @@ const toDateTimeLocal = (value: string | null): string => {
     date.getTime() - date.getTimezoneOffset() * 60_000,
   );
 
-  return localDate.toISOString().slice(0, 16);
+  return localDate.toISOString().slice(0, 19);
 };
 
 export default function AdminBannersPage() {
@@ -146,19 +146,52 @@ export default function AdminBannersPage() {
       return;
     }
 
-    if (
-      startsAt &&
-      endsAt &&
-      new Date(endsAt) <= new Date(startsAt)
-    ) {
-      setError("End date must be later than start date.");
+    const originalBanner = editingBannerId
+      ? banners.find((banner) => banner.id === editingBannerId)
+      : null;
+
+    if (editingBannerId && !originalBanner) {
+      setError("Banner not found.");
       return;
     }
+
+    const startsAtChanged =
+      !originalBanner ||
+      startsAt !== toDateTimeLocal(originalBanner.startsAt);
+
+    const endsAtChanged =
+      !originalBanner ||
+      endsAt !== toDateTimeLocal(originalBanner.endsAt);
 
     try {
       setIsSubmitting(true);
       setError("");
       setSuccess("");
+
+      const newStartsAt = startsAt
+        ? new Date(startsAt).toISOString()
+        : null;
+
+      const newEndsAt = endsAt
+        ? new Date(endsAt).toISOString()
+        : null;
+
+      const effectiveStartsAt = startsAtChanged
+        ? newStartsAt
+        : originalBanner?.startsAt ?? null;
+
+      const effectiveEndsAt = endsAtChanged
+        ? newEndsAt
+        : originalBanner?.endsAt ?? null;
+
+      if (
+        effectiveStartsAt &&
+        effectiveEndsAt &&
+        new Date(effectiveEndsAt) <= new Date(effectiveStartsAt)
+      ) {
+        setError("End date must be later than start date.");
+        return;
+      }
 
       const payload = {
         title,
@@ -166,12 +199,14 @@ export default function AdminBannersPage() {
         link: link || undefined,
         isActive,
         sortOrder,
-        startsAt: startsAt
-          ? new Date(startsAt).toISOString()
-          : null,
-        endsAt: endsAt
-          ? new Date(endsAt).toISOString()
-          : null,
+
+        ...(startsAtChanged
+          ? { startsAt: newStartsAt }
+          : {}),
+
+        ...(endsAtChanged
+          ? { endsAt: newEndsAt }
+          : {}),
       };
 
       const wasEditing = editingBannerId !== null;
@@ -192,10 +227,10 @@ export default function AdminBannersPage() {
 
       setBanners(updatedBanners);
 
-      setSuccess(wasEditing
+      setSuccess(
+        wasEditing
           ? t("updateSuccess")
           : t("createSuccess"),
-
       );
 
       resetForm();
@@ -509,6 +544,7 @@ export default function AdminBannersPage() {
               id="banner-starts-at"
               name="startsAt"
               type="datetime-local"
+              step={1}
               value={startsAt}
               onChange={(event) => setStartsAt(event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
@@ -531,6 +567,7 @@ export default function AdminBannersPage() {
               id="banner-ends-at"
               name="endsAt"
               type="datetime-local"
+              step={1}
               value={endsAt}
               min={startsAt || undefined}
               onChange={(event) => setEndsAt(event.target.value)}
