@@ -8,23 +8,28 @@ import { Prisma } from '@prisma/client';
 
 
 function isBannerPeriodConstraintError(error: unknown): boolean {
-  if (
-    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-    error.code !== 'P2004'
-  ) {
+  const isKnownConstraintError =
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2004';
+
+  const isUnknownPrismaError =
+    error instanceof Prisma.PrismaClientUnknownRequestError;
+
+  if (!isKnownConstraintError && !isUnknownPrismaError) {
     return false;
   }
 
-  return [
-    error.meta?.database_error,
-    error.meta?.constraint,
-    error.message,
-  ].some(
+  const messages: unknown[] = [error.message];
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    messages.push(error.meta?.database_error, error.meta?.constraint);
+  }
+
+  return messages.some(
     (value) =>
       typeof value === 'string' && value.includes('Banner_period_valid'),
   );
 }
-
 
 @Injectable()
 export class BannersService {

@@ -268,6 +268,29 @@ describe('Banner scheduling HTTP API', () => {
     expect(prisma.banner.update).toHaveBeenCalledOnce();
   });
 
+  it('returns HTTP 400 for an unknown Prisma schedule constraint error', async () => {
+    prisma.banner.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientUnknownRequestError(
+        'new row for relation "Banner" violates check constraint "Banner_period_valid"',
+        {
+          clientVersion: '6.19.3',
+        },
+      ),
+    );
+
+    const response = await request(app.getHttpServer())
+      .patch('/banners/banner-1')
+      .set('Authorization', 'Bearer admin-token')
+      .send({
+        startsAt: '2026-11-12T00:00:00.000Z',
+      })
+      .expect(400);
+
+    expect(response.body.message).toBe('endsAt must be later than startsAt');
+
+    expect(prisma.banner.update).toHaveBeenCalledOnce();
+  });
+
   it('rejects a non-existent calendar date', async () => {
     await request(app.getHttpServer())
       .post('/banners')
