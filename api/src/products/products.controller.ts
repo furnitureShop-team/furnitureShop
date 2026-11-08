@@ -29,6 +29,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
+import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
 
 interface UploadedImageFile {
   originalname: string;
@@ -49,8 +50,8 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Get('admin/list')
-  findAllAdmin() {
-    return this.productsService.findAllAdmin();
+  findAllAdmin(@Query() query: AdminProductsQueryDto) {
+    return this.productsService.findAllAdmin(query);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
