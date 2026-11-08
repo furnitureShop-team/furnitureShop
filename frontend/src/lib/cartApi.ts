@@ -9,7 +9,7 @@ export interface ServerCartItem {
 }
 
 export const cartApi = {
-  getProduct: (productId: string): Promise<Product> =>
+  getProduct: (productId: string): Promise<Product | null> =>
     getGuestCartProduct(axiosApi, productId),
   get: async (): Promise<{ items: ServerCartItem[] }> => {
     const { data } = await axiosApi.get<{ items: ServerCartItem[] }>('/cart');
