@@ -1,11 +1,10 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { create, type StoreApi } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { getProductById } from '@/lib/api';
-import { cartApi, type ServerCartItem } from '@/lib/cartApi';
 import type { Product } from '@/types/product';
+import { create, type StoreApi } from 'zustand';
+import { cartApi, type ServerCartItem } from '@/lib/cartApi';
 
 export interface CartEntry {
   productId: string;
@@ -319,7 +318,7 @@ export const useCartStore = create<CartStore>()(
         try {
           const results = await Promise.all(
             productIds.map(async (productId) => {
-              const product = await getProductById(productId);
+              const product = await cartApi.getProduct(productId);
               return [productId, product] as const;
             }),
           );
