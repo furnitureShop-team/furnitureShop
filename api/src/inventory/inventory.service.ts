@@ -78,7 +78,9 @@ export class InventoryService {
       ...(query.search && {
         OR: [
           { barcode: { contains: query.search, mode: 'insensitive' } },
-          { product: { name: { contains: query.search, mode: 'insensitive' } } },
+          {
+            product: { name: { contains: query.search, mode: 'insensitive' } },
+          },
         ],
       }),
       ...(dateFilter && { createdAt: dateFilter }),
@@ -569,7 +571,8 @@ export class InventoryService {
       const count = Math.min(batchSize, input.quantity - offset);
       const units = Array.from({ length: count }, (_, index) => ({
         id: randomUUID(),
-        barcode: input.barcodes?.[offset + index] ??
+        barcode:
+          input.barcodes?.[offset + index] ??
           `FS-${randomUUID().replaceAll('-', '').toUpperCase()}`,
         productId: input.productId,
         warehouseId: input.warehouseId,

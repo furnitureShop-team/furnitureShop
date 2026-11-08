@@ -1,8 +1,8 @@
-import { getTranslations } from "next-intl/server";
-import { getProducts } from "@/lib/api";
-import { ProductCard } from "@/components/ProductCard";
-import { Link } from "@/i18n/navigation";
-import type { Product } from "@/types/product";
+import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
+import { ProductCard } from '@/components/ProductCard';
+import { getProductsPage } from '@/lib/api';
+import type { ProductPage } from '@/types/product';
 
 interface CatalogPageProps {
   searchParams: Promise<{
@@ -12,53 +12,87 @@ interface CatalogPageProps {
     sale?: string;
     new?: string;
     hit?: string;
+    page?: string;
   }>;
 }
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const params = await searchParams;
-  const t = await getTranslations("Catalog");
+  const t = await getTranslations('Catalog');
 
   const activeCategorySlug = params.categorySlug || params.category;
   const categoryId = params.categoryId;
 
-  const isSale = params.sale === "true" || params.sale === "1";
-  const isNewParam = params.new === "true" || params.new === "1";
-  const isHit = params.hit === "true" || params.hit === "1";
+  const isSale = params.sale === 'true' || params.sale === '1';
+  const isNewParam = params.new === 'true' || params.new === '1';
+  const isHit = params.hit === 'true' || params.hit === '1';
 
-  let products: Product[] = [];
+  const parsedPage = Number(params.page ?? '1');
+  const requestedPage =
+    Number.isSafeInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+  let productPage: ProductPage | null = null;
   let hasError = false;
 
   try {
-    products = await getProducts({
+    productPage = await getProductsPage({
       categoryId,
       categorySlug: activeCategorySlug,
-      sale: isSale,
-      new: isNewParam,
-      hit: isHit,
+      sale: params.sale !== undefined ? isSale : undefined,
+      new: params.new !== undefined ? isNewParam : undefined,
+      hit: params.hit !== undefined ? isHit : undefined,
+      page: requestedPage,
     });
   } catch (error) {
-    console.error("Failed to load catalog products:", error);
+    console.error('Failed to load catalog products:', error);
     hasError = true;
   }
 
+  const products = productPage?.data ?? [];
   const hasCategory = Boolean(categoryId || activeCategorySlug);
 
   const title = isSale
-    ? t("saleTitle")
+    ? t('saleTitle')
     : hasCategory
-      ? t("categoryTitle")
-      : t("title");
+      ? t('categoryTitle')
+      : t('title');
 
   const emptyText = isSale
-    ? t("emptySale")
+    ? t('emptySale')
     : hasCategory
-      ? t("emptyCategory")
-      : t("emptyCatalog");
+      ? t('emptyCategory')
+      : t('emptyCatalog');
 
   const hasActiveFilters = Boolean(
     activeCategorySlug || categoryId || isSale || isNewParam || isHit,
   );
+
+  const buildPageHref = (targetPage: number) => {
+    const query = new URLSearchParams();
+
+    if (categoryId) query.set('categoryId', categoryId);
+    if (activeCategorySlug) query.set('categorySlug', activeCategorySlug);
+    if (params.sale !== undefined) query.set('sale', params.sale);
+    if (params.new !== undefined) query.set('new', params.new);
+    if (params.hit !== undefined) query.set('hit', params.hit);
+
+    query.set('page', String(targetPage));
+
+    return `/catalog?${query.toString()}`;
+  };
+
+  const totalPages = productPage?.totalPages ?? 0;
+  const currentPage = productPage?.page ?? requestedPage;
+  const firstVisiblePage = Math.max(1, currentPage - 2);
+  const lastVisiblePage = Math.min(totalPages, currentPage + 2);
+
+  const visiblePages =
+    firstVisiblePage <= lastVisiblePage
+      ? Array.from(
+          { length: lastVisiblePage - firstVisiblePage + 1 },
+          (_, index) => firstVisiblePage + index,
+        )
+      : [];
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -72,16 +106,16 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             href="/catalog"
             className="mt-3 inline-block text-sm text-gray-500 underline hover:text-charcoal"
           >
-            {t("showAll")}
+            {t('showAll')}
           </Link>
         )}
       </div>
 
       {hasError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
-          <p className="font-medium">Не удалось загрузить товары каталога.</p>
+          <p className="font-medium">{t('loadErrorTitle')}</p>
           <p className="mt-1 text-sm text-red-600">
-            Пожалуйста, проверьте подключение к API или повторите попытку позже.
+            {t('loadErrorDescription')}
           </p>
         </div>
       ) : products.length === 0 ? (
@@ -92,6 +126,51 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
+      )}
+
+      {!hasError && totalPages > 1 && (
+        <nav
+          aria-label="Catalog pagination"
+          className="mt-10 flex flex-wrap items-center justify-center gap-2"
+        >
+          {currentPage > 1 && (
+            <Link
+              href={buildPageHref(currentPage - 1)}
+              className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+            >
+              {t('previousPage')}
+            </Link>
+          )}
+
+          {visiblePages.map((pageNumber) =>
+            pageNumber === currentPage ? (
+              <span
+                key={pageNumber}
+                aria-current="page"
+                className="rounded-lg bg-charcoal px-3 py-2 text-white"
+              >
+                {pageNumber}
+              </span>
+            ) : (
+              <Link
+                key={pageNumber}
+                href={buildPageHref(pageNumber)}
+                className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+              >
+                {pageNumber}
+              </Link>
+            ),
+          )}
+
+          {currentPage < totalPages && (
+            <Link
+              href={buildPageHref(currentPage + 1)}
+              className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+            >
+              {t('nextPage')}
+            </Link>
+          )}
+        </nav>
       )}
     </main>
   );

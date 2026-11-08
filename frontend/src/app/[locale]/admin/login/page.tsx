@@ -1,17 +1,17 @@
-"use client";
+'use client';
 
-import { type SubmitEvent, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
-import { useAuthStore } from "@/store/useAuthStore";
+import { type SubmitEvent, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
+import { useAuthStore } from '@/store/useAuthStore';
 
-const STAFF_ROLES = ["ADMIN", "MANAGER", "WAREHOUSE"] as const;
+const STAFF_ROLES = ['ADMIN', 'MANAGER', 'WAREHOUSE'] as const;
 
 const getStaffHome = (role: (typeof STAFF_ROLES)[number]) =>
-  role === "WAREHOUSE" ? "/admin/warehouse" : "/admin";
+  role === 'WAREHOUSE' ? '/admin/warehouse' : '/admin';
 
 export default function AdminLoginPage() {
-  const t = useTranslations("AdminAuth");
+  const t = useTranslations('AdminAuth');
   const router = useRouter();
 
   const user = useAuthStore((state) => state.user);
@@ -22,8 +22,8 @@ export default function AdminLoginPage() {
   const logout = useAuthStore((state) => state.logout);
   const clearError = useAuthStore((state) => state.clearError);
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [accessError, setAccessError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function AdminLoginPage() {
       )
     ) {
       await logout();
-      setAccessError(t("accessDenied"));
+      setAccessError(t('accessDenied'));
       return;
     }
 
@@ -72,7 +72,7 @@ export default function AdminLoginPage() {
   if (!isInitialized) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-600">{t("checkingSession")}</p>
+        <p className="text-gray-600">{t('checkingSession')}</p>
       </main>
     );
   }
@@ -82,28 +82,21 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
         <div className="mb-8">
           <p className="mb-2 text-sm font-medium uppercase tracking-wider text-gray-500">
-            {t("panel")}
+            {t('panel')}
           </p>
 
-          <h1 className="text-3xl font-bold text-gray-900">
-            {t("title")}
-          </h1>
+          <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
 
-          <p className="mt-2 text-sm text-gray-600">
-            {t("description")}
-          </p>
+          <p className="mt-2 text-sm text-gray-600">{t('description')}</p>
         </div>
 
-        <form
-          className="space-y-5"
-          onSubmit={handleSubmit}
-        >
+        <form className="space-y-5" onSubmit={handleSubmit}>
           <div>
             <label
               htmlFor="email"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              {t("email")}
+              {t('email')}
             </label>
 
             <input
@@ -123,7 +116,7 @@ export default function AdminLoginPage() {
               htmlFor="password"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              {t("password")}
+              {t('password')}
             </label>
 
             <input
@@ -151,7 +144,7 @@ export default function AdminLoginPage() {
             disabled={isLoading}
             className="w-full rounded-xl bg-gray-900 px-4 py-3 font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isLoading ? t("signingIn") : t("signIn")}
+            {isLoading ? t('signingIn') : t('signIn')}
           </button>
         </form>
       </div>

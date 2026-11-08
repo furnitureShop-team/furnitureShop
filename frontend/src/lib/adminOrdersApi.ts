@@ -1,15 +1,19 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
 import type {
   AdminOrder,
   AdminOrdersResponse,
   OrderStatus,
-  GetOrdersParams
-} from "@/types/order";
+  GetOrdersParams,
+} from '@/types/order';
 
 export const getAdminOrders = async (
-  params?: GetOrdersParams
+  params?: GetOrdersParams,
+  signal?: AbortSignal,
 ): Promise<AdminOrdersResponse> => {
-  const response = await axiosApi.get<AdminOrdersResponse>("/orders", { params });
+  const response = await axiosApi.get<AdminOrdersResponse>('/orders', {
+    params,
+    signal,
+  });
   return response.data;
 };
 
@@ -17,9 +21,18 @@ export const updateAdminOrderStatus = async (
   orderId: string,
   status: OrderStatus,
 ): Promise<AdminOrder> => {
-  const response = await axiosApi.patch<AdminOrder>(
-    `/orders/${orderId}`,
-    { status },
+  const response = await axiosApi.patch<AdminOrder>(`/orders/${orderId}`, {
+    status,
+  });
+  return response.data;
+};
+
+export const getAdminOrder = async (
+  orderId: string,
+): Promise<AdminOrder> => {
+  const response = await axiosApi.get<AdminOrder>(
+    `/orders/${encodeURIComponent(orderId)}`,
   );
+
   return response.data;
 };

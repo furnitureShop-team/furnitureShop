@@ -1,22 +1,22 @@
-"use client";
+'use client';
 
-import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
-import { useCartStore } from "@/store/useCartStore";
-import { usePriceFormatter } from "@/lib/format";
-import { getProductMainImage, calculateProductDiscount } from "@/lib/product";
-import type { Product } from "@/types/product";
-import Image from "next/image";
-import { useState } from "react";
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import { useCartStore } from '@/store/useCartStore';
+import { usePriceFormatter } from '@/lib/format';
+import { getProductMainImage, calculateProductDiscount } from '@/lib/product';
+import type { Product } from '@/types/product';
+import Image from 'next/image';
+import { useState } from 'react';
 
 interface ProductCardProps {
   product: Product;
 }
 
 export const ProductCard = ({ product }: ProductCardProps) => {
-  const t = useTranslations("Product");
-  const td = useTranslations("ProductDetails");
-  const tc = useTranslations("ProductCard");
+  const t = useTranslations('Product');
+  const td = useTranslations('ProductDetails');
+  const tc = useTranslations('ProductCard');
   const formatPrice = usePriceFormatter();
 
   const addToCart = useCartStore((state) => state.addToCart);
@@ -38,7 +38,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
     try {
       await addToCart(product);
     } catch (err) {
-      console.error("Failed to add to cart:", err);
+      console.error('Failed to add to cart:', err);
       setHasError(true);
       setTimeout(() => setHasError(false), 3000);
     } finally {
@@ -54,10 +54,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
     <div className="group flex flex-col justify-between bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 p-4 border border-gray-100">
       <div>
         <div className="w-full h-64 bg-gray-100 rounded-xl overflow-hidden mb-4 relative">
-          <Link
-            href={`/catalog/${product.id}`}
-            className="block h-full w-full"
-          >
+          <Link href={`/catalog/${product.id}`} className="block h-full w-full">
             <Image
               src={mainImage}
               alt={product.name}
@@ -70,7 +67,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           <div className="absolute top-3 left-3 flex flex-col gap-1">
             {product.isNew && (
               <span className="bg-brand text-charcoal text-[10px] font-bold px-2 py-1 rounded shadow">
-                {tc("newBadge")}
+                {tc('newBadge')}
               </span>
             )}
             {hasDiscount && (
@@ -93,12 +90,12 @@ export const ProductCard = ({ product }: ProductCardProps) => {
         )}
         <p
           className={`mt-2 text-xs font-medium ${
-            product.stock > 0 ? "text-green-700" : "text-red-600"
+            product.stock > 0 ? 'text-green-700' : 'text-red-600'
           }`}
         >
           {product.stock > 0
-            ? td("inStock", { count: product.stock })
-            : t("outOfStock")}
+            ? td('inStock', { count: product.stock })
+            : t('outOfStock')}
         </p>
       </div>
 
@@ -119,21 +116,19 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           disabled={product.stock <= 0 || stockReached || isAdding}
           className={`text-xs font-medium px-4 py-2.5 rounded-xl transition shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
             hasError
-              ? "bg-red-500 text-white hover:bg-red-600"
-              : "bg-brand hover:bg-brand-hover text-charcoal"
+              ? 'bg-red-500 text-white hover:bg-red-600'
+              : 'bg-brand hover:bg-brand-hover text-charcoal'
           }`}
         >
-          {isAdding ? (
-            "..."
-          ) : hasError ? (
-            "Ошибка"
-          ) : product.stock <= 0 ? (
-            t("outOfStock")
-          ) : stockReached ? (
-            td("cartLimit")
-          ) : (
-            t("addToCart")
-          )}
+          {isAdding
+            ? '...'
+            : hasError
+              ? 'Ошибка'
+              : product.stock <= 0
+                ? t('outOfStock')
+                : stockReached
+                  ? td('cartLimit')
+                  : t('addToCart')}
         </button>
       </div>
     </div>

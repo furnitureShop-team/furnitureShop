@@ -10,43 +10,77 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { Prisma } from '@prisma/client';
+import type { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
+import {
+  createPaginatedResult,
+  getPaginationArgs,
+} from '../common/utils/pagination.util.js';
 
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filters: FindProductsDto = {}) {
-    let categoryId = filters.categoryId;
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 25;
+    const skip = (page - 1) * limit;
 
-    if (filters.categorySlug) {
-      const category = await this.prisma.category.findUnique({
-        where: { slug: filters.categorySlug },
-        select: { id: true },
-      });
+    return this.prisma.$transaction(
+      async (tx) => {
+        let categoryId = filters.categoryId;
 
-      if (category) {
-        categoryId = category.id;
-      } else {
-        return [];
-      }
-    }
+        if (filters.categorySlug) {
+          const category = await tx.category.findUnique({
+            where: { slug: filters.categorySlug },
+            select: { id: true },
+          });
 
-    return this.prisma.product.findMany({
-      where: {
-        isActive: true,
-        ...(filters.sale !== undefined && { isSale: filters.sale }),
-        ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
-        ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
-        ...(categoryId && {
-          OR: [
-            { categoryId: categoryId },
-            { category: { parentId: categoryId } },
-          ],
-        }),
+          if (!category) {
+            return {
+              data: [],
+              total: 0,
+              page,
+              limit,
+              totalPages: 0,
+            };
+          }
+
+          categoryId = category.id;
+        }
+
+        const where: Prisma.ProductWhereInput = {
+          isActive: true,
+          ...(filters.sale !== undefined && { isSale: filters.sale }),
+          ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
+          ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
+          ...(categoryId && {
+            OR: [{ categoryId }, { category: { parentId: categoryId } }],
+          }),
+        };
+
+        const data = await tx.product.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: publicProductSelect,
+        });
+
+        const total = await tx.product.count({ where });
+
+        return {
+          data,
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        };
       },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      select: publicProductSelect,
-    });
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
   }
 
   async findOne(idOrSlug: string) {
@@ -65,11 +99,35 @@ export class ProductsService {
     return product;
   }
 
-  findAllAdmin() {
-    return this.prisma.product.findMany({
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      select: adminProductSelect,
-    });
+  async findAllAdmin(query: AdminProductsQueryDto) {
+    const where: Prisma.ProductWhereInput = {};
+
+    if (query.status !== undefined) {
+      where.isActive = query.status === 'active';
+    }
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const total = await tx.product.count({ where });
+        const totalPages = Math.ceil(total / query.limit);
+
+        if (query.page > totalPages) {
+          return createPaginatedResult([], total, query);
+        }
+
+        const data = await tx.product.findMany({
+          where,
+          ...getPaginationArgs(query),
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: adminProductSelect,
+        });
+
+        return createPaginatedResult(data, total, query);
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
   }
 
   async findOneAdmin(id: string) {

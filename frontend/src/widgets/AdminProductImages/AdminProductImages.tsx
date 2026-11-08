@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import Image from "next/image";
-import { ChangeEvent, useState } from "react";
-import { useTranslations } from "next-intl";
+import Image from 'next/image';
+import { ChangeEvent, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   deleteAdminProductImage,
   getAdminProduct,
   updateAdminProductImage,
   uploadAdminProductImage,
   type AdminProductImage,
-} from "@/lib/adminProductsApi";
-import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
+} from '@/lib/adminProductsApi';
+import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 
 interface AdminProductImagesProps {
   productId: string;
@@ -19,12 +19,15 @@ interface AdminProductImagesProps {
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-export default function AdminProductImages({ productId, initialImages }: AdminProductImagesProps) {
-  const t = useTranslations("AdminProductImages");
-  const accessT = useTranslations("CatalogAccess");
+export default function AdminProductImages({
+  productId,
+  initialImages,
+}: AdminProductImagesProps) {
+  const t = useTranslations('AdminProductImages');
+  const accessT = useTranslations('CatalogAccess');
 
-  const [images, setImages] = useState( [...initialImages].sort(
-      (a, b) => a.sortOrder - b.sortOrder),
+  const [images, setImages] = useState(
+    [...initialImages].sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
   const [file, setFile] = useState<File | null>(null);
@@ -37,19 +40,14 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
     const product = await getAdminProduct(productId);
 
     setImages(
-      [...(product.images ?? [])].sort(
-        (a, b) => a.sortOrder - b.sortOrder,
-      ),
+      [...(product.images ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
     );
   };
 
-  const handleFileChange = (
-    event: ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     setError(null);
 
-    const selectedFile =
-      event.target.files?.[0] ?? null;
+    const selectedFile = event.target.files?.[0] ?? null;
 
     if (!selectedFile) {
       setFile(null);
@@ -58,8 +56,8 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
 
     if (selectedFile.size > MAX_FILE_SIZE) {
       setFile(null);
-      setError(t("fileTooLarge"));
-      event.target.value = "";
+      setError(t('fileTooLarge'));
+      event.target.value = '';
       return;
     }
 
@@ -75,20 +73,13 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
     setError(null);
 
     try {
-      await uploadAdminProductImage(
-        productId,
-        file,
-      );
+      await uploadAdminProductImage(productId, file);
 
       await refreshImages();
       setFile(null);
     } catch (requestError) {
       setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("uploadError"),
-        ),
+        getCatalogMutationErrorMessage(requestError, accessT, t('uploadError')),
       );
     } finally {
       setIsUploading(false);
@@ -103,77 +94,55 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
       current.map((image) =>
         image.id === imageId
           ? {
-            ...image,
-            ...changes,
-          }
+              ...image,
+              ...changes,
+            }
           : image,
       ),
     );
   };
 
-  const handleSave = async (
-    image: AdminProductImage,
-  ) => {
+  const handleSave = async (image: AdminProductImage) => {
     setSavingId(image.id);
     setError(null);
 
     try {
-      await updateAdminProductImage(
-        productId,
-        image.id,
-        {
-          alt: image.alt ?? "",
-          sortOrder: image.sortOrder,
-        },
-      );
+      await updateAdminProductImage(productId, image.id, {
+        alt: image.alt ?? '',
+        sortOrder: image.sortOrder,
+      });
 
       await refreshImages();
     } catch (requestError) {
       setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("saveError"),
-        ),
+        getCatalogMutationErrorMessage(requestError, accessT, t('saveError')),
       );
     } finally {
       setSavingId(null);
     }
   };
 
-  const handleSetMain = async (
-    imageId: string,
-  ) => {
+  const handleSetMain = async (imageId: string) => {
     setSavingId(imageId);
     setError(null);
 
     try {
-      await updateAdminProductImage(
-        productId,
-        imageId,
-        {
-          isMain: true,
-        },
-      );
+      await updateAdminProductImage(productId, imageId, {
+        isMain: true,
+      });
 
       await refreshImages();
     } catch (requestError) {
       setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("saveError"),
-        ),
+        getCatalogMutationErrorMessage(requestError, accessT, t('saveError')),
       );
     } finally {
       setSavingId(null);
     }
   };
 
-  const handleDelete = async (
-    image: AdminProductImage,
-  ) => {
-    if (!window.confirm(t("deleteConfirm"))) {
+  const handleDelete = async (image: AdminProductImage) => {
+    if (!window.confirm(t('deleteConfirm'))) {
       return;
     }
 
@@ -181,19 +150,12 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
     setError(null);
 
     try {
-      await deleteAdminProductImage(
-        productId,
-        image.id,
-      );
+      await deleteAdminProductImage(productId, image.id);
 
       await refreshImages();
     } catch (requestError) {
       setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("deleteError"),
-        ),
+        getCatalogMutationErrorMessage(requestError, accessT, t('deleteError')),
       );
     } finally {
       setDeletingId(null);
@@ -203,13 +165,9 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
   return (
     <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
       <div>
-        <h2 className="text-lg font-semibold text-gray-900">
-          {t("title")}
-        </h2>
+        <h2 className="text-lg font-semibold text-gray-900">{t('title')}</h2>
 
-        <p className="mt-1 text-sm text-gray-500">
-          {t("description")}
-        </p>
+        <p className="mt-1 text-sm text-gray-500">{t('description')}</p>
       </div>
 
       {error && (
@@ -235,16 +193,12 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
           onClick={() => void handleUpload()}
           className="shrink-0 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isUploading
-            ? t("uploading")
-            : t("upload")}
+          {isUploading ? t('uploading') : t('upload')}
         </button>
       </div>
 
       {images.length === 0 ? (
-        <p className="mt-6 text-sm text-gray-500">
-          {t("empty")}
-        </p>
+        <p className="mt-6 text-sm text-gray-500">{t('empty')}</p>
       ) : (
         <div className="mt-6 space-y-4">
           {images.map((image) => (
@@ -255,7 +209,7 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
               <div className="relative h-32 w-32 overflow-hidden rounded-xl bg-gray-100">
                 <Image
                   src={image.url}
-                  alt={image.alt || t("preview")}
+                  alt={image.alt || t('preview')}
                   fill
                   sizes="128px"
                   className="object-cover"
@@ -263,7 +217,7 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
 
                 {image.isMain && (
                   <span className="absolute left-2 top-2 rounded-md bg-gray-950 px-2 py-1 text-xs font-semibold text-white">
-                    {t("main")}
+                    {t('main')}
                   </span>
                 )}
               </div>
@@ -271,11 +225,11 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
               <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
                 <label>
                   <span className="mb-2 block text-sm font-medium text-gray-700">
-                    {t("alt")}
+                    {t('alt')}
                   </span>
 
                   <input
-                    value={image.alt ?? ""}
+                    value={image.alt ?? ''}
                     onChange={(event) =>
                       updateLocalImage(image.id, {
                         alt: event.target.value,
@@ -287,7 +241,7 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
 
                 <label>
                   <span className="mb-2 block text-sm font-medium text-gray-700">
-                    {t("sortOrder")}
+                    {t('sortOrder')}
                   </span>
 
                   <input
@@ -296,9 +250,7 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
                     value={image.sortOrder}
                     onChange={(event) =>
                       updateLocalImage(image.id, {
-                        sortOrder: Number(
-                          event.target.value,
-                        ),
+                        sortOrder: Number(event.target.value),
                       })
                     }
                     className="w-full rounded-xl border border-gray-300 px-4 py-2.5 outline-none focus:border-gray-900"
@@ -310,42 +262,30 @@ export default function AdminProductImages({ productId, initialImages }: AdminPr
                 <button
                   type="button"
                   disabled={savingId === image.id}
-                  onClick={() =>
-                    void handleSave(image)
-                  }
+                  onClick={() => void handleSave(image)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  {t("save")}
+                  {t('save')}
                 </button>
 
                 {!image.isMain && (
                   <button
                     type="button"
-                    disabled={
-                      savingId === image.id
-                    }
-                    onClick={() =>
-                      void handleSetMain(image.id)
-                    }
+                    disabled={savingId === image.id}
+                    onClick={() => void handleSetMain(image.id)}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
-                    {t("setMain")}
+                    {t('setMain')}
                   </button>
                 )}
 
                 <button
                   type="button"
-                  disabled={
-                    deletingId === image.id
-                  }
-                  onClick={() =>
-                    void handleDelete(image)
-                  }
+                  disabled={deletingId === image.id}
+                  onClick={() => void handleDelete(image)}
                   className="w-full rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
-                  {deletingId === image.id
-                    ? t("deleting")
-                    : t("delete")}
+                  {deletingId === image.id ? t('deleting') : t('delete')}
                 </button>
               </div>
             </div>

@@ -1,6 +1,6 @@
-import type { Category } from "@/types/category";
-import { Link } from "@/i18n/navigation";
-import Image from "next/image";
+import type { Category } from '@/types/category';
+import { Link } from '@/i18n/navigation';
+import Image from 'next/image';
 
 interface CategorySectionProps {
   categories: Category[];
@@ -8,10 +8,10 @@ interface CategorySectionProps {
 }
 
 const DEFAULT_CATEGORY_IMAGES = [
-  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=800",
-  "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?q=80&w=800",
-  "https://images.unsplash.com/photo-1503602642458-232111445657?q=80&w=800",
-  "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?q=80&w=800",
+  'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=800',
+  'https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?q=80&w=800',
+  'https://images.unsplash.com/photo-1503602642458-232111445657?q=80&w=800',
+  'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?q=80&w=800',
 ];
 
 export default function CategorySection({

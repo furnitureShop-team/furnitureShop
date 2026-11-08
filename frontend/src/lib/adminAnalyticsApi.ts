@@ -1,4 +1,4 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
 
 export interface AnalyticsSummary {
   totalOrders: number;
@@ -12,8 +12,7 @@ export interface AnalyticsSummary {
 }
 
 export const getAnalyticsSummary = async () => {
-  const response =
-    await axiosApi.get<AnalyticsSummary>("/analytics/summary");
+  const response = await axiosApi.get<AnalyticsSummary>('/analytics/summary');
 
   return response.data;
 };

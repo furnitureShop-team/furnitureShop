@@ -1,5 +1,5 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import { useAuthStore } from "@/store/useAuthStore";
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { useAuthStore } from '@/store/useAuthStore';
 
 const axiosApi = axios.create({
   baseURL: "/api",
@@ -12,7 +12,10 @@ let failedQueue: Array<{
   reject: (reason?: unknown) => void;
 }> = [];
 
-const processQueue = (error: AxiosError | null, token: string | null = null) => {
+const processQueue = (
+  error: AxiosError | null,
+  token: string | null = null,
+) => {
   failedQueue.forEach((prom) => {
     if (error) {
       prom.reject(error);
@@ -42,7 +45,7 @@ axiosApi.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (originalRequest.url?.includes("/auth/")) {
+    if (originalRequest.url?.includes('/auth/')) {
       return Promise.reject(error);
     }
 
@@ -64,9 +67,9 @@ axiosApi.interceptors.response.use(
 
     try {
       const { data } = await axios.post(
-        "/api/auth/refresh",
+        '/api/auth/refresh',
         {},
-        { withCredentials: true }
+        { withCredentials: true },
       );
 
       const newAccessToken = data.accessToken;
@@ -83,17 +86,20 @@ axiosApi.interceptors.response.use(
     } catch (refreshError) {
       processQueue(refreshError as AxiosError, null);
 
-      void useAuthStore.getState().logout().catch(() => undefined);
+      void useAuthStore
+        .getState()
+        .logout()
+        .catch(() => undefined);
 
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
       }
 
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;
     }
-  }
+  },
 );
 
 export default axiosApi;

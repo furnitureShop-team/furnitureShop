@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { usePathname } from "next/navigation";
-import { Link } from "@/i18n/navigation";
-import type { UserRole } from "@/types/auth";
-import { useTranslations } from "next-intl";
+import { usePathname } from 'next/navigation';
+import { Link } from '@/i18n/navigation';
+import type { UserRole } from '@/types/auth';
+import { useTranslations } from 'next-intl';
 
 interface AdminSidebarProps {
   role: UserRole;
@@ -19,57 +19,61 @@ interface NavigationItem {
 
 const navigationItems: NavigationItem[] = [
   {
-    href: "/admin",
-    labelKey: "dashboard",
-    roles: ["ADMIN", "MANAGER"],
+    href: '/admin',
+    labelKey: 'dashboard',
+    roles: ['ADMIN', 'MANAGER'],
   },
   {
-    href: "/admin/warehouse",
-    labelKey: "warehouse",
-    roles: ["ADMIN", "WAREHOUSE"],
+    href: '/admin/warehouse',
+    labelKey: 'warehouse',
+    roles: ['ADMIN', 'WAREHOUSE'],
   },
   {
-    href: "/admin/products",
-    labelKey: "products",
-    roles: ["ADMIN"],
+    href: '/admin/products',
+    labelKey: 'products',
+    roles: ['ADMIN'],
   },
   {
-    href: "/admin/categories",
-    labelKey: "categories",
-    roles: ["ADMIN"],
+    href: '/admin/categories',
+    labelKey: 'categories',
+    roles: ['ADMIN'],
   },
   {
-    href: "/admin/orders",
-    labelKey: "orders",
-    roles: ["ADMIN", "MANAGER"],
+    href: '/admin/orders',
+    labelKey: 'orders',
+    roles: ['ADMIN', 'MANAGER'],
   },
   {
-    href: "/admin/users",
-    labelKey: "users",
-    roles: ["ADMIN"],
+    href: '/admin/users',
+    labelKey: 'users',
+    roles: ['ADMIN'],
   },
   {
-    href: "/admin/banners",
-    labelKey: "banners",
-    roles: ["ADMIN"],
+    href: '/admin/banners',
+    labelKey: 'banners',
+    roles: ['ADMIN'],
   },
   {
-    href: "/admin/analytics",
-    labelKey: "analytics",
-    roles: ["ADMIN"],
+    href: '/admin/analytics',
+    labelKey: 'analytics',
+    roles: ['ADMIN'],
   },
 ];
 
-export default function AdminSidebar({ role, isOpen, onClose }: AdminSidebarProps) {
+export default function AdminSidebar({
+  role,
+  isOpen,
+  onClose,
+}: AdminSidebarProps) {
   const pathname = usePathname();
-  const t = useTranslations("AdminNavigation");
+  const t = useTranslations('AdminNavigation');
 
   const availableItems = navigationItems.filter((item) =>
     item.roles.includes(role),
   );
 
   const isActive = (href: string) => {
-    if (href === "/admin") {
+    if (href === '/admin') {
       return /\/admin\/?$/.test(pathname);
     }
 
@@ -81,7 +85,7 @@ export default function AdminSidebar({ role, isOpen, onClose }: AdminSidebarProp
       {isOpen && (
         <button
           type="button"
-          aria-label={t("closeMenu")}
+          aria-label={t('closeMenu')}
           onClick={onClose}
           className="fixed inset-0 z-40 bg-black/40 lg:hidden"
         />
@@ -89,16 +93,12 @@ export default function AdminSidebar({ role, isOpen, onClose }: AdminSidebarProp
 
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-gray-950 text-white transition-transform duration-300 lg:static lg:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex h-20 items-center border-b border-white/10 px-6">
-          <Link
-            href="/admin"
-            onClick={onClose}
-            className="text-xl font-bold"
-          >
-            {t("brand")}
+          <Link href="/admin" onClick={onClose} className="text-xl font-bold">
+            {t('brand')}
           </Link>
         </div>
 
@@ -113,8 +113,8 @@ export default function AdminSidebar({ role, isOpen, onClose }: AdminSidebarProp
                 onClick={onClose}
                 className={`block rounded-xl px-4 py-3 text-sm font-medium transition ${
                   active
-                    ? "bg-white text-gray-950"
-                    : "text-gray-300 hover:bg-white/10 hover:text-white"
+                    ? 'bg-white text-gray-950'
+                    : 'text-gray-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {t(`items.${item.labelKey}`)}
@@ -125,12 +125,10 @@ export default function AdminSidebar({ role, isOpen, onClose }: AdminSidebarProp
 
         <div className="border-t border-white/10 p-4">
           <p className="text-xs uppercase tracking-wider text-gray-500">
-            {t("role")}
+            {t('role')}
           </p>
 
-          <p className="mt-1 text-sm font-medium">
-            {t(`roles.${role}`)}
-          </p>
+          <p className="mt-1 text-sm font-medium">{t(`roles.${role}`)}</p>
         </div>
       </aside>
     </>

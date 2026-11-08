@@ -1,28 +1,57 @@
-import { getTranslations } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
-import { ProductCard } from "@/components/ProductCard";
-import Banner from "@/widgets/Banner/Banner";
-import CategorySection from "@/widgets/CategorySection/CategorySection";
-import NewArrivals from "@/widgets/NewArrivals/NewArrivals";
-import { getProducts, getCategories, getActiveBanners } from "@/lib/api";
-import Image from "next/image";
+import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
+import { ProductCard } from '@/components/ProductCard';
+import Banner from '@/widgets/Banner/Banner';
+import CategorySection from '@/widgets/CategorySection/CategorySection';
+import NewArrivals from '@/widgets/NewArrivals/NewArrivals';
+import { getProducts, getCategories, getActiveBanners } from '@/lib/api';
+import Image from 'next/image';
 
 export default async function Home() {
   const t = await getTranslations();
 
-  const [newProducts, saleProducts, categories, banners] = await Promise.all([
-    getProducts({ new: true }),
-    getProducts({ sale: true }),
+  const results = await Promise.allSettled([
+    getProducts({ new: true, limit: 4 }),
+    getProducts({ sale: true, limit: 4 }),
     getCategories(),
     getActiveBanners(),
   ]);
+
+  const [
+    newProductsResult,
+    saleProductsResult,
+    categoriesResult,
+    bannersResult,
+  ] = results;
+
+  const newProducts =
+    newProductsResult.status === 'fulfilled' ? newProductsResult.value : [];
+  const saleProducts =
+    saleProductsResult.status === 'fulfilled' ? saleProductsResult.value : [];
+  const categories =
+    categoriesResult.status === 'fulfilled' ? categoriesResult.value : [];
+  const banners =
+    bannersResult.status === 'fulfilled' ? bannersResult.value : [];
+
+  if (newProductsResult.status === 'rejected') {
+    console.error('Failed to load new arrivals:', newProductsResult.reason);
+  }
+  if (saleProductsResult.status === 'rejected') {
+    console.error('Failed to load sale products:', saleProductsResult.reason);
+  }
+  if (categoriesResult.status === 'rejected') {
+    console.error('Failed to load categories:', categoriesResult.reason);
+  }
+  if (bannersResult.status === 'rejected') {
+    console.error('Failed to load banners:', bannersResult.reason);
+  }
 
   return (
     <div className="bg-bone text-charcoal min-h-screen">
       <section className="relative h-[85vh] flex items-center justify-center overflow-hidden">
         <Image
           src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000"
-          alt={t("Hero.title")}
+          alt={t('Hero.title')}
           fill
           priority
           sizes="100vw"
@@ -31,16 +60,16 @@ export default async function Home() {
         <div className="absolute inset-0 bg-black/50" />
         <div className="relative z-10 text-center text-white px-4 max-w-3xl mx-auto">
           <h1 className="text-5xl md:text-7xl font-bold leading-tight mb-6">
-            {t("Hero.title")}
+            {t('Hero.title')}
           </h1>
           <p className="text-lg md:text-xl mb-10 text-gray-200 font-light">
-            {t("Hero.subtitle")}
+            {t('Hero.subtitle')}
           </p>
           <Link
             href="/catalog"
             className="inline-block bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-medium transition-all transform hover:scale-105 shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
-            {t("Hero.cta")}
+            {t('Hero.cta')}
           </Link>
         </div>
       </section>
@@ -50,7 +79,7 @@ export default async function Home() {
       {categories.length > 0 && (
         <CategorySection
           categories={categories}
-          title={t("Categories.title")}
+          title={t('Categories.title')}
         />
       )}
 
@@ -60,14 +89,14 @@ export default async function Home() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-end mb-10">
             <div>
-              <h2 className="text-3xl font-bold mb-2">{t("Sale.title")}</h2>
-              <p className="text-gray-500">{t("Sale.subtitle")}</p>
+              <h2 className="text-3xl font-bold mb-2">{t('Sale.title')}</h2>
+              <p className="text-gray-500">{t('Sale.subtitle')}</p>
             </div>
             <Link
               href="/catalog?sale=true"
               className="text-brand font-medium hover:text-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
-              {t("Sale.viewAll")}
+              {t('Sale.viewAll')}
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -80,7 +109,7 @@ export default async function Home() {
 
       {newProducts.length === 0 && saleProducts.length === 0 && (
         <section className="max-w-7xl mx-auto px-4 py-20 text-center">
-          <p className="text-gray-500 text-lg">{t("Empty.message")}</p>
+          <p className="text-gray-500 text-lg">{t('Empty.message')}</p>
         </section>
       )}
     </div>

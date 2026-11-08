@@ -17,9 +17,7 @@ describe('CartController (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [CartController],
-      providers: [
-        { provide: CartService, useValue: mockCartService },
-      ],
+      providers: [{ provide: CartService, useValue: mockCartService }],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue(mockJwtAuthGuard)

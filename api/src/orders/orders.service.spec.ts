@@ -1,11 +1,11 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { OrderStatus, Role } from '@prisma/client';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { ConflictException } from '@nestjs/common';
-import { OrdersService } from './orders.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { InventoryService } from '../inventory/inventory.service.js';
+import { OrderStatus, Prisma, Role } from '@prisma/client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { InventoryService } from '../inventory/inventory.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { OrdersService } from './orders.service.js';
 
 const mockInventoryService = {
   reserveForOrder: vi.fn().mockResolvedValue(undefined),
@@ -57,12 +57,17 @@ describe('OrdersService', () => {
       order: {
         findUnique: vi.fn(),
         updateMany: vi.fn(),
+        count: vi.fn(),
+        findMany: vi.fn(),
       },
     };
 
-    prisma.$transaction.mockImplementation(async (cb: any) => {
-      if (typeof cb === 'function') return cb(prisma);
-      return Promise.all(cb);
+    prisma.$transaction.mockImplementation(async (callback: any) => {
+      if (typeof callback === 'function') {
+        return callback(prisma);
+      }
+
+      return Promise.all(callback);
     });
 
     const moduleRef = await Test.createTestingModule({
@@ -92,6 +97,7 @@ describe('OrdersService', () => {
           },
         ],
       };
+
       prisma.order.findUnique.mockResolvedValue(confirmation);
 
       const result = await service.getPublicConfirmation('order-id');
@@ -129,23 +135,26 @@ describe('OrdersService', () => {
   describe('findOne & PII masking', () => {
     it('guest receives masked data', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1');
-      expect(res.customer.phone).toBe('+996 *** ** 56');
-      expect(res.customer.deliveryAddress).toBe('ул. ***');
-      expect(res.customer.email).toBe('i***@mail.ru');
-      expect(res.userId).toBeNull();
+
+      const result: any = await service.findOne('order-1');
+
+      expect(result.customer.phone).toBe('+996 *** ** 56');
+      expect(result.customer.deliveryAddress).toBe('ул. ***');
+      expect(result.customer.email).toBe('i***@mail.ru');
+      expect(result.userId).toBeNull();
     });
 
     it('MANAGER receives full data and availableTransitions', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1', {
+
+      const result: any = await service.findOne('order-1', {
         id: 'm-1',
         role: Role.MANAGER,
       });
-      expect(res.customerPhone).toBe('+996700123456');
-      expect(res.deliveryAddress).toBe('ул. Ленина, 10, кв. 5');
 
-      expect(res.availableTransitions).toEqual([
+      expect(result.customerPhone).toBe('+996700123456');
+      expect(result.deliveryAddress).toBe('ул. Ленина, 10, кв. 5');
+      expect(result.availableTransitions).toEqual([
         OrderStatus.PROCESSING,
         OrderStatus.CANCELED,
       ]);
@@ -153,35 +162,45 @@ describe('OrdersService', () => {
 
     it('ADMIN receives full data', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1', {
+
+      const result: any = await service.findOne('order-1', {
         id: 'a-1',
         role: Role.ADMIN,
       });
-      expect(res.customerPhone).toBe('+996700123456');
+
+      expect(result.customerPhone).toBe('+996700123456');
     });
 
     it('owner (USER) receives full data', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1', {
+
+      const result: any = await service.findOne('order-1', {
         id: 'customer-1',
         role: Role.USER,
       });
-      expect(res.customer.phone).toBe('+996700123456');
+
+      expect(result.customer.phone).toBe('+996700123456');
     });
 
     it('other user receives masked data', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1', {
+
+      const result: any = await service.findOne('order-1', {
         id: 'customer-2',
         role: Role.USER,
       });
-      expect(res.customer.phone).toBe('+996 *** ** 56');
-      expect(res.customer.deliveryAddress).toBe('ул. ***');
+
+      expect(result.customer.phone).toBe('+996 *** ** 56');
+      expect(result.customer.deliveryAddress).toBe('ул. ***');
     });
 
-    it('staff: include loads product and user (internal response intact)', async () => {
+    it('staff query includes product and user data', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      await service.findOne('order-1', { id: 'm-1', role: Role.MANAGER });
+
+      await service.findOne('order-1', {
+        id: 'm-1',
+        role: Role.MANAGER,
+      });
 
       expect(prisma.order.findUnique).toHaveBeenCalledWith({
         where: { id: 'order-1' },
@@ -194,44 +213,190 @@ describe('OrdersService', () => {
   });
 
   describe('safe public order response', () => {
-    const forbiddenProductFields = ['wholesalePrice', 'stock', 'isActive', 'product'];
+    const forbiddenProductFields = [
+      'wholesalePrice',
+      'stock',
+      'isActive',
+      'product',
+    ];
 
-    it('guest: response has no internal product fields', async () => {
+    it('guest response has no internal product fields', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1');
+
+      const result: any = await service.findOne('order-1');
 
       for (const field of forbiddenProductFields) {
-        expect(res).not.toHaveProperty(field);
-        expect(res.items[0]).not.toHaveProperty(field);
+        expect(result).not.toHaveProperty(field);
+        expect(result.items[0]).not.toHaveProperty(field);
       }
     });
 
-    it('owner (USER): no internal fields, own PII unmasked', async () => {
+    it('owner response has no internal fields and keeps own PII unmasked', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1', {
+
+      const result: any = await service.findOne('order-1', {
         id: 'customer-1',
         role: Role.USER,
       });
 
       for (const field of forbiddenProductFields) {
-        expect(res).not.toHaveProperty(field);
-        expect(res.items[0]).not.toHaveProperty(field);
+        expect(result).not.toHaveProperty(field);
+        expect(result.items[0]).not.toHaveProperty(field);
       }
-      expect(res.customer.phone).toBe('+996700123456');
+
+      expect(result.customer.phone).toBe('+996700123456');
     });
 
-    it('other user: no internal fields, PII masked', async () => {
+    it('other user response has no internal fields and masks PII', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
-      const res: any = await service.findOne('order-1', {
+
+      const result: any = await service.findOne('order-1', {
         id: 'customer-2',
         role: Role.USER,
       });
 
       for (const field of forbiddenProductFields) {
-        expect(res).not.toHaveProperty(field);
-        expect(res.items[0]).not.toHaveProperty(field);
+        expect(result).not.toHaveProperty(field);
+        expect(result.items[0]).not.toHaveProperty(field);
       }
-      expect(res.customer.phone).toBe('+996 *** ** 56');
+
+      expect(result.customer.phone).toBe('+996 *** ** 56');
+    });
+  });
+
+  describe('findAll', () => {
+    beforeEach(() => {
+      prisma.order.count.mockResolvedValue(0);
+      prisma.order.findMany.mockResolvedValue([]);
+    });
+
+    it('uses default pagination and returns the documented response shape', async () => {
+      prisma.order.count.mockResolvedValue(26);
+      prisma.order.findMany.mockResolvedValue([mockOrder]);
+
+      const result = await service.findAll({} as any);
+
+      expect(prisma.order.count).toHaveBeenCalledWith({ where: {} });
+      expect(prisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {},
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: 0,
+          take: 25,
+        }),
+      );
+
+      expect(result).toMatchObject({
+        data: [{ id: 'order-1' }],
+        total: 26,
+        page: 1,
+        limit: 25,
+        totalPages: 2,
+      });
+    });
+
+    it('applies search, status and date filters to both count and page queries', async () => {
+      prisma.order.count.mockResolvedValue(14);
+      prisma.order.findMany.mockResolvedValue([mockOrder]);
+
+      const result = await service.findAll({
+        search: '  Иван  ',
+        status: OrderStatus.PROCESSING,
+        startDate: '2026-11-05',
+        endDate: '2026-11-08',
+        page: 2,
+        limit: 10,
+      } as any);
+
+      const expectedWhere = {
+        status: OrderStatus.PROCESSING,
+        createdAt: {
+          gte: new Date('2026-11-04T18:00:00.000Z'),
+          lt: new Date('2026-11-08T18:00:00.000Z'),
+        },
+        OR: [
+          { customerName: { contains: 'Иван', mode: 'insensitive' } },
+          { customerPhone: { contains: 'Иван', mode: 'insensitive' } },
+          { id: { contains: 'Иван', mode: 'insensitive' } },
+        ],
+      };
+
+      expect(prisma.order.count).toHaveBeenCalledWith({
+        where: expectedWhere,
+      });
+      expect(prisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expectedWhere,
+          skip: 10,
+          take: 10,
+        }),
+      );
+
+      expect(result).toMatchObject({
+        total: 14,
+        page: 2,
+        limit: 10,
+        totalPages: 2,
+      });
+
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      });
+    });
+
+    it('moves an out-of-range page to the last page with results', async () => {
+      prisma.order.count.mockResolvedValue(21);
+      prisma.order.findMany.mockResolvedValue([mockOrder]);
+
+      const result = await service.findAll({
+        page: 8,
+        limit: 10,
+      } as any);
+
+      expect(prisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 20,
+          take: 10,
+        }),
+      );
+
+      expect(result).toMatchObject({
+        data: [{ id: 'order-1' }],
+        total: 21,
+        page: 3,
+        limit: 10,
+        totalPages: 3,
+      });
+    });
+
+    it('returns an empty result when no orders match the filters', async () => {
+      prisma.order.count.mockResolvedValue(0);
+      prisma.order.findMany.mockResolvedValue([]);
+
+      const result = await service.findAll({
+        status: OrderStatus.DELIVERED,
+        page: 1,
+        limit: 10,
+      } as any);
+
+      expect(result).toMatchObject({
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+      });
+    });
+
+    it('rejects a date range where the start is after the end', async () => {
+      await expect(
+        service.findAll({
+          startDate: '2026-11-09',
+          endDate: '2026-11-08',
+        } as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
@@ -239,7 +404,10 @@ describe('OrdersService', () => {
     it('allows NEW -> PROCESSING', async () => {
       prisma.order.findUnique
         .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.NEW })
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.PROCESSING });
+        .mockResolvedValueOnce({
+          ...mockOrder,
+          status: OrderStatus.PROCESSING,
+        });
 
       prisma.order.updateMany.mockResolvedValue({ count: 1 });
 
@@ -263,7 +431,10 @@ describe('OrdersService', () => {
     it('allows NEW -> CANCELED and restores inventory', async () => {
       prisma.order.findUnique
         .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.NEW })
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.CANCELED });
+        .mockResolvedValueOnce({
+          ...mockOrder,
+          status: OrderStatus.CANCELED,
+        });
 
       prisma.order.updateMany.mockResolvedValue({ count: 1 });
 
@@ -283,8 +454,14 @@ describe('OrdersService', () => {
 
     it('allows PROCESSING -> DELIVERED and sells reserved units', async () => {
       prisma.order.findUnique
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.PROCESSING })
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.DELIVERED });
+        .mockResolvedValueOnce({
+          ...mockOrder,
+          status: OrderStatus.PROCESSING,
+        })
+        .mockResolvedValueOnce({
+          ...mockOrder,
+          status: OrderStatus.DELIVERED,
+        });
 
       prisma.order.updateMany.mockResolvedValue({ count: 1 });
 
@@ -322,7 +499,11 @@ describe('OrdersService', () => {
       });
 
       await expect(
-        service.updateStatus('order-1', { status: OrderStatus.PROCESSING }, 'actor-1'),
+        service.updateStatus(
+          'order-1',
+          { status: OrderStatus.PROCESSING },
+          'actor-1',
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -337,15 +518,19 @@ describe('OrdersService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('rejects when order not found', async () => {
+    it('rejects when order is not found', async () => {
       prisma.order.findUnique.mockResolvedValueOnce(null);
 
       await expect(
-        service.updateStatus('missing', { status: OrderStatus.PROCESSING }, 'actor-1'),
+        service.updateStatus(
+          'missing',
+          { status: OrderStatus.PROCESSING },
+          'actor-1',
+        ),
       ).rejects.toBeInstanceOf(ResourceNotFoundException);
     });
 
-    it('rejects when race condition occurs (updateMany count = 0)', async () => {
+    it('rejects when a race condition occurs (updateMany count = 0)', async () => {
       prisma.order.findUnique.mockResolvedValueOnce({
         ...mockOrder,
         status: OrderStatus.NEW,
@@ -354,7 +539,11 @@ describe('OrdersService', () => {
       prisma.order.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.updateStatus('order-1', { status: OrderStatus.PROCESSING }, 'actor-1'),
+        service.updateStatus(
+          'order-1',
+          { status: OrderStatus.PROCESSING },
+          'actor-1',
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
   });

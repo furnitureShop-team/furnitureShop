@@ -1,15 +1,15 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans: "Inter", sans-serif;
+  --font-sans: 'Inter', sans-serif;
 
-  --color-bone: #FAFAF8;
-  --color-charcoal: #1A1A1A;
+  --color-bone: #fafaf8;
+  --color-charcoal: #1a1a1a;
 
-  --color-brand: #F0B429;
-  --color-brand-hover: #DE9E1F;
-  --color-brand-dark: #C78912;
-  --color-brand-light: #FFD75E;
+  --color-brand: #f0b429;
+  --color-brand-hover: #de9e1f;
+  --color-brand-dark: #c78912;
+  --color-brand-light: #ffd75e;
 }
 
 html {
@@ -17,8 +17,8 @@ html {
 }
 
 :root {
-  --background: #FAFAF8;
-  --foreground: #1A1A1A;
+  --background: #fafaf8;
+  --foreground: #1a1a1a;
 }
 
 body {

@@ -9,8 +9,21 @@ import { CreateWarehouseDto } from './dto/create-warehouse.dto.js';
 import { ReceiveInventoryDto } from './dto/receive-inventory.dto.js';
 import type { AuthRequest } from '../auth/types/auth-request.type.js';
 import { UpdateUnitStatusDto } from './dto/update-unit-status.dto.js';
-import { FindInventoryDto, FindMovementsDto } from './dto/find-inventory.dto.js';
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  FindInventoryDto,
+  FindMovementsDto,
+} from './dto/find-inventory.dto.js';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 @Controller('inventory')
 @UseGuards(JwtAuthGuard, RolesGuard)

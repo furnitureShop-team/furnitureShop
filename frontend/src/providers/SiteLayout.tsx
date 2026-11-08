@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { usePathname } from "next/navigation";
-import { Header } from "@/widgets/Header/Header";
-import { Footer } from "@/widgets/Footer/Footer";
+import { usePathname } from 'next/navigation';
+import { Header } from '@/widgets/Header/Header';
+import { Footer } from '@/widgets/Footer/Footer';
 
 interface SiteLayoutProps {
   children: React.ReactNode;
@@ -11,7 +11,7 @@ interface SiteLayoutProps {
 export default function SiteLayout({ children }: SiteLayoutProps) {
   const pathname = usePathname();
 
-  const isAdminPage = pathname.includes("/admin");
+  const isAdminPage = pathname.includes('/admin');
 
   if (isAdminPage) {
     return children;

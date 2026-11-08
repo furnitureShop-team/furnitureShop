@@ -1,4 +1,5 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
+import type { AdminProductsQuery } from '@/lib/adminProductsQuery';
 
 export interface AdminProductCategory {
   id: string;
@@ -12,7 +13,7 @@ export interface AdminProductImage {
   alt: string | null;
   isMain: boolean;
   sortOrder: number;
-  type: "IMAGE" | "VIDEO";
+  type: 'IMAGE' | 'VIDEO';
   productId: string;
   createdAt: string;
 }
@@ -46,22 +47,40 @@ export interface AdminProduct {
   updatedAt: string;
 }
 
-export const getAdminProducts = async () => {
-  const response =
-    await axiosApi.get<AdminProduct[]>("/products/admin/list");
+export interface AdminProductsPageResponse {
+  data: AdminProduct[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export const getAdminProducts = async (
+  query: AdminProductsQuery,
+  signal?: AbortSignal,
+): Promise<AdminProductsPageResponse> => {
+  const { page, limit, status } = query;
+
+  const response = await axiosApi.get<AdminProductsPageResponse>(
+    '/products/admin/list',
+    {
+      params: {
+        page,
+        limit,
+        status: status === 'all' ? undefined : status,
+      },
+      signal,
+    },
+  );
 
   return response.data;
 };
 
-export const deleteAdminProduct = async (
-  productId: string,
-) => {
+export const deleteAdminProduct = async (productId: string) => {
   await axiosApi.delete(`/products/${productId}`);
 };
 
-export const restoreAdminProduct = async (
-  productId: string,
-) => {
+export const restoreAdminProduct = async (productId: string) => {
   const response = await axiosApi.patch<AdminProduct>(
     `/products/${productId}/restore`,
   );
@@ -85,9 +104,7 @@ export interface AdminProductPayload {
   categoryId: string;
 }
 
-export const getAdminProduct = async (
-  productId: string,
-) => {
+export const getAdminProduct = async (productId: string) => {
   const response = await axiosApi.get<AdminProduct>(
     `/products/admin/${productId}`,
   );
@@ -95,13 +112,8 @@ export const getAdminProduct = async (
   return response.data;
 };
 
-export const createAdminProduct = async (
-  payload: AdminProductPayload,
-) => {
-  const response = await axiosApi.post<AdminProduct>(
-    "/products",
-    payload,
-  );
+export const createAdminProduct = async (payload: AdminProductPayload) => {
+  const response = await axiosApi.post<AdminProduct>('/products', payload);
 
   return response.data;
 };
@@ -129,14 +141,14 @@ export const uploadAdminProductImage = async (
   file: File,
 ) => {
   const formData = new FormData();
-  formData.append("image", file);
+  formData.append('image', file);
 
   const response = await axiosApi.post<AdminProductImage>(
     `/products/${productId}/images`,
     formData,
     {
       headers: {
-        "Content-Type": "multipart/form-data",
+        'Content-Type': 'multipart/form-data',
       },
     },
   );
@@ -161,7 +173,5 @@ export const deleteAdminProductImage = async (
   productId: string,
   imageId: string,
 ) => {
-  await axiosApi.delete(
-    `/products/${productId}/images/${imageId}`,
-  );
+  await axiosApi.delete(`/products/${productId}/images/${imageId}`);
 };

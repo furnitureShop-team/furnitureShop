@@ -1,12 +1,20 @@
-"use client";
+'use client';
 
-import axios from "axios";
-import { type SubmitEvent, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
-import { createAdminProduct, updateAdminProduct, type AdminProduct, type AdminProductPayload } from "@/lib/adminProductsApi";
-import { getAdminCategories, type AdminCategory } from "@/lib/adminCategoriesApi";
-import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
+import axios from 'axios';
+import { type SubmitEvent, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
+import {
+  createAdminProduct,
+  updateAdminProduct,
+  type AdminProduct,
+  type AdminProductPayload,
+} from '@/lib/adminProductsApi';
+import {
+  getAdminCategories,
+  type AdminCategory,
+} from '@/lib/adminCategoriesApi';
+import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 
 interface AdminProductFormProps {
   product?: AdminProduct;
@@ -47,27 +55,21 @@ const flattenCategories = (
       level,
     });
 
-    result.push(
-      ...flattenCategories(
-        category.children ?? [],
-        level + 1,
-        seen,
-      ),
-    );
+    result.push(...flattenCategories(category.children ?? [], level + 1, seen));
   }
 
   return result;
 };
 
 const getApiError = (error: unknown) => {
-  if (axios.isAxiosError<{message?: string | string[]}>(error)) {
+  if (axios.isAxiosError<{ message?: string | string[] }>(error)) {
     const message = error.response?.data?.message;
 
     if (Array.isArray(message)) {
-      return message.join(", ");
+      return message.join(', ');
     }
 
-    if (typeof message === "string") {
+    if (typeof message === 'string') {
       return message;
     }
   }
@@ -76,8 +78,8 @@ const getApiError = (error: unknown) => {
 };
 
 export default function AdminProductForm({ product }: AdminProductFormProps) {
-  const t = useTranslations("AdminProducts");
-  const accessT = useTranslations("CatalogAccess");
+  const t = useTranslations('AdminProducts');
+  const accessT = useTranslations('CatalogAccess');
 
   const router = useRouter();
 
@@ -88,21 +90,16 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
   const [wholesalePriceTouched, setWholesalePriceTouched] = useState(false);
 
   const [form, setForm] = useState<FormState>(() => ({
-    name: product?.name ?? "",
-    slug: product?.slug ?? "",
-    description: product?.description ?? "",
-    price: product?.price?.toString() ?? "",
-    oldPrice: product?.oldPrice?.toString() ?? "",
-    wholesalePrice:
-      product?.wholesalePrice?.toString() ?? "",
-    currency: product?.currency ?? "KGS",
-    stock: product?.stock?.toString() ?? "0",
-    characteristics: JSON.stringify(
-      product?.characteristics ?? {},
-      null,
-      2,
-    ),
-    categoryId: product?.categoryId ?? "",
+    name: product?.name ?? '',
+    slug: product?.slug ?? '',
+    description: product?.description ?? '',
+    price: product?.price?.toString() ?? '',
+    oldPrice: product?.oldPrice?.toString() ?? '',
+    wholesalePrice: product?.wholesalePrice?.toString() ?? '',
+    currency: product?.currency ?? 'KGS',
+    stock: product?.stock?.toString() ?? '0',
+    characteristics: JSON.stringify(product?.characteristics ?? {}, null, 2),
+    categoryId: product?.categoryId ?? '',
     isNew: product?.isNew ?? false,
     isHit: product?.isHit ?? false,
     isSale: product?.isSale ?? false,
@@ -119,7 +116,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       })
       .catch(() => {
         if (!cancelled) {
-          setError(t("categoriesLoadError"));
+          setError(t('categoriesLoadError'));
         }
       })
       .finally(() => {
@@ -143,35 +140,28 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
     }));
   };
 
-  const handleSubmit = async (
-    event: SubmitEvent<HTMLFormElement>,
-  ) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError(null);
 
-    let characteristics: Record<
-      string,
-      unknown
-    > = {};
+    let characteristics: Record<string, unknown> = {};
 
     try {
-      const parsed = JSON.parse(
-        form.characteristics || "{}",
-      );
+      const parsed = JSON.parse(form.characteristics || '{}');
 
       if (
-        typeof parsed !== "object" ||
+        typeof parsed !== 'object' ||
         parsed === null ||
         Array.isArray(parsed)
       ) {
-        setError(t("invalidCharacteristics"));
+        setError(t('invalidCharacteristics'));
         return;
       }
 
       characteristics = parsed;
     } catch {
-      setError(t("invalidCharacteristics"));
+      setError(t('invalidCharacteristics'));
       return;
     }
 
@@ -192,11 +182,9 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       slug: form.slug.trim(),
       description: form.description.trim(),
       price: Number(form.price),
-      oldPrice: form.oldPrice
-        ? Number(form.oldPrice)
-        : null,
+      oldPrice: form.oldPrice ? Number(form.oldPrice) : null,
       ...wholesalePricePayload,
-      currency: form.currency.trim() || "KGS",
+      currency: form.currency.trim() || 'KGS',
       stock: Number(form.stock),
       characteristics,
       categoryId: form.categoryId,
@@ -209,21 +197,18 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
     try {
       if (product) {
-        await updateAdminProduct(
-          product.id,
-          payload,
-        );
+        await updateAdminProduct(product.id, payload);
       } else {
         await createAdminProduct(payload);
       }
 
-      router.push("/admin/products");
+      router.push('/admin/products');
     } catch (requestError) {
       setError(
         getCatalogMutationErrorMessage(
           requestError,
           accessT,
-          getApiError(requestError) ?? t("saveError"),
+          getApiError(requestError) ?? t('saveError'),
         ),
       );
     } finally {
@@ -231,14 +216,10 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
     }
   };
 
-  const flatCategories =
-    flattenCategories(categories);
+  const flatCategories = flattenCategories(categories);
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="max-w-4xl space-y-8"
-    >
+    <form onSubmit={handleSubmit} className="max-w-4xl space-y-8">
       {error && (
         <div
           role="alert"
@@ -250,61 +231,48 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
       <section className="rounded-2xl border border-gray-200 bg-white p-6">
         <h2 className="text-lg font-semibold text-gray-900">
-          {t("basicInformation")}
+          {t('basicInformation')}
         </h2>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("name")}
+              {t('name')}
             </span>
 
             <input
               required
               maxLength={255}
               value={form.name}
-              onChange={(event) =>
-                updateField(
-                  "name",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => updateField('name', event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-900"
             />
           </label>
 
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("slug")}
+              {t('slug')}
             </span>
 
             <input
               required
               maxLength={255}
               value={form.slug}
-              onChange={(event) =>
-                updateField(
-                  "slug",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => updateField('slug', event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-900"
             />
           </label>
 
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("descriptionField")}
+              {t('descriptionField')}
             </span>
 
             <textarea
               rows={5}
               value={form.description}
               onChange={(event) =>
-                updateField(
-                  "description",
-                  event.target.value,
-                )
+                updateField('description', event.target.value)
               }
               className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-900"
             />
@@ -312,7 +280,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("category")}
+              {t('category')}
             </span>
 
             <select
@@ -320,25 +288,19 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               disabled={categoriesLoading}
               value={form.categoryId}
               onChange={(event) =>
-                updateField(
-                  "categoryId",
-                  event.target.value,
-                )
+                updateField('categoryId', event.target.value)
               }
               className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900"
             >
               <option value="">
                 {categoriesLoading
-                  ? t("categoriesLoading")
-                  : t("selectCategory")}
+                  ? t('categoriesLoading')
+                  : t('selectCategory')}
               </option>
 
               {flatCategories.map((category) => (
-                <option
-                  key={category.id}
-                  value={category.id}
-                >
-                  {`${"— ".repeat(category.level)}${category.name}`}
+                <option key={category.id} value={category.id}>
+                  {`${'— '.repeat(category.level)}${category.name}`}
                 </option>
               ))}
             </select>
@@ -348,13 +310,13 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
       <section className="rounded-2xl border border-gray-200 bg-white p-6">
         <h2 className="text-lg font-semibold text-gray-900">
-          {t("pricingAndStock")}
+          {t('pricingAndStock')}
         </h2>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <label>
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("price")}
+              {t('price')}
             </span>
 
             <input
@@ -363,19 +325,14 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               min="0"
               step="0.01"
               value={form.price}
-              onChange={(event) =>
-                updateField(
-                  "price",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => updateField('price', event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </label>
 
           <label>
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("oldPrice")}
+              {t('oldPrice')}
             </span>
 
             <input
@@ -383,19 +340,14 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               min="0"
               step="0.01"
               value={form.oldPrice}
-              onChange={(event) =>
-                updateField(
-                  "oldPrice",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => updateField('oldPrice', event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </label>
 
           <label>
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("wholesalePrice")}
+              {t('wholesalePrice')}
             </span>
 
             <input
@@ -405,10 +357,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               value={form.wholesalePrice}
               onChange={(event) => {
                 setWholesalePriceTouched(true);
-                updateField(
-                  "wholesalePrice",
-                  event.target.value,
-                );
+                updateField('wholesalePrice', event.target.value);
               }}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
@@ -416,7 +365,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
           <label>
             <span className="mb-2 block text-sm font-medium text-gray-700">
-              {t("stock")}
+              {t('stock')}
             </span>
 
             <input
@@ -425,12 +374,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               min="0"
               step="1"
               value={form.stock}
-              onChange={(event) =>
-                updateField(
-                  "stock",
-                  event.target.value,
-                )
-              }
+              onChange={(event) => updateField('stock', event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </label>
@@ -439,53 +383,38 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
       <section className="rounded-2xl border border-gray-200 bg-white p-6">
         <h2 className="text-lg font-semibold text-gray-900">
-          {t("characteristics")}
+          {t('characteristics')}
         </h2>
 
         <textarea
           rows={8}
           value={form.characteristics}
           onChange={(event) =>
-            updateField(
-              "characteristics",
-              event.target.value,
-            )
+            updateField('characteristics', event.target.value)
           }
           className="mt-6 w-full rounded-xl border border-gray-300 px-4 py-3 font-mono text-sm"
         />
 
-        <p className="mt-2 text-xs text-gray-500">
-          {t("characteristicsHint")}
-        </p>
+        <p className="mt-2 text-xs text-gray-500">{t('characteristicsHint')}</p>
       </section>
 
       <section className="flex flex-wrap gap-6 rounded-2xl border border-gray-200 bg-white p-6">
         {(
           [
-            ["isNew", "NEW"],
-            ["isHit", "HIT"],
-            ["isSale", "SALE"],
+            ['isNew', 'NEW'],
+            ['isHit', 'HIT'],
+            ['isSale', 'SALE'],
           ] as const
         ).map(([field, label]) => (
-          <label
-            key={field}
-            className="flex items-center gap-2"
-          >
+          <label key={field} className="flex items-center gap-2">
             <input
               type="checkbox"
               checked={form[field]}
-              onChange={(event) =>
-                updateField(
-                  field,
-                  event.target.checked,
-                )
-              }
+              onChange={(event) => updateField(field, event.target.checked)}
               className="size-4"
             />
 
-            <span className="text-sm font-medium text-gray-700">
-              {label}
-            </span>
+            <span className="text-sm font-medium text-gray-700">{label}</span>
           </label>
         ))}
       </section>
@@ -493,24 +422,18 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       <div className="flex gap-3">
         <button
           type="submit"
-          disabled={
-            isSubmitting || categoriesLoading
-          }
+          disabled={isSubmitting || categoriesLoading}
           className="rounded-xl bg-gray-900 px-6 py-3 font-semibold text-white disabled:opacity-50"
         >
-          {isSubmitting
-            ? t("saving")
-            : t("save")}
+          {isSubmitting ? t('saving') : t('save')}
         </button>
 
         <button
           type="button"
-          onClick={() =>
-            router.push("/admin/products")
-          }
+          onClick={() => router.push('/admin/products')}
           className="rounded-xl border border-gray-300 bg-white px-6 py-3 font-semibold text-gray-700"
         >
-          {t("cancel")}
+          {t('cancel')}
         </button>
       </div>
     </form>

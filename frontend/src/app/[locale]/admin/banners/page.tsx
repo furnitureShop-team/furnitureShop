@@ -1,15 +1,16 @@
-"use client";
+'use client';
+
 
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import {
+  type AdminBanner,
   createAdminBanner,
+  deleteAdminBanner,
   getAdminBanners,
   updateAdminBanner,
-  deleteAdminBanner,
-  type AdminBanner
-} from "@/lib/adminBannersApi";
-import { useTranslations } from "next-intl";
-import { getCatalogMutationErrorMessage } from "@/lib/catalogMutationError";
+} from '@/lib/adminBannersApi';
+import { useTranslations } from 'next-intl';
+import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 
 const toDateTimeLocal = (value: string | null): string => {
   if (!value) return "";
@@ -43,8 +44,10 @@ export default function AdminBannersPage() {
   const [endsAt, setEndsAt] = useState("");
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
+  
   const accessT = useTranslations("CatalogAccess");
   const t = useTranslations("AdminBanners");
+
 
   useEffect(() => {
     let isCancelled = false;
@@ -56,15 +59,10 @@ export default function AdminBannersPage() {
         }
       })
       .catch((error) => {
-        console.error(
-          "Failed to load banners:",
-          error,
-        );
+        console.error('Failed to load banners:', error);
 
         if (!isCancelled) {
-          setError(
-            t("loadError"),
-          );
+          setError(t('loadError'));
         }
       })
       .finally(() => {
@@ -103,6 +101,7 @@ export default function AdminBannersPage() {
     if (fileInputRef.current) fileInputRef.current.value = "";
     setAlt("");
     setLink("");
+
     setSortOrder(0);
     setIsActive(true);
     setStartsAt("");
@@ -126,19 +125,17 @@ export default function AdminBannersPage() {
 
     window.scrollTo({
       top: 0,
-      behavior: "smooth",
+      behavior: 'smooth',
     });
   };
 
   const handleCancelEdit = () => {
     resetForm();
-    setError("");
-    setSuccess("");
+    setError('');
+    setSuccess('');
   };
 
-  const handleSubmit = async (
-    e: SubmitEvent<HTMLFormElement>,
-  ) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!editingBannerId && !imageFile) {
@@ -165,8 +162,8 @@ export default function AdminBannersPage() {
 
     try {
       setIsSubmitting(true);
-      setError("");
-      setSuccess("");
+      setError('');
+      setSuccess('');
 
       const newStartsAt = startsAt
         ? new Date(startsAt).toISOString()
@@ -235,18 +232,11 @@ export default function AdminBannersPage() {
 
       resetForm();
     } catch (requestError) {
-      console.error(
-        "Failed to save banner:",
-        requestError,
-      );
+      console.error('Failed to save banner:', requestError);
 
-      setSuccess("");
+      setSuccess('');
       setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("saveError"),
-        ),
+        getCatalogMutationErrorMessage(requestError, accessT, t('saveError')),
       );
     } finally {
       setIsSubmitting(false);
@@ -256,36 +246,27 @@ export default function AdminBannersPage() {
   if (isLoading) {
     return (
       <div className="rounded-2xl border border-gray-200 bg-white p-6">
-        <p className="text-gray-600">
-          {t("loading")}
-        </p>
+        <p className="text-gray-600">{t('loading')}</p>
       </div>
     );
   }
 
-  const handleToggleActive = async (
-    banner: AdminBanner,
-  ) => {
+  const handleToggleActive = async (banner: AdminBanner) => {
     try {
       setUpdatingBannerId(banner.id);
-      setError("");
-      setSuccess("");
+      setError('');
+      setSuccess('');
 
-      const updatedBanner =
-        await updateAdminBanner(
-          banner.id,
-          {
-            isActive: !banner.isActive,
-          },
-        );
+      const updatedBanner = await updateAdminBanner(banner.id, {
+        isActive: !banner.isActive,
+      });
 
       setBanners((currentBanners) =>
         currentBanners.map((currentBanner) =>
-          currentBanner.id === updatedBanner.id
-            ? updatedBanner
-            : currentBanner,
+          currentBanner.id === updatedBanner.id ? updatedBanner : currentBanner,
         ),
       );
+      
       setSuccess(t(updatedBanner.isActive ? "activatedSuccess" : "deactivatedSuccess"));
     } catch (requestError) {
       console.error(
@@ -293,11 +274,12 @@ export default function AdminBannersPage() {
         requestError,
       );
       setSuccess("");
+
       setError(
         getCatalogMutationErrorMessage(
           requestError,
           accessT,
-          t("statusUpdateError"),
+          t('statusUpdateError'),
         ),
       );
     } finally {
@@ -305,11 +287,9 @@ export default function AdminBannersPage() {
     }
   };
 
-  const handleDelete = async (
-    banner: AdminBanner,
-  ) => {
+  const handleDelete = async (banner: AdminBanner) => {
     const confirmed = window.confirm(
-      t("deleteConfirm", { title: banner.title }),
+      t('deleteConfirm', { title: banner.title }),
     );
 
     if (!confirmed) {
@@ -317,8 +297,8 @@ export default function AdminBannersPage() {
     }
 
     try {
-      setError("");
-      setSuccess("");
+      setError('');
+      setSuccess('');
 
       await deleteAdminBanner(banner.id);
 
@@ -331,20 +311,15 @@ export default function AdminBannersPage() {
       if (editingBannerId === banner.id) {
         resetForm();
       }
-      setSuccess(t("deleteSuccess"));
-    } catch (requestError) {
-      console.error(
-        "Failed to delete banner:",
-        requestError,
-      );
 
-      setSuccess("");
+      setSuccess(t("deleteSuccess"));
+
+    } catch (requestError) {
+      console.error('Failed to delete banner:', requestError);
+
+      setSuccess('');
       setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t("deleteError"),
-        ),
+        getCatalogMutationErrorMessage(requestError, accessT, t('deleteError')),
       );
     }
   };
@@ -352,13 +327,9 @@ export default function AdminBannersPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          {t("title")}
-        </h1>
+        <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
 
-        <p className="mt-2 text-gray-600">
-          {t("description")}
-        </p>
+        <p className="mt-2 text-gray-600">{t('description')}</p>
       </div>
 
       <form
@@ -366,9 +337,7 @@ export default function AdminBannersPage() {
         className="rounded-2xl border border-gray-200 bg-white p-6"
       >
         <h2 className="text-xl font-semibold text-gray-900">
-          {editingBannerId
-            ? t("editBanner")
-            : t("createBanner")}
+          {editingBannerId ? t('editBanner') : t('createBanner')}
         </h2>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -377,16 +346,14 @@ export default function AdminBannersPage() {
               htmlFor="banner-title"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              {t("titleField")}
+              {t('titleField')}
             </label>
 
             <input
               id="banner-title"
               name="title"
               value={title}
-              onChange={(event) =>
-                setTitle(event.target.value)
-              }
+              onChange={(event) => setTitle(event.target.value)}
               required
               maxLength={255}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
@@ -498,16 +465,14 @@ export default function AdminBannersPage() {
               htmlFor="banner-alt"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              {t("altText")}
+              {t('altText')}
             </label>
 
             <input
               id="banner-alt"
               name="alt"
               value={alt}
-              onChange={(event) =>
-                setAlt(event.target.value)
-              }
+              onChange={(event) => setAlt(event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </div>
@@ -517,16 +482,14 @@ export default function AdminBannersPage() {
               htmlFor="banner-link"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              {t("link")}
+              {t('link')}
             </label>
 
             <input
               id="banner-link"
               name="link"
               value={link}
-              onChange={(event) =>
-                setLink(event.target.value)
-              }
+              onChange={(event) => setLink(event.target.value)}
               placeholder="/catalog"
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
@@ -584,7 +547,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-sort-order"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              {t("sortOrder")}
+              {t('sortOrder')}
             </label>
 
             <input
@@ -593,11 +556,7 @@ export default function AdminBannersPage() {
               type="number"
               min={0}
               value={sortOrder}
-              onChange={(event) =>
-                setSortOrder(
-                  Number(event.target.value),
-                )
-              }
+              onChange={(event) => setSortOrder(Number(event.target.value))}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </div>
@@ -609,16 +568,12 @@ export default function AdminBannersPage() {
                 name="isActive"
                 type="checkbox"
                 checked={isActive}
-                onChange={(event) =>
-                  setIsActive(
-                    event.target.checked,
-                  )
-                }
+                onChange={(event) => setIsActive(event.target.checked)}
                 className="h-4 w-4"
               />
 
               <span className="text-sm font-medium text-gray-700">
-                {t("active")}
+                {t('active')}
               </span>
             </label>
           </div>
@@ -630,11 +585,7 @@ export default function AdminBannersPage() {
           </p>
         )}
 
-        {success && (
-          <p className="mt-4 text-sm text-green-600">
-            {success}
-          </p>
-        )}
+        {success && <p className="mt-4 text-sm text-green-600">{success}</p>}
 
         <div className="mt-6 flex gap-3">
           <button
@@ -643,10 +594,10 @@ export default function AdminBannersPage() {
             className="rounded-xl bg-gray-950 px-5 py-3 font-medium text-white disabled:opacity-50"
           >
             {isSubmitting
-              ? t("saving")
+              ? t('saving')
               : editingBannerId
-                ? t("saveChanges")
-                : t("createBanner")}
+                ? t('saveChanges')
+                : t('createBanner')}
           </button>
 
           {editingBannerId && (
@@ -655,7 +606,7 @@ export default function AdminBannersPage() {
               onClick={handleCancelEdit}
               className="rounded-xl border border-gray-300 px-5 py-3 font-medium text-gray-700"
             >
-              {t("cancel")}
+              {t('cancel')}
             </button>
           )}
         </div>
@@ -663,126 +614,114 @@ export default function AdminBannersPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {banners.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">
-            {t("empty")}
-          </div>
+          <div className="p-8 text-center text-gray-500">{t('empty')}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">
-              <tr className="border-b border-gray-200 text-left">
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("titleField")}
-                </th>
+                <tr className="border-b border-gray-200 text-left">
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t('titleField')}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("image")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t('image')}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("status")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t('status')}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("order")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t('order')}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("link")}
-                </th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t('link')}
+                  </th>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
-                  {t("actions")}
-                </th>
-              </tr>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
+                    {t('actions')}
+                  </th>
+                </tr>
               </thead>
 
               <tbody>
-              {banners.map((banner) => (
-                <tr
-                  key={banner.id}
-                  className="border-b border-gray-100 last:border-b-0"
-                >
-                  <td className="px-4 py-4">
-                    <p className="font-medium text-gray-900">
-                      {banner.title}
-                    </p>
-
-                    {banner.alt && (
-                      <p className="mt-1 text-xs text-gray-500">
-                        {banner.alt}
+                {banners.map((banner) => (
+                  <tr
+                    key={banner.id}
+                    className="border-b border-gray-100 last:border-b-0"
+                  >
+                    <td className="px-4 py-4">
+                      <p className="font-medium text-gray-900">
+                        {banner.title}
                       </p>
-                    )}
-                  </td>
 
-                  <td className="max-w-xs px-4 py-4 text-sm text-gray-600">
-                      <span className="break-all">
-                        {banner.image}
-                      </span>
-                  </td>
+                      {banner.alt && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          {banner.alt}
+                        </p>
+                      )}
+                    </td>
 
-                  <td className="px-4 py-4">
+                    <td className="max-w-xs px-4 py-4 text-sm text-gray-600">
+                      <span className="break-all">{banner.image}</span>
+                    </td>
+
+                    <td className="px-4 py-4">
                       <span
                         className={
                           banner.isActive
-                            ? "rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700"
-                            : "rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-600"
+                            ? 'rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700'
+                            : 'rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-600'
                         }
                       >
-                        {banner.isActive
-                          ? t("active")
-                          : t("inactive")}
+                        {banner.isActive ? t('active') : t('inactive')}
                       </span>
-                  </td>
+                    </td>
 
-                  <td className="px-4 py-4 text-sm text-gray-600">
-                    {banner.sortOrder}
-                  </td>
+                    <td className="px-4 py-4 text-sm text-gray-600">
+                      {banner.sortOrder}
+                    </td>
 
-                  <td className="px-4 py-4 text-sm text-gray-600">
-                    {banner.link || "—"}
-                  </td>
+                    <td className="px-4 py-4 text-sm text-gray-600">
+                      {banner.link || '—'}
+                    </td>
 
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(banner)}
-                        className="text-sm font-medium text-blue-600 hover:text-blue-800"
-                      >
-                        {t("edit")}
-                      </button>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(banner)}
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                        >
+                          {t('edit')}
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={
-                          updatingBannerId === banner.id
-                        }
-                        onClick={() =>
-                          void handleToggleActive(banner)
-                        }
-                        className="text-sm font-medium text-amber-600 hover:text-amber-800 disabled:opacity-50"
-                      >
-                        {updatingBannerId === banner.id
-                          ? t("saving")
-                          : banner.isActive
-                            ? t("disable")
-                            : t("enable")}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={updatingBannerId === banner.id}
+                          onClick={() => void handleToggleActive(banner)}
+                          className="text-sm font-medium text-amber-600 hover:text-amber-800 disabled:opacity-50"
+                        >
+                          {updatingBannerId === banner.id
+                            ? t('saving')
+                            : banner.isActive
+                              ? t('disable')
+                              : t('enable')}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDelete(banner)
-                        }
-                        className="text-sm font-medium text-red-600 hover:text-red-800"
-                      >
-                        {t("delete")}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(banner)}
+                          className="text-sm font-medium text-red-600 hover:text-red-800"
+                        >
+                          {t('delete')}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

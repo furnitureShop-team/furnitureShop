@@ -1,0 +1,244 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import { Prisma, Role } from '@prisma/client';
+import request from 'supertest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../common/guards/roles.guard.js';
+import { configureApp } from '../configure-app.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { adminProductSelect } from './admin-product.select.js';
+import { ProductsController } from './products.controller.js';
+import { ProductsService } from './products.service.js';
+
+const adminList = '/products/admin/list';
+const initialProducts = [
+  { id: 'c', isActive: true, wholesalePrice: '30.00' },
+  { id: 'b', isActive: false, wholesalePrice: '20.00' },
+  { id: 'a', isActive: true, wholesalePrice: '10.00' },
+];
+
+type ProductFilter = { isActive?: boolean };
+
+describe('Admin product pagination HTTP API', () => {
+  let app: INestApplication;
+  let jwt: JwtService;
+  let products: typeof initialProducts;
+
+  const matching = (where?: ProductFilter) =>
+    products.filter(
+      (item) =>
+        where?.isActive === undefined || item.isActive === where.isActive,
+    );
+
+  const product = {
+    count: vi.fn(
+      async ({ where }: { where?: ProductFilter }) => matching(where).length,
+    ),
+    findMany: vi.fn(
+      async ({
+        where,
+        skip = 0,
+        take,
+        select,
+      }: {
+        where?: ProductFilter;
+        skip?: number;
+        take?: number;
+        select?: { wholesalePrice?: boolean };
+      }) => {
+        const rows = matching(where).sort((a, b) => a.id.localeCompare(b.id));
+        const page = rows.slice(
+          skip,
+          take === undefined ? undefined : skip + take,
+        );
+
+        return select && !select.wholesalePrice
+          ? page.map(({ id, isActive }) => ({ id, isActive }))
+          : page;
+      },
+    ),
+    findUnique: vi.fn(
+      async ({ where }: { where: { id: string } }) =>
+        products.find((item) => item.id === where.id) ?? null,
+    ),
+    update: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: { isActive: boolean };
+      }) => {
+        const item = products.find((row) => row.id === where.id);
+        if (!item) throw new Error('Missing test product');
+
+        item.isActive = data.isActive;
+        return item;
+      },
+    ),
+  };
+
+  const tx = { product };
+  const prisma = {
+    product,
+    user: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+        role: where.id === 'admin' ? Role.ADMIN : Role.USER,
+      })),
+    },
+    $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    ),
+  };
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        JwtModule.register({
+          secret: 'task-103-test-only-secret',
+          signOptions: { expiresIn: '5m' },
+        }),
+      ],
+      controllers: [ProductsController],
+      providers: [
+        ProductsService,
+        JwtAuthGuard,
+        RolesGuard,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+
+    jwt = module.get(JwtService);
+    app = module.createNestApplication();
+    configureApp(app);
+    await app.init();
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    products = initialProducts.map((item) => ({ ...item }));
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  const token = (sub: string) => jwt.sign({ sub, tokenUse: 'access' });
+
+  const getAdminList = (query = '') =>
+    request(app.getHttpServer())
+      .get(`${adminList}${query}`)
+      .set('Authorization', `Bearer ${token('admin')}`);
+
+  it('returns 401 without a token and 403 for a regular user', async () => {
+    await request(app.getHttpServer()).get(adminList).expect(401);
+    await request(app.getHttpServer())
+      .get(adminList)
+      .set('Authorization', `Bearer ${token('user')}`)
+      .expect(403);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each(['?page=0', '?page=1.5', '?limit=101', '?limit=0', '?status=wrong'])(
+    'rejects invalid query %s',
+    async (query) => {
+      await getAdminList(query).expect(400);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns a protected second page and applies the same filter to count and data', async () => {
+    const response = await getAdminList('?page=2&limit=1&status=active').expect(
+      200,
+    );
+
+    expect(response.body).toEqual({
+      data: [{ id: 'c', isActive: true, wholesalePrice: '30.00' }],
+      total: 2,
+      page: 2,
+      limit: 1,
+      totalPages: 2,
+    });
+    expect(product.count).toHaveBeenCalledWith({ where: { isActive: true } });
+    expect(product.findMany).toHaveBeenCalledWith({
+      where: { isActive: true },
+      skip: 1,
+      take: 1,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: adminProductSelect,
+    });
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+  });
+
+  it('returns only inactive products for the inactive filter', async () => {
+    const response = await getAdminList('?status=inactive').expect(200);
+    expect(response.body).toMatchObject({
+      data: [{ id: 'b', isActive: false, wholesalePrice: '20.00' }],
+      total: 1,
+      totalPages: 1,
+    });
+  });
+
+  it('includes inactive items by default and keeps wholesale prices out of public responses', async () => {
+    const admin = await getAdminList().expect(200);
+    expect(admin.body).toMatchObject({
+      total: 3,
+      page: 1,
+      limit: 25,
+      totalPages: 1,
+    });
+    expect(admin.body.data).toContainEqual({
+      id: 'b',
+      isActive: false,
+      wholesalePrice: '20.00',
+    });
+
+    const publicPage = await request(app.getHttpServer())
+      .get('/products')
+      .expect(200);
+    expect(publicPage.body.data).toEqual([
+      { id: 'a', isActive: true },
+      { id: 'c', isActive: true },
+    ]);
+  });
+
+  it('reports the last valid page after deactivating its final matching item', async () => {
+    await request(app.getHttpServer())
+      .delete('/products/c')
+      .set('Authorization', `Bearer ${token('admin')}`)
+      .expect(204);
+
+    const empty = await getAdminList('?page=2&limit=1&status=active').expect(
+      200,
+    );
+    expect(empty.body).toEqual({
+      data: [],
+      total: 1,
+      page: 2,
+      limit: 1,
+      totalPages: 1,
+    });
+
+    const previous = await getAdminList('?page=1&limit=1&status=active').expect(
+      200,
+    );
+    expect(previous.body.data).toEqual([
+      { id: 'a', isActive: true, wholesalePrice: '10.00' },
+    ]);
+  });
+});

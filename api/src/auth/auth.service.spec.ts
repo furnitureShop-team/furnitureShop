@@ -33,11 +33,23 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret-key-for-unit-tests');
+    vi.stubEnv(
+      'JWT_REFRESH_SECRET',
+      'test-jwt-refresh-secret-key-for-unit-tests',
+    );
+    vi.stubEnv('JWT_ACCESS_EXPIRES_IN', '15m');
+    vi.stubEnv('JWT_REFRESH_EXPIRES_IN', '7d');
+
     service = new AuthService(
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
       prismaService as unknown as PrismaService,
     );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('hashes registration passwords and always assigns USER', async () => {

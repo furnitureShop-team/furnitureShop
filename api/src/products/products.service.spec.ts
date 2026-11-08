@@ -26,25 +26,38 @@ describe('ProductsService inventory managed stock', () => {
       inventoryManaged: true,
     });
 
-    expect(
+    await expect(
       service.update('product-1', { stock: 5 } as any),
     ).rejects.toBeInstanceOf(BadRequestException);
+
     expect(prisma.product.update).not.toHaveBeenCalled();
   });
 });
 
 describe('ProductsService sale filter', () => {
   const createService = () => {
-    const findMany = vi.fn().mockResolvedValue([]);
-    const prisma = {
-      product: {
-        findMany,
+    const transactionClient = {
+      category: {
+        findUnique: vi.fn(),
       },
+      product: {
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+      },
+    };
+
+    const prisma = {
+      $transaction: vi.fn(
+        async (callback: (tx: typeof transactionClient) => Promise<unknown>) =>
+          callback(transactionClient),
+      ),
     };
 
     return {
       service: new ProductsService(prisma as unknown as PrismaService),
-      findMany,
+      findMany: transactionClient.product.findMany,
+      count: transactionClient.product.count,
+      transaction: prisma.$transaction,
     };
   };
 

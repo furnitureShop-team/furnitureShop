@@ -25,20 +25,32 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
         if (!refreshSecret?.trim()) {
           throw new Error('JWT_REFRESH_SECRET is required');
         }
-        if (secret !== secret.trim() || refreshSecret !== refreshSecret.trim()) {
-          throw new Error('JWT secrets must not contain leading or trailing whitespace');
+        if (
+          secret !== secret.trim() ||
+          refreshSecret !== refreshSecret.trim()
+        ) {
+          throw new Error(
+            'JWT secrets must not contain leading or trailing whitespace',
+          );
         }
         if (secret === refreshSecret) {
           throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must differ');
         }
-        if (Buffer.byteLength(secret, 'utf8') < 32 || Buffer.byteLength(refreshSecret, 'utf8') < 32) {
+        if (
+          Buffer.byteLength(secret, 'utf8') < 32 ||
+          Buffer.byteLength(refreshSecret, 'utf8') < 32
+        ) {
           throw new Error('JWT secrets must each be at least 32 characters');
         }
         if (!/^[1-9]\d*[smhd]$/.test(accessExpiresIn)) {
-          throw new Error('JWT_ACCESS_EXPIRES_IN must be a positive duration (for example 15m)');
+          throw new Error(
+            'JWT_ACCESS_EXPIRES_IN must be a positive duration (for example 15m)',
+          );
         }
         if (!/^[1-9]\d*[smhd]$/.test(refreshExpiresIn)) {
-          throw new Error('JWT_REFRESH_EXPIRES_IN must be a positive duration (for example 7d)');
+          throw new Error(
+            'JWT_REFRESH_EXPIRES_IN must be a positive duration (for example 7d)',
+          );
         }
 
         return {
