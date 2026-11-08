@@ -242,6 +242,7 @@
     "description": "View orders and manage their statuses",
     "loading": "Loading orders...",
     "empty": "There are no orders yet",
+    "emptyFiltered": "No orders match the selected filters",
     "refresh": "Refresh",
     "loadError": "Failed to load orders",
     "updateError": "Failed to update order status",
@@ -260,7 +261,27 @@
     "deliveryMethods": {
       "COURIER": "Courier delivery",
       "PICKUP": "Pickup"
-    }
+    },
+    "search": "Search",
+    "searchPlaceholder": "Name, phone, or order number",
+    "allStatuses": "All statuses",
+    "dateFrom": "From date",
+    "dateTo": "Through date, inclusive",
+    "timezoneHelp": "Dates use the store's time zone (Asia/Bishkek).",
+    "pageSize": "Orders per page",
+    "pagination": "Order pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageIndicator": "Page {page} of {total}",
+    "backToOrders": "Back to orders",
+    "detailTitle": "Order details",
+    "detailLoadError": "Could not load the order",
+    "customerInfo": "Customer information",
+    "phone": "Phone",
+    "email": "Email",
+    "deliveryAddress": "Delivery address",
+    "comment": "Comment",
+    "items": "Items in the order"
   },
   "Warehouse": {
     "eyebrow": "Warehouse module",

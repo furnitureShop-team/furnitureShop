@@ -18,6 +18,7 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 import { canTransition } from './order-status.policy.js';
 import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
 import { AdminOrderResponseDto } from './dto/admin-order-response.dto.js';
+import { getBusinessDateRange } from "./order-date-range.js";
 
 @Injectable()
 export class OrdersService {
@@ -140,7 +141,20 @@ export class OrdersService {
   }
 
   async findAll(query: GetOrdersQueryDto) {
-    const { search, status, startDate, endDate, page = 1, limit = 20 } = query;
+    const {
+      search,
+      status,
+      startDate,
+      endDate,
+      page = 1,
+      limit = 25,
+    } = query;
+
+    if (startDate && endDate && startDate > endDate) {
+      throw new BadRequestException(
+        'endDate must be the same as or later than startDate',
+      );
+    }
 
     const where: Prisma.OrderWhereInput = {};
 
@@ -149,47 +163,57 @@ export class OrdersService {
     }
 
     if (startDate || endDate) {
+      const { start, endExclusive } = getBusinessDateRange(
+        startDate,
+        endDate,
+      );
+
       where.createdAt = {
-        gte: startDate ? new Date(startDate) : undefined,
-        lte: endDate
-          ? new Date(new Date(endDate).setHours(23, 59, 59, 999))
-          : undefined,
+        ...(start ? { gte: start } : {}),
+        ...(endExclusive ? { lt: endExclusive } : {}),
       };
     }
 
-    if (search) {
+    const normalizedSearch = search?.trim();
+
+    if (normalizedSearch) {
       where.OR = [
-        { customerName: { contains: search, mode: 'insensitive' } },
-        { customerPhone: { contains: search, mode: 'insensitive' } },
-        { id: { contains: search, mode: 'insensitive' } },
+        { customerName: { contains: normalizedSearch, mode: 'insensitive' } },
+        { customerPhone: { contains: normalizedSearch, mode: 'insensitive' } },
+        { id: { contains: normalizedSearch, mode: 'insensitive' } },
       ];
     }
 
-    const skip = (page - 1) * limit;
+    return this.prisma.$transaction(
+      async (tx) => {
+        const total = await tx.order.count({ where });
+        const totalPages = Math.ceil(total / limit);
 
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.order.findMany({
-        where,
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      this.prisma.order.count({ where }),
-    ]);
+        const validPage = Math.min(page, Math.max(1, totalPages));
 
-    return {
-      items: items.map((item) => toAdminOrderResponse(item)),
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+        const orders = await tx.order.findMany({
+          where,
+          include: {
+            items: { include: { product: true } },
+            user: { select: { email: true, username: true } },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (validPage - 1) * limit,
+          take: limit,
+        });
+
+        return {
+          data: orders.map((order) => toAdminOrderResponse(order)),
+          total,
+          page: validPage,
+          limit,
+          totalPages,
+        };
       },
-    };
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
   }
 
   findMine(userId: string) {
