@@ -33,6 +33,19 @@ export default function AdminOrdersPage() {
 }
 
 function AdminOrdersList() {
+  const searchParams = useSearchParams();
+  const queryString = searchParams.toString();
+  const search = readAdminOrdersQuery(queryString).search;
+
+  return <AdminOrdersListContent key={search ?? ''} />;
+}
+
+type OrdersRequestState = {
+  key: string;
+  error: string | null;
+};
+
+function AdminOrdersListContent() {
   const t = useTranslations('AdminOrders');
   const locale = useLocale();
   const router = useRouter();
@@ -48,17 +61,18 @@ function AdminOrdersList() {
 
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [result, setResult] = useState<AdminOrdersResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [requestState, setRequestState] =
+    useState<OrdersRequestState | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState(search ?? '');
   const [refreshVersion, setRefreshVersion] = useState(0);
 
-  const hasActiveFilters = Boolean(search || status || startDate || endDate);
+  const requestKey = `${queryString}:${refreshVersion}`;
+  const isLoading = requestState?.key !== requestKey;
+  const error =
+    requestState?.key === requestKey ? requestState.error : null;
 
-  useEffect(() => {
-    setSearchInput(search ?? '');
-  }, [search]);
+  const hasActiveFilters = Boolean(search || status || startDate || endDate);
 
   useEffect(() => {
     const normalizedSearch = searchInput.trim();
@@ -81,15 +95,13 @@ function AdminOrdersList() {
   useEffect(() => {
     let cancelled = false;
 
-    setIsLoading(true);
-    setError(null);
-
     getAdminOrders(query)
       .then((response) => {
         if (cancelled) return;
 
         setResult(response);
         setOrders(response.data);
+        setRequestState({ key: requestKey, error: null });
 
         if (response.page !== page) {
           router.replace(
@@ -103,19 +115,17 @@ function AdminOrdersList() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError(t('loadError'));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false);
+          setRequestState({
+            key: requestKey,
+            error: t('loadError'),
+          });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [query, page, refreshVersion, router, t]);
+  }, [query, page, requestKey, router, t]);
 
   const navigate = (update: Partial<typeof query>) => {
     const nextQuery = changeAdminOrdersQuery(query, update);
@@ -127,14 +137,16 @@ function AdminOrdersList() {
     nextStatus: OrderStatus,
   ) => {
     setUpdatingId(orderId);
-    setError(null);
+    setRequestState({ key: requestKey, error: null });
 
     try {
       await updateAdminOrderStatus(orderId, nextStatus);
-
       setRefreshVersion((version) => version + 1);
     } catch {
-      setError(t('updateError'));
+      setRequestState({
+        key: requestKey,
+        error: t('updateError'),
+      });
     } finally {
       setUpdatingId(null);
     }
@@ -310,7 +322,10 @@ function AdminOrdersList() {
                   (order.availableTransitions?.length ?? 0) > 0;
 
                 return (
-                  <tr key={order.id} className="transition hover:bg-gray-50">
+                  <tr
+                    key={order.id}
+                    className="transition hover:bg-gray-50"
+                  >
                     <td className="whitespace-nowrap px-5 py-4">
                       <Link
                         href={`/admin/orders/${encodeURIComponent(order.id)}?${returnToParameter}`}
