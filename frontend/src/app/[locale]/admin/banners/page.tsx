@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import {
+  type AdminBanner,
   createAdminBanner,
+  deleteAdminBanner,
   getAdminBanners,
   updateAdminBanner,
-  deleteAdminBanner,
-  type AdminBanner,
 } from '@/lib/adminBannersApi';
 import { useTranslations } from 'next-intl';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
@@ -109,7 +109,11 @@ export default function AdminBannersPage() {
       const wasEditing = editingBannerId !== null;
 
       if (editingBannerId) {
-        await updateAdminBanner(editingBannerId, payload);
+        await updateAdminBanner(editingBannerId, {
+          ...payload,
+          link: link.trim() || null,
+          alt: alt.trim() || null,
+        });
       } else {
         await createAdminBanner(payload);
       }

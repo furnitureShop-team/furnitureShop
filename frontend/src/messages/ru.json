@@ -379,6 +379,15 @@
     }
   },
   "AdminProducts": {
+    "allStatuses": "Все статусы",
+    "pageSize": "Товаров на странице",
+    "totalProducts": "Найдено товаров: {count}",
+    "emptyFiltered": "Товаров с выбранным статусом нет.",
+    "retry": "Повторить загрузку",
+    "pagination": "Страницы товаров",
+    "previousPage": "Назад",
+    "nextPage": "Далее",
+    "pageIndicator": "Страница {page} из {total}",
     "title": "Товары",
     "description": "Управление товарами, ценами и остатками",
     "loading": "Загрузка товаров...",

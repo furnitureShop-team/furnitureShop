@@ -11,6 +11,11 @@ import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { Prisma } from '@prisma/client';
+import type { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
+import {
+  createPaginatedResult,
+  getPaginationArgs,
+} from '../common/utils/pagination.util.js';
 
 @Injectable()
 export class ProductsService {
@@ -94,11 +99,35 @@ export class ProductsService {
     return product;
   }
 
-  findAllAdmin() {
-    return this.prisma.product.findMany({
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      select: adminProductSelect,
-    });
+  async findAllAdmin(query: AdminProductsQueryDto) {
+    const where: Prisma.ProductWhereInput = {};
+
+    if (query.status !== undefined) {
+      where.isActive = query.status === 'active';
+    }
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const total = await tx.product.count({ where });
+        const totalPages = Math.ceil(total / query.limit);
+
+        if (query.page > totalPages) {
+          return createPaginatedResult([], total, query);
+        }
+
+        const data = await tx.product.findMany({
+          where,
+          ...getPaginationArgs(query),
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: adminProductSelect,
+        });
+
+        return createPaginatedResult(data, total, query);
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
   }
 
   async findOneAdmin(id: string) {

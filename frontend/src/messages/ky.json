@@ -379,6 +379,15 @@
     }
   },
   "AdminProducts": {
+    "allStatuses": "Бардык абалдар",
+    "pageSize": "Бир беттеги товарлар",
+    "totalProducts": "Табылган товарлар: {count}",
+    "emptyFiltered": "Тандалган абалдагы товарлар жок.",
+    "retry": "Кайра жүктөө",
+    "pagination": "Товарлардын барактары",
+    "previousPage": "Артка",
+    "nextPage": "Кийинки",
+    "pageIndicator": "{total} беттин {page}-бети",
     "title": "Товарлар",
     "description": "Товарларды, бааларды жана калдыктарды башкаруу",
     "loading": "Товарлар жүктөлүүдө...",
