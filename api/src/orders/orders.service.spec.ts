@@ -194,7 +194,12 @@ describe('OrdersService', () => {
   });
 
   describe('safe public order response', () => {
-    const forbiddenProductFields = ['wholesalePrice', 'stock', 'isActive', 'product'];
+    const forbiddenProductFields = [
+      'wholesalePrice',
+      'stock',
+      'isActive',
+      'product',
+    ];
 
     it('guest: response has no internal product fields', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
@@ -239,7 +244,10 @@ describe('OrdersService', () => {
     it('allows NEW -> PROCESSING', async () => {
       prisma.order.findUnique
         .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.NEW })
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.PROCESSING });
+        .mockResolvedValueOnce({
+          ...mockOrder,
+          status: OrderStatus.PROCESSING,
+        });
 
       prisma.order.updateMany.mockResolvedValue({ count: 1 });
 
@@ -322,7 +330,11 @@ describe('OrdersService', () => {
       });
 
       await expect(
-        service.updateStatus('order-1', { status: OrderStatus.PROCESSING }, 'actor-1'),
+        service.updateStatus(
+          'order-1',
+          { status: OrderStatus.PROCESSING },
+          'actor-1',
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -341,7 +353,11 @@ describe('OrdersService', () => {
       prisma.order.findUnique.mockResolvedValueOnce(null);
 
       await expect(
-        service.updateStatus('missing', { status: OrderStatus.PROCESSING }, 'actor-1'),
+        service.updateStatus(
+          'missing',
+          { status: OrderStatus.PROCESSING },
+          'actor-1',
+        ),
       ).rejects.toBeInstanceOf(ResourceNotFoundException);
     });
 
@@ -354,7 +370,11 @@ describe('OrdersService', () => {
       prisma.order.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.updateStatus('order-1', { status: OrderStatus.PROCESSING }, 'actor-1'),
+        service.updateStatus(
+          'order-1',
+          { status: OrderStatus.PROCESSING },
+          'actor-1',
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
   });

@@ -1,5 +1,5 @@
 export const PRODUCT_PLACEHOLDER =
-  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600";
+  'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600';
 
 interface ImageObject {
   url?: string | null;
@@ -21,16 +21,16 @@ export function getProductMainImage(
   const images = product.images;
 
   for (const item of images) {
-    if (typeof item === "object" && item !== null && item.isMain && item.url) {
+    if (typeof item === 'object' && item !== null && item.isMain && item.url) {
       return item.url;
     }
   }
 
   for (const item of images) {
-    if (typeof item === "string" && item.trim() !== "") {
+    if (typeof item === 'string' && item.trim() !== '') {
       return item;
     }
-    if (typeof item === "object" && item !== null && item.url) {
+    if (typeof item === 'object' && item !== null && item.url) {
       return item.url;
     }
   }

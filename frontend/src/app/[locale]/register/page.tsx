@@ -37,7 +37,13 @@ function RegisterForm() {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: '', username: '', displayName: '', password: '', confirmPassword: '' },
+    defaultValues: {
+      email: '',
+      username: '',
+      displayName: '',
+      password: '',
+      confirmPassword: '',
+    },
   });
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -46,7 +52,9 @@ function RegisterForm() {
       email: values.email.trim(),
       username: values.username.trim(),
       password: values.password,
-      ...(values.displayName?.trim() ? { displayName: values.displayName.trim() } : {}),
+      ...(values.displayName?.trim()
+        ? { displayName: values.displayName.trim() }
+        : {}),
     });
 
     if (success) {
@@ -62,14 +70,25 @@ function RegisterForm() {
           <h1 className="text-2xl font-bold text-charcoal">{t('title')}</h1>
           <p className="text-sm text-gray-500 mt-2">
             {t('hasAccount')}{' '}
-            <Link href="/login" className="text-charcoal font-bold hover:underline">
+            <Link
+              href="/login"
+              className="text-charcoal font-bold hover:underline"
+            >
               {t('loginLink')}
             </Link>
           </p>
         </div>
 
-        <form onSubmit={onSubmit} noValidate aria-busy={isLoading} className="space-y-5">
-          <Field label={t('email')} error={form.formState.errors.email?.message}>
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          aria-busy={isLoading}
+          className="space-y-5"
+        >
+          <Field
+            label={t('email')}
+            error={form.formState.errors.email?.message}
+          >
             <input
               type="email"
               autoComplete="email"
@@ -79,7 +98,10 @@ function RegisterForm() {
             />
           </Field>
 
-          <Field label={t('username')} error={form.formState.errors.username?.message}>
+          <Field
+            label={t('username')}
+            error={form.formState.errors.username?.message}
+          >
             <input
               type="text"
               autoComplete="username"
@@ -89,7 +111,10 @@ function RegisterForm() {
             />
           </Field>
 
-          <Field label={t('displayName')} error={form.formState.errors.displayName?.message}>
+          <Field
+            label={t('displayName')}
+            error={form.formState.errors.displayName?.message}
+          >
             <input
               type="text"
               autoComplete="name"
@@ -99,7 +124,10 @@ function RegisterForm() {
             />
           </Field>
 
-          <Field label={t('password')} error={form.formState.errors.password?.message}>
+          <Field
+            label={t('password')}
+            error={form.formState.errors.password?.message}
+          >
             <input
               type="password"
               autoComplete="new-password"
@@ -109,7 +137,10 @@ function RegisterForm() {
             />
           </Field>
 
-          <Field label={t('confirmPassword')} error={form.formState.errors.confirmPassword?.message}>
+          <Field
+            label={t('confirmPassword')}
+            error={form.formState.errors.confirmPassword?.message}
+          >
             <input
               type="password"
               autoComplete="new-password"
@@ -120,7 +151,10 @@ function RegisterForm() {
           </Field>
 
           {apiError && (
-            <div role="alert" className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
+            <div
+              role="alert"
+              className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100"
+            >
               {apiError}
             </div>
           )}
@@ -140,20 +174,38 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone">Загрузка...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone">
+          Загрузка...
+        </div>
+      }
+    >
       <RegisterForm />
     </Suspense>
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div>
       <label className="block text-sm font-semibold text-charcoal mb-1.5">
         {label}
       </label>
       {children}
-      {error && <p role="alert" className="text-xs text-red-500 font-medium mt-1.5">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-red-500 font-medium mt-1.5">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

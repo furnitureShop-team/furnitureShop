@@ -1,10 +1,10 @@
-import { notFound } from "next/navigation";
-import { ProductDetails } from "@/components/ProductDetails";
-import { getProductById } from "@/lib/api";
+import { notFound } from 'next/navigation';
+import { ProductDetails } from '@/components/ProductDetails';
+import { getProductById } from '@/lib/api';
 
 export default async function ProductPage({
-                                            params,
-                                          }: {
+  params,
+}: {
   params: Promise<{ locale: string; id: string }>;
 }) {
   const { id } = await params;

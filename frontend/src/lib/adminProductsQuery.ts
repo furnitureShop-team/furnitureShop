@@ -1,4 +1,4 @@
-export type AdminProductsStatus = "all" | "active" | "inactive";
+export type AdminProductsStatus = 'all' | 'active' | 'inactive';
 
 export interface AdminProductsQuery {
   page: number;
@@ -24,12 +24,12 @@ function readPositiveInteger(
 
 export function readAdminProductsQuery(search: string): AdminProductsQuery {
   const params = new URLSearchParams(search);
-  const status = params.get("status");
+  const status = params.get('status');
 
   return {
-    page: readPositiveInteger(params.get("page"), 1),
-    limit: readPositiveInteger(params.get("limit"), 25, 100),
-    status: status === "active" || status === "inactive" ? status : "all",
+    page: readPositiveInteger(params.get('page'), 1),
+    limit: readPositiveInteger(params.get('limit'), 25, 100),
+    status: status === 'active' || status === 'inactive' ? status : 'all',
   };
 }
 
@@ -52,8 +52,8 @@ export function buildAdminProductsHref(query: AdminProductsQuery): string {
     limit: String(query.limit),
   });
 
-  if (query.status !== "all") {
-    params.set("status", query.status);
+  if (query.status !== 'all') {
+    params.set('status', query.status);
   }
 
   return `/admin/products?${params.toString()}`;

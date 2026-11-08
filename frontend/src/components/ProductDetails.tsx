@@ -1,20 +1,20 @@
-"use client";
+'use client';
 
-import Image from "next/image";
-import { useState } from "react";
-import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
-import { useCartStore } from "@/store/useCartStore";
-import { usePriceFormatter } from "@/lib/format";
-import type { Product } from "@/types/product";
+import Image from 'next/image';
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import { useCartStore } from '@/store/useCartStore';
+import { usePriceFormatter } from '@/lib/format';
+import type { Product } from '@/types/product';
 
 interface ProductDetailsProps {
   product: Product;
 }
 
 export const ProductDetails = ({ product }: ProductDetailsProps) => {
-  const t = useTranslations("ProductDetails");
-  const tp = useTranslations("Product");
+  const t = useTranslations('ProductDetails');
+  const tp = useTranslations('Product');
   const formatPrice = usePriceFormatter();
 
   const addToCart = useCartStore((state) => state.addToCart);
@@ -27,16 +27,14 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
 
-  const [message, setMessage] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [message, setMessage] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [isAdding, setIsAdding] = useState(false);
 
   const images = product.images
     .filter(
       (image) =>
-        image.type === "IMAGE" &&
-        image.url &&
-        !failedImages.includes(image.id),
+        image.type === 'IMAGE' && image.url && !failedImages.includes(image.id),
     )
     .sort(
       (a, b) =>
@@ -58,29 +56,29 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
   const selectedQuantity = Math.min(quantity, remaining);
 
   const labels: Record<string, string> = {
-    material: t("material"),
-    assemblyRequired: t("assemblyRequired"),
+    material: t('material'),
+    assemblyRequired: t('assemblyRequired'),
   };
 
   const formatValue = (value: unknown): string => {
-    if (value === null || value === undefined) return "";
+    if (value === null || value === undefined) return '';
 
-    if (typeof value === "boolean") {
-      return value ? t("yes") : t("no");
+    if (typeof value === 'boolean') {
+      return value ? t('yes') : t('no');
     }
 
     if (Array.isArray(value)) {
-      return value.map(formatValue).filter(Boolean).join(", ");
+      return value.map(formatValue).filter(Boolean).join(', ');
     }
 
-    if (typeof value === "object") {
+    if (typeof value === 'object') {
       return Object.entries(value)
         .map(([key, item]) => {
           const text = formatValue(item);
-          return text ? `${labels[key] ?? key}: ${text}` : "";
+          return text ? `${labels[key] ?? key}: ${text}` : '';
         })
         .filter(Boolean)
-        .join("; ");
+        .join('; ');
     }
 
     return String(value).trim();
@@ -92,7 +90,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
       label: labels[key] ?? key,
       value: formatValue(value),
     }))
-    .filter((item) => item.value !== "");
+    .filter((item) => item.value !== '');
 
   const handleImageError = (id: string) => {
     setFailedImages((previous) =>
@@ -102,9 +100,9 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
   const handleAddToCart = async () => {
     const currentQuantity =
-      useCartStore.getState().items.find(
-        (item) => item.productId === product.id,
-      )?.quantity ?? 0;
+      useCartStore
+        .getState()
+        .items.find((item) => item.productId === product.id)?.quantity ?? 0;
 
     const amount = Math.min(
       quantity,
@@ -114,15 +112,15 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
     if (amount === 0) return;
 
     setIsAdding(true);
-    setMessage("");
-    setErrorMsg("");
+    setMessage('');
+    setErrorMsg('');
 
     try {
       await addToCart(product, amount);
-      setMessage(t("addedToCart", { count: amount }));
+      setMessage(t('addedToCart', { count: amount }));
     } catch (err) {
-      console.error("Failed to add to cart:", err);
-      setErrorMsg("Не удалось добавить товар в корзину");
+      console.error('Failed to add to cart:', err);
+      setErrorMsg('Не удалось добавить товар в корзину');
     } finally {
       setIsAdding(false);
     }
@@ -131,15 +129,15 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 md:py-8">
       <nav
-        aria-label={t("breadcrumbs")}
+        aria-label={t('breadcrumbs')}
         className="flex flex-wrap items-center gap-2 text-sm text-gray-500 mb-8"
       >
         <Link href="/" className="hover:text-brand-dark">
-          {t("home")}
+          {t('home')}
         </Link>
         <span aria-hidden="true">/</span>
         <Link href="/catalog" className="hover:text-brand-dark">
-          {t("catalog")}
+          {t('catalog')}
         </Link>
         <span aria-hidden="true">/</span>
         <span aria-current="page" className="text-charcoal break-words">
@@ -163,7 +161,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               />
             ) : (
               <div className="flex items-center justify-center h-full text-gray-500">
-                {t("noImage")}
+                {t('noImage')}
               </div>
             )}
           </div>
@@ -174,13 +172,13 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                 <button
                   key={image.id}
                   type="button"
-                  aria-label={t("showImage", { number: index + 1 })}
+                  aria-label={t('showImage', { number: index + 1 })}
                   aria-pressed={selectedImage?.id === image.id}
                   onClick={() => setSelectedImageId(image.id)}
                   className={`relative w-20 h-20 rounded-xl overflow-hidden bg-white border-2 transition ${
                     selectedImage?.id === image.id
-                      ? "border-brand"
-                      : "border-gray-100 hover:border-gray-300"
+                      ? 'border-brand'
+                      : 'border-gray-100 hover:border-gray-300'
                   }`}
                 >
                   <Image
@@ -202,12 +200,12 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
           <div className="flex flex-wrap gap-2 mb-4">
             {product.isHit && (
               <span className="bg-brand text-charcoal text-xs font-semibold px-3 py-1 rounded-lg">
-                {t("hit")}
+                {t('hit')}
               </span>
             )}
             {product.isNew && (
               <span className="bg-charcoal text-white text-xs font-semibold px-3 py-1 rounded-lg">
-                {t("new")}
+                {t('new')}
               </span>
             )}
             {hasDiscount && (
@@ -238,7 +236,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
             {hasDiscount && (
               <p className="text-sm text-red-600 mt-2">
-                {t("saving", {
+                {t('saving', {
                   amount: formatPrice(oldPrice - price),
                 })}
               </p>
@@ -247,12 +245,12 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
           <p
             className={`mt-6 font-medium ${
-              inStock ? "text-green-700" : "text-gray-500"
+              inStock ? 'text-green-700' : 'text-gray-500'
             }`}
           >
             {inStock
-              ? t("inStock", { count: product.stock })
-              : tp("outOfStock")}
+              ? t('inStock', { count: product.stock })
+              : tp('outOfStock')}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 mt-6">
@@ -260,12 +258,12 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               <div className="flex items-center justify-between border border-gray-200 rounded-xl bg-white">
                 <button
                   type="button"
-                  aria-label={t("decrease", { name: product.name })}
+                  aria-label={t('decrease', { name: product.name })}
                   disabled={selectedQuantity <= 1 || isAdding}
                   onClick={() => {
                     setQuantity(selectedQuantity - 1);
-                    setMessage("");
-                    setErrorMsg("");
+                    setMessage('');
+                    setErrorMsg('');
                   }}
                   className="w-12 h-12 text-xl disabled:opacity-30 enabled:cursor-pointer disabled:cursor-default"
                 >
@@ -273,7 +271,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                 </button>
 
                 <output
-                  aria-label={t("quantity")}
+                  aria-label={t('quantity')}
                   className="min-w-10 text-center font-medium"
                 >
                   {selectedQuantity}
@@ -281,12 +279,12 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
                 <button
                   type="button"
-                  aria-label={t("increase", { name: product.name })}
+                  aria-label={t('increase', { name: product.name })}
                   disabled={selectedQuantity >= remaining || isAdding}
                   onClick={() => {
                     setQuantity(selectedQuantity + 1);
-                    setMessage("");
-                    setErrorMsg("");
+                    setMessage('');
+                    setErrorMsg('');
                   }}
                   className="cursor-pointer w-12 h-12 text-xl disabled:opacity-30"
                 >
@@ -302,15 +300,13 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               className="cursor-pointer flex-1 bg-brand hover:bg-brand-hover text-charcoal px-8 py-3 rounded-xl
               font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {isAdding ? (
-                "..."
-              ) : !inStock ? (
-                tp("outOfStock")
-              ) : remaining === 0 ? (
-                t("cartLimit")
-              ) : (
-                tp("addToCart")
-              )}
+              {isAdding
+                ? '...'
+                : !inStock
+                  ? tp('outOfStock')
+                  : remaining === 0
+                    ? t('cartLimit')
+                    : tp('addToCart')}
             </button>
           </div>
 
@@ -330,7 +326,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 mt-12 pt-10 border-t border-gray-200">
           {product.description?.trim() && (
             <div>
-              <h2 className="text-2xl font-bold mb-5">{t("description")}</h2>
+              <h2 className="text-2xl font-bold mb-5">{t('description')}</h2>
               <p className="text-gray-600 leading-relaxed whitespace-pre-line break-words">
                 {product.description}
               </p>
@@ -340,7 +336,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
           {characteristics.length > 0 && (
             <div>
               <h2 className="text-2xl font-bold mb-5">
-                {t("characteristics")}
+                {t('characteristics')}
               </h2>
               <dl>
                 {characteristics.map((item) => (

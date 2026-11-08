@@ -1,15 +1,11 @@
-export type OrderStatus = "NEW" | "PROCESSING" | "DELIVERED" | "CANCELED";
+export type OrderStatus = 'NEW' | 'PROCESSING' | 'DELIVERED' | 'CANCELED';
 
 export type PaymentMethod =
-  | "CASH_ON_DELIVERY"
-  | "MBANK"
-  | "O_DENGI"
-  | "ELKART"
-  | "BANK_TRANSFER";
+  'CASH_ON_DELIVERY' | 'MBANK' | 'O_DENGI' | 'ELKART' | 'BANK_TRANSFER';
 
-export type DeliveryMethod = "COURIER" | "PICKUP";
+export type DeliveryMethod = 'COURIER' | 'PICKUP';
 
-export type OrderUserType = "INDIVIDUAL" | "COMPANY";
+export type OrderUserType = 'INDIVIDUAL' | 'COMPANY';
 
 export interface OrderItem {
   id: string;

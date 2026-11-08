@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { getCategories } from "@/lib/api";
+import Link from 'next/link';
+import { getCategories } from '@/lib/api';
 
 export const PopularCategories = async () => {
   const categories = await getCategories();
@@ -11,10 +11,10 @@ export const PopularCategories = async () => {
   const displayCategories = categories.slice(0, 4);
 
   const fallbackImages = [
-    "/images/categories/sofas.jpg",
-    "/images/categories/tables.jpg",
-    "/images/categories/wardrobes.jpg",
-    "/images/categories/office.jpg",
+    '/images/categories/sofas.jpg',
+    '/images/categories/tables.jpg',
+    '/images/categories/wardrobes.jpg',
+    '/images/categories/office.jpg',
   ];
 
   return (
@@ -24,7 +24,8 @@ export const PopularCategories = async () => {
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {displayCategories.map((cat, index) => {
-          const imageUrl = cat.image || fallbackImages[index % fallbackImages.length];
+          const imageUrl =
+            cat.image || fallbackImages[index % fallbackImages.length];
 
           return (
             <Link

@@ -4,7 +4,8 @@ import {
   Get,
   Param,
   Patch,
-  Post, Query,
+  Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -18,7 +19,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard.js';
 import type { AuthRequest } from '../auth/types/auth-request.type.js';
-import { GetOrdersQueryDto } from "./dto/get-orders-query.dto.js";
+import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
 
 @Controller('orders')
 export class OrdersController {

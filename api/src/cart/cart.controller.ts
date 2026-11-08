@@ -10,8 +10,8 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from "../common/guards/jwt-auth.guard.js";
-import { CartService } from "./cart.service.js";
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import { CartService } from './cart.service.js';
 import { AddCartItemDto } from './dto/add-cart-item.dto.js';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto.js';
 import { MergeCartDto } from './dto/merge-cart.dto.js';
@@ -38,7 +38,11 @@ export class CartController {
     @Param('productId', ParseUUIDPipe) productId: string,
     @Body() dto: UpdateCartItemDto,
   ) {
-    return this.cartService.updateQuantity(req.user!.id, productId, dto.quantity);
+    return this.cartService.updateQuantity(
+      req.user!.id,
+      productId,
+      dto.quantity,
+    );
   }
 
   @Delete('items/:productId')

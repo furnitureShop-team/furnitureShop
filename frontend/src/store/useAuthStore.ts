@@ -1,14 +1,14 @@
-import axios from "axios";
-import { create } from "zustand";
-import axiosApi from "@/axios";
-import { useCartStore } from "./useCartStore";
+import axios from 'axios';
+import { create } from 'zustand';
+import axiosApi from '@/axios';
+import { useCartStore } from './useCartStore';
 import type {
   AuthUser,
   LoginCredentials,
   LoginResponse,
   RefreshResponse,
   RegisterCredentials,
-} from "@/types/auth";
+} from '@/types/auth';
 
 interface AuthState {
   user: AuthUser | null;
@@ -34,15 +34,15 @@ const getErrorMessage = (error: unknown): string => {
     const message = error.response?.data?.message;
 
     if (Array.isArray(message)) {
-      return message.join(", ");
+      return message.join(', ');
     }
 
-    if (typeof message === "string") {
+    if (typeof message === 'string') {
       return message;
     }
   }
 
-  return "Authentication request failed";
+  return 'Authentication request failed';
 };
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -62,7 +62,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       const response = await axiosApi.post<LoginResponse>(
-        "/auth/login",
+        '/auth/login',
         credentials,
       );
 
@@ -74,7 +74,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         error: null,
       });
 
-      await useCartStore.getState().setMode("authed");
+      await useCartStore.getState().setMode('authed');
       return true;
     } catch (error) {
       set({
@@ -93,7 +93,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       const response = await axiosApi.post<LoginResponse>(
-        "/auth/register",
+        '/auth/register',
         credentials,
       );
 
@@ -105,7 +105,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         error: null,
       });
 
-      await useCartStore.getState().setMode("authed");
+      await useCartStore.getState().setMode('authed');
       return true;
     } catch (error) {
       set({
@@ -131,11 +131,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       const refreshResponse =
-        await axiosApi.post<RefreshResponse>("/auth/refresh");
+        await axiosApi.post<RefreshResponse>('/auth/refresh');
 
       get().updateToken(refreshResponse.data.accessToken);
 
-      const userResponse = await axiosApi.get<AuthUser>("/auth/me");
+      const userResponse = await axiosApi.get<AuthUser>('/auth/me');
 
       set({
         user: userResponse.data,
@@ -144,7 +144,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         error: null,
       });
 
-      await useCartStore.getState().setMode("authed");
+      await useCartStore.getState().setMode('authed');
     } catch {
       set({
         user: null,
@@ -153,13 +153,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: null,
       });
-      await useCartStore.getState().setMode("guest");
+      await useCartStore.getState().setMode('guest');
     }
   },
 
   logout: async () => {
     try {
-      await axiosApi.post("/auth/logout");
+      await axiosApi.post('/auth/logout');
     } finally {
       set({
         user: null,
@@ -169,7 +169,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         error: null,
       });
       await useCartStore.getState().clearCart();
-      useCartStore.getState().setMode("guest");
+      useCartStore.getState().setMode('guest');
     }
   },
 

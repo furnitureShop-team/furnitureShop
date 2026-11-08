@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { getAdminProduct, type AdminProduct } from "@/lib/adminProductsApi";
-import AdminProductForm from "@/widgets/AdminProductForm/AdminProductForm";
-import AdminProductImages from "@/widgets/AdminProductImages/AdminProductImages";
+import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { getAdminProduct, type AdminProduct } from '@/lib/adminProductsApi';
+import AdminProductForm from '@/widgets/AdminProductForm/AdminProductForm';
+import AdminProductImages from '@/widgets/AdminProductImages/AdminProductImages';
 
 export default function EditProductPage() {
-  const t = useTranslations("AdminProducts");
+  const t = useTranslations('AdminProducts');
   const params = useParams<{ id: string }>();
   const [product, setProduct] = useState<AdminProduct | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export default function EditProductPage() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError(t("productLoadError"));
+          setError(t('productLoadError'));
         }
       });
 
@@ -34,25 +34,17 @@ export default function EditProductPage() {
   }, [params.id, t]);
 
   if (error) {
-    return (
-      <div className="rounded-xl bg-red-50 p-4 text-red-700">
-        {error}
-      </div>
-    );
+    return <div className="rounded-xl bg-red-50 p-4 text-red-700">{error}</div>;
   }
 
   if (!product) {
-    return (
-      <p className="text-gray-600">
-        {t("loadingProduct")}
-      </p>
-    );
+    return <p className="text-gray-600">{t('loadingProduct')}</p>;
   }
 
   return (
     <div>
       <h1 className="mb-8 text-3xl font-bold text-gray-900">
-        {t("editProduct")}
+        {t('editProduct')}
       </h1>
 
       <>

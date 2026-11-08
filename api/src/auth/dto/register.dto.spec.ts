@@ -10,7 +10,11 @@ describe('RegisterDto', () => {
 
   it('normalizes email and username before validation', async () => {
     const result = await pipe.transform(
-      { email: ' PERSON@EXAMPLE.COM ', username: ' shopper ', password: 'password123' },
+      {
+        email: ' PERSON@EXAMPLE.COM ',
+        username: ' shopper ',
+        password: 'password123',
+      },
       { type: 'body', metatype: RegisterDto, data: '' },
     );
 

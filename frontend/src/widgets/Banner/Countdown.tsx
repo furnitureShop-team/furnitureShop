@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 
 interface CountdownProps {
   endsAt: string | null;
 }
 
 export default function Countdown({ endsAt }: CountdownProps) {
-  const t = useTranslations("Countdown");
+  const t = useTranslations('Countdown');
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
@@ -46,20 +46,20 @@ export default function Countdown({ endsAt }: CountdownProps) {
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  const format = (value: number) => String(value).padStart(2, "0");
+  const format = (value: number) => String(value).padStart(2, '0');
 
   return (
     <div
       className="mt-6"
       role="timer"
-      aria-label={`${t("days")}: ${days}, ${t("hours")}: ${hours}, ${t("minutes")}: ${minutes}`}
+      aria-label={`${t('days')}: ${days}, ${t('hours')}: ${hours}, ${t('minutes')}: ${minutes}`}
     >
       <div className="flex flex-wrap gap-2">
         {[
-          { value: days, label: t("days") },
-          { value: hours, label: t("hours") },
-          { value: minutes, label: t("minutes") },
-          { value: seconds, label: t("seconds") },
+          { value: days, label: t('days') },
+          { value: hours, label: t('hours') },
+          { value: minutes, label: t('minutes') },
+          { value: seconds, label: t('seconds') },
         ].map((item) => (
           <div
             key={item.label}

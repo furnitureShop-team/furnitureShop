@@ -1,6 +1,6 @@
-export type UserRole = "USER" | "MANAGER" | "ADMIN" | "WAREHOUSE";
+export type UserRole = 'USER' | 'MANAGER' | 'ADMIN' | 'WAREHOUSE';
 
-export type UserType = "INDIVIDUAL" | "COMPANY";
+export type UserType = 'INDIVIDUAL' | 'COMPANY';
 
 export interface AuthUser {
   id: string;
@@ -32,11 +32,11 @@ export interface LoginCredentials {
 
 export interface LoginResponse {
   accessToken: string;
-  tokenType: "Bearer";
+  tokenType: 'Bearer';
   user: AuthUser;
 }
 
 export interface RefreshResponse {
   accessToken: string;
-  tokenType: "Bearer";
+  tokenType: 'Bearer';
 }
