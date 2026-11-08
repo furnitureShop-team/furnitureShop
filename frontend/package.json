@@ -16,9 +16,9 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
-    "axios": "^1.20.0",
+    "axios": "^1.21.0",
     "jsbarcode": "^3.12.3",
-    "next": "16.3.8",
+    "next": "16.4.5",
     "next-intl": "^4.14.9",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -32,9 +32,12 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.3.8",
+    "eslint-config-next": "16.4.5",
     "prettier": "^3.9.10",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "follow-redirects": "^1.16.2"
   }
 }
