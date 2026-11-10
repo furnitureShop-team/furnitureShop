@@ -39,7 +39,8 @@
     "loadErrorTitle": "Не удалось загрузить товары каталога.",
     "loadErrorDescription": "Проверьте подключение к API или повторите попытку позже.",
     "previousPage": "Назад",
-    "nextPage": "Вперёд"
+    "nextPage": "Вперёд",
+    "newTitle": "Новинки"
   },
   "About": {
     "title": "О магазине мебели",

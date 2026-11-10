@@ -9,7 +9,8 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
   const t = useTranslations('CartItem');
   const td = useTranslations('ProductDetails');
   const formatPrice = usePriceFormatter();
-  const { updateQuantity, removeFromCart } = useCartStore();
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
+  const removeFromCart = useCartStore((state) => state.removeFromCart);
 
   const mainImage =
     item.images.find((img) => img.isMain)?.url ||

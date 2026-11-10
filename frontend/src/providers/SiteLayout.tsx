@@ -11,7 +11,9 @@ interface SiteLayoutProps {
 export default function SiteLayout({ children }: SiteLayoutProps) {
   const pathname = usePathname();
 
-  const isAdminPage = pathname.includes('/admin');
+  const segments = pathname.split('/').filter(Boolean);
+  const isAdminPage =
+    segments[0] === 'admin' || (segments.length > 1 && segments[1] === 'admin');
 
   if (isAdminPage) {
     return children;
