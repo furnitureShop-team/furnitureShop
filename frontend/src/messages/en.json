@@ -552,17 +552,57 @@
   },
   "AdminUsers": {
     "title": "Users",
-    "description": "View users and manage access roles.",
+    "description": "Review users, understand fixed role permissions, and safely manage access.",
     "loading": "Loading users...",
     "loadError": "Failed to load users.",
-    "roleUpdateError": "Failed to update user role.",
-    "roleUpdated": "Role for {email} updated successfully.",
+    "roleUpdateError": "The role was not changed. Refresh the user list and try again.",
+    "roleUpdated": "Role for {email} changed to {role}.",
     "empty": "No users found.",
+    "noSearchResults": "No users match this search.",
     "user": "User",
     "type": "Type",
     "created": "Created",
     "role": "Role",
     "saving": "Saving...",
+    "roleForUser": "Role for {name}",
+    "roleCatalog": {
+      "title": "Fixed role catalog",
+      "fixedNotice": "Roles are predefined; custom roles and permission sets cannot be created.",
+      "ADMIN": {
+        "description": "Full access to the administration panel.",
+        "actions": "Manage users, catalog, orders, warehouse and analytics."
+      },
+      "MANAGER": {
+        "description": "Access for the store order workflow.",
+        "actions": "View orders and update their status."
+      },
+      "WAREHOUSE": {
+        "description": "Access for warehouse inventory operations.",
+        "actions": "Receive and scan goods, transfer stock and view operation history."
+      },
+      "USER": {
+        "description": "Customer access to the storefront.",
+        "actions": "Browse products, manage a personal cart and place orders."
+      }
+    },
+    "assignmentsTitle": "User role assignments",
+    "assignmentsDescription": "Search users and review their current access before making a change.",
+    "searchLabel": "Find a user",
+    "searchPlaceholder": "Search by name, username or email",
+    "confirmTitle": "Confirm role change",
+    "confirmDescription": "Change {name} ({email}) from {previousRole} to {newRole}? The new access takes effect on their next API request.",
+    "cancel": "Cancel",
+    "confirmChange": "Confirm change",
+    "auditTitle": "Role change history",
+    "auditDescription": "Recent successful role changes, including who made each change and when.",
+    "auditLoading": "Loading role history...",
+    "auditLoadError": "Failed to load role change history.",
+    "auditRefreshError": "The role was changed, but the history could not be refreshed. Reload this page to see the latest entries.",
+    "auditEmpty": "No role changes have been recorded yet.",
+    "auditDate": "Date and time",
+    "auditActor": "Changed by",
+    "auditTarget": "User",
+    "auditChange": "Role change",
     "roles": {
       "USER": "Customer",
       "MANAGER": "Manager",
@@ -573,7 +613,30 @@
       "INDIVIDUAL": "Individual",
       "COMPANY": "Company"
     },
-    "email": "Email"
+    "email": "Email",
+    "tabs": {
+      "label": "User management sections",
+      "assignments": "Role assignments",
+      "roles": "Fixed roles",
+      "history": "Role history"
+    },
+    "createUser": "Add user",
+    "userCreated": "Created {email} with the {role} role.",
+    "createError": "The user could not be created. Check the details and try again.",
+    "userCount": "Users found: {count}",
+    "auditUserCreated": "User created with role",
+    "pagination": {
+      "label": "Pagination",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "form": {
+      "email": "Email",
+      "username": "Username",
+      "displayName": "Display name (optional)",
+      "password": "Temporary password",
+      "submit": "Create user"
+    }
   },
   "AdminAnalytics": {
     "title": "Analytics",

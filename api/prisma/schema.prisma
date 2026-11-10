@@ -29,7 +29,9 @@ model User {
   wishlist    Wishlist[]
   cartItems   CartItem[]
   refreshTokens RefreshToken[]
-  stockMovements StockMovement[]
+  stockMovements      StockMovement[]
+  roleChangesMade     RoleAssignmentAudit[] @relation("RoleAssignmentActor")
+  roleChangesReceived RoleAssignmentAudit[] @relation("RoleAssignmentTarget")
 }
 
 model Category {
@@ -324,6 +326,27 @@ model StockMovement {
   @@index([orderId, type])
   @@index([fromWarehouseId, createdAt])
   @@index([toWarehouseId, createdAt])
+}
+
+model RoleAssignmentAudit {
+  id           String               @id @default(uuid())
+  actorId      String
+  targetUserId String
+  action       RoleAssignmentAction @default(ROLE_CHANGED)
+  previousRole Role?
+  newRole      Role
+  createdAt    DateTime             @default(now())
+
+  actor      User @relation("RoleAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  targetUser User @relation("RoleAssignmentTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt, id])
+  @@index([targetUserId, createdAt])
+}
+
+enum RoleAssignmentAction {
+  ROLE_CHANGED
+  USER_CREATED
 }
 
 enum UserType {

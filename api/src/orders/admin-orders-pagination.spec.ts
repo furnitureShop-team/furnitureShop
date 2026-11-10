@@ -30,23 +30,21 @@ describe('Admin orders pagination HTTP API', () => {
 
   const prisma = {
     user: {
-      findUnique: vi.fn(
-        async ({ where }: { where: { id: string } }) => {
-          if (where.id === 'manager') {
-            return { id: 'manager', role: Role.MANAGER };
-          }
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+        if (where.id === 'manager') {
+          return { id: 'manager', role: Role.MANAGER };
+        }
 
-          if (where.id === 'admin') {
-            return { id: 'admin', role: Role.ADMIN };
-          }
+        if (where.id === 'admin') {
+          return { id: 'admin', role: Role.ADMIN };
+        }
 
-          if (where.id === 'user') {
-            return { id: 'user', role: Role.USER };
-          }
+        if (where.id === 'user') {
+          return { id: 'user', role: Role.USER };
+        }
 
-          return null;
-        },
-      ),
+        return null;
+      }),
     },
   };
 
