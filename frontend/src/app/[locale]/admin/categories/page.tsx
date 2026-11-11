@@ -10,6 +10,7 @@ import {
   updateAdminCategory,
 } from '@/lib/adminCategoriesApi';
 import { useTranslations } from 'next-intl';
+import { getAdminCategoryParentOptions } from '@/lib/adminCategoryParents';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 
 interface CategoryRowProps {
@@ -227,6 +228,10 @@ export default function AdminCategoriesPage() {
   const rootCategories = categories.filter(
     (category) => category.parentId === null,
   );
+  const parentOptions = getAdminCategoryParentOptions(
+    categories,
+    editingCategoryId,
+  );
 
   if (isLoading) {
     return (
@@ -330,9 +335,9 @@ export default function AdminCategoriesPage() {
             >
               <option value="">{t('noParent')}</option>
 
-              {rootCategories.map((category) => (
+              {parentOptions.map(({ category, level }) => (
                 <option key={category.id} value={category.id}>
-                  {category.name}
+                  {`${'— '.repeat(level)}${category.name}`}
                 </option>
               ))}
             </select>
