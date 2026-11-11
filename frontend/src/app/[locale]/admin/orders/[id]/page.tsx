@@ -145,11 +145,7 @@ function AdminOrderDetails() {
                     <p className="font-medium">{item.productName}</p>
                     <p className="mt-1 text-sm text-gray-500">
                       {item.quantity} ×{' '}
-                      {formatCurrency(
-                        item.unitPrice,
-                        order.currency,
-                        locale,
-                      )}
+                      {formatCurrency(item.unitPrice, order.currency, locale)}
                     </p>
                   </div>
 
@@ -165,7 +161,8 @@ function AdminOrderDetails() {
             </div>
 
             <p className="mt-4 text-right text-lg font-bold">
-              {t('total')}: {formatCurrency(order.totalAmount, order.currency, locale)}
+              {t('total')}:{' '}
+              {formatCurrency(order.totalAmount, order.currency, locale)}
             </p>
           </section>
         </>

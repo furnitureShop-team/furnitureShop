@@ -27,9 +27,7 @@ export const updateAdminOrderStatus = async (
   return response.data;
 };
 
-export const getAdminOrder = async (
-  orderId: string,
-): Promise<AdminOrder> => {
+export const getAdminOrder = async (orderId: string): Promise<AdminOrder> => {
   const response = await axiosApi.get<AdminOrder>(
     `/orders/${encodeURIComponent(orderId)}`,
   );

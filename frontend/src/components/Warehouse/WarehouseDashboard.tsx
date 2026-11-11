@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import JsBarcode from 'jsbarcode';
+import { CustomSelect } from '@/components/CustomSelect';
 import { Link } from '@/i18n/navigation';
 import {
   getInventoryLabel,
@@ -564,15 +565,19 @@ export default function WarehouseDashboard({
 
       <nav
         aria-label={t('sectionNavigation')}
-        className="grid grid-cols-3 gap-2 rounded-2xl border border-gray-200 bg-white p-2"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-gray-200 bg-gray-100 p-1.5 shadow-inner sm:gap-2"
       >
         {nav.map((item) => (
           <Link
             key={item.key}
             href={item.href}
             aria-current={section === item.key ? 'page' : undefined}
-            className={`rounded-xl px-2 py-3 text-center text-xs font-semibold sm:px-4 sm:text-sm ${section === item.key ? 'bg-gray-950 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-center text-xs font-semibold transition sm:px-4 sm:text-sm ${section === item.key ? 'bg-white text-gray-950 shadow-sm ring-1 ring-black/5' : 'text-gray-600 hover:bg-white/70 hover:text-gray-950'}`}
           >
+            <span
+              aria-hidden="true"
+              className={`size-2 shrink-0 rounded-full ${section === item.key ? 'bg-amber-500' : 'bg-gray-300'}`}
+            />
             {item.label}
           </Link>
         ))}
@@ -616,38 +621,34 @@ export default function WarehouseDashboard({
             </div>
             <label className="block space-y-1.5 text-sm font-medium text-gray-700">
               {t('product')}
-              <select
-                className={fieldClassName}
+              <CustomSelect
                 value={productId}
-                onChange={(event) => setProductId(event.target.value)}
-                required
+                ariaLabel={t('product')}
+                options={products.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+                onChange={setProductId}
                 disabled={pendingBarcodes.length + discardedBarcodes.length > 0}
-              >
-                {products.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                buttonClassName={fieldClassName}
+              />
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('warehouse')}
-                <select
-                  className={fieldClassName}
+                <CustomSelect
                   value={warehouseId}
-                  onChange={(event) => setWarehouseId(event.target.value)}
-                  required
+                  ariaLabel={t('warehouse')}
+                  options={warehouses.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  onChange={setWarehouseId}
                   disabled={
                     pendingBarcodes.length + discardedBarcodes.length > 0
                   }
-                >
-                  {warehouses.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+                  buttonClassName={fieldClassName}
+                />
               </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('quantity')}
@@ -884,20 +885,16 @@ export default function WarehouseDashboard({
               </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('destination')}
-                <select
-                  className={fieldClassName}
+                <CustomSelect
                   value={destinationWarehouseId}
-                  onChange={(event) =>
-                    setDestinationWarehouseId(event.target.value)
-                  }
-                  required
-                >
-                  {warehouses.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel={t('destination')}
+                  options={warehouses.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  onChange={setDestinationWarehouseId}
+                  buttonClassName={fieldClassName}
+                />
               </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('noteOptional')}
@@ -932,21 +929,27 @@ export default function WarehouseDashboard({
               placeholder={t('searchUnitsPlaceholder')}
               aria-label={t('search')}
             />
-            <select
-              className={fieldClassName}
+            <CustomSelect
               value={unitStatus}
-              onChange={(event) => setUnitStatus(event.target.value)}
-              aria-label={t('status')}
-            >
-              <option value="">{t('allStatuses')}</option>
-              {(
-                ['IN_STOCK', 'RESERVED', 'SOLD', 'WRITTEN_OFF', 'LOST'] as const
-              ).map((status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status)}
-                </option>
-              ))}
-            </select>
+              ariaLabel={t('status')}
+              options={[
+                { value: '', label: t('allStatuses') },
+                ...(
+                  [
+                    'IN_STOCK',
+                    'RESERVED',
+                    'SOLD',
+                    'WRITTEN_OFF',
+                    'LOST',
+                  ] as const
+                ).map((status) => ({
+                  value: status,
+                  label: statusLabel(status),
+                })),
+              ]}
+              onChange={setUnitStatus}
+              buttonClassName={fieldClassName}
+            />
             <label className="space-y-1 text-xs text-gray-500">
               {t('dateFrom')}
               <input
@@ -1122,28 +1125,28 @@ export default function WarehouseDashboard({
               placeholder={t('searchHistoryPlaceholder')}
               aria-label={t('search')}
             />
-            <select
-              className={fieldClassName}
+            <CustomSelect
               value={movementType}
-              onChange={(event) => setMovementType(event.target.value)}
-              aria-label={t('operation')}
-            >
-              <option value="">{t('allOperations')}</option>
-              {[
-                'OPENING_BALANCE',
-                'RECEIVED',
-                'TRANSFERRED',
-                'RESERVED',
-                'RELEASED',
-                'SOLD',
-                'WRITTEN_OFF',
-                'LOST',
-              ].map((type) => (
-                <option key={type} value={type}>
-                  {operationLabel(type)}
-                </option>
-              ))}
-            </select>
+              ariaLabel={t('operation')}
+              options={[
+                { value: '', label: t('allOperations') },
+                ...[
+                  'OPENING_BALANCE',
+                  'RECEIVED',
+                  'TRANSFERRED',
+                  'RESERVED',
+                  'RELEASED',
+                  'SOLD',
+                  'WRITTEN_OFF',
+                  'LOST',
+                ].map((type) => ({
+                  value: type,
+                  label: operationLabel(type),
+                })),
+              ]}
+              onChange={setMovementType}
+              buttonClassName={fieldClassName}
+            />
             <label className="space-y-1 text-xs text-gray-500">
               {t('dateFrom')}
               <input

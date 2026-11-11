@@ -16,8 +16,56 @@ export interface AdminUser {
   createdAt: string;
 }
 
-export const getAdminUsers = async () => {
-  const response = await axiosApi.get<AdminUser[]>('/users');
+export interface RoleAssignmentAuditEntry {
+  id: string;
+  action: 'ROLE_CHANGED' | 'USER_CREATED';
+  previousRole: AdminUserRole | null;
+  newRole: AdminUserRole;
+  createdAt: string;
+  actor: Pick<AdminUser, 'id' | 'email' | 'username' | 'displayName'>;
+  targetUser: Pick<AdminUser, 'id' | 'email' | 'username' | 'displayName'>;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface AdminUsersQuery {
+  page: number;
+  limit: number;
+  search?: string;
+}
+
+export const getAdminUsers = async (query: AdminUsersQuery) => {
+  const response = await axiosApi.get<PaginatedResult<AdminUser>>('/users', {
+    params: query,
+  });
+
+  return response.data;
+};
+
+export const getRoleAssignmentAudit = async (query: AdminUsersQuery) => {
+  const response = await axiosApi.get<
+    PaginatedResult<RoleAssignmentAuditEntry>
+  >('/users/role-audit', { params: { page: query.page, limit: query.limit } });
+
+  return response.data;
+};
+
+export interface CreateAdminUserInput {
+  email: string;
+  username: string;
+  password: string;
+  displayName?: string;
+  role: AssignableUserRole;
+}
+
+export const createAdminUser = async (input: CreateAdminUserInput) => {
+  const response = await axiosApi.post<AdminUser>('/users', input);
 
   return response.data;
 };

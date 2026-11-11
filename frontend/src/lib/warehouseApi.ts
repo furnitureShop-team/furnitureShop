@@ -72,8 +72,35 @@ export const getWarehouses = async () => {
 };
 
 export const getWarehouseProducts = async () => {
-  const response = await axiosApi.get<WarehouseProduct[]>('/products');
-  return response.data;
+  const pageSize = 100;
+  const firstPageResponse = await axiosApi.get<InventoryPage<WarehouseProduct>>(
+    '/products',
+    { params: { page: 1, limit: pageSize } },
+  );
+  const firstPage = firstPageResponse.data;
+
+  if (!Array.isArray(firstPage.data)) {
+    throw new Error('GET /products returned an invalid paginated response');
+  }
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
+      axiosApi.get<InventoryPage<WarehouseProduct>>('/products', {
+        params: { page: index + 2, limit: pageSize },
+      }),
+    ),
+  );
+
+  return [
+    ...firstPage.data,
+    ...remainingPages.flatMap(({ data }) => {
+      if (!Array.isArray(data.data)) {
+        throw new Error('GET /products returned an invalid paginated response');
+      }
+
+      return data.data;
+    }),
+  ];
 };
 
 export const getInventoryUnits = async (

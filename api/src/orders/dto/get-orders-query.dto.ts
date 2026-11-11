@@ -4,7 +4,10 @@ import {
   IsString,
   IsDateString,
   IsInt,
-  Min, Matches, MaxLength, Max,
+  Min,
+  Matches,
+  MaxLength,
+  Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OrderStatus } from '@prisma/client';

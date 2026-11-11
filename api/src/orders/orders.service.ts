@@ -18,7 +18,7 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 import { canTransition } from './order-status.policy.js';
 import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
 import { AdminOrderResponseDto } from './dto/admin-order-response.dto.js';
-import { getBusinessDateRange } from "./order-date-range.js";
+import { getBusinessDateRange } from './order-date-range.js';
 
 @Injectable()
 export class OrdersService {
@@ -141,14 +141,7 @@ export class OrdersService {
   }
 
   async findAll(query: GetOrdersQueryDto) {
-    const {
-      search,
-      status,
-      startDate,
-      endDate,
-      page = 1,
-      limit = 25,
-    } = query;
+    const { search, status, startDate, endDate, page = 1, limit = 25 } = query;
 
     if (startDate && endDate && startDate > endDate) {
       throw new BadRequestException(
@@ -163,10 +156,7 @@ export class OrdersService {
     }
 
     if (startDate || endDate) {
-      const { start, endExclusive } = getBusinessDateRange(
-        startDate,
-        endDate,
-      );
+      const { start, endExclusive } = getBusinessDateRange(startDate, endDate);
 
       where.createdAt = {
         ...(start ? { gte: start } : {}),

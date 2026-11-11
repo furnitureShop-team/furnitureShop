@@ -4,10 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
-import {
-  getAdminOrders,
-  updateAdminOrderStatus,
-} from '@/lib/adminOrdersApi';
+import { getAdminOrders, updateAdminOrderStatus } from '@/lib/adminOrdersApi';
 import {
   buildAdminOrdersHref,
   changeAdminOrdersQuery,
@@ -52,25 +49,22 @@ function AdminOrdersListContent() {
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
 
-  const query = useMemo(
-    () => readAdminOrdersQuery(queryString),
-    [queryString],
-  );
+  const query = useMemo(() => readAdminOrdersQuery(queryString), [queryString]);
 
   const { page, limit, search, status, startDate, endDate } = query;
 
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [result, setResult] = useState<AdminOrdersResponse | null>(null);
-  const [requestState, setRequestState] =
-    useState<OrdersRequestState | null>(null);
+  const [requestState, setRequestState] = useState<OrdersRequestState | null>(
+    null,
+  );
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState(search ?? '');
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   const requestKey = `${queryString}:${refreshVersion}`;
   const isLoading = requestState?.key !== requestKey;
-  const error =
-    requestState?.key === requestKey ? requestState.error : null;
+  const error = requestState?.key === requestKey ? requestState.error : null;
 
   const hasActiveFilters = Boolean(search || status || startDate || endDate);
 
@@ -204,8 +198,7 @@ function AdminOrdersListContent() {
             onChange={(event) =>
               navigate({
                 status: (event.target.value || undefined) as
-                  | OrderStatus
-                  | undefined,
+                  OrderStatus | undefined,
               })
             }
             className="rounded-lg border border-gray-300 bg-white px-3 py-2"
@@ -297,103 +290,98 @@ function AdminOrdersListContent() {
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
-              <tr>
-                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  {t('order')}
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  {t('customer')}
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  {t('date')}
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  {t('total')}
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  {t('status')}
-                </th>
-              </tr>
+                <tr>
+                  <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t('order')}
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t('customer')}
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t('date')}
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t('total')}
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    {t('status')}
+                  </th>
+                </tr>
               </thead>
 
               <tbody className="divide-y divide-gray-200">
-              {orders.map((order) => {
-                const hasTransitions =
-                  (order.availableTransitions?.length ?? 0) > 0;
+                {orders.map((order) => {
+                  const hasTransitions =
+                    (order.availableTransitions?.length ?? 0) > 0;
 
-                return (
-                  <tr
-                    key={order.id}
-                    className="transition hover:bg-gray-50"
-                  >
-                    <td className="whitespace-nowrap px-5 py-4">
-                      <Link
-                        href={`/admin/orders/${encodeURIComponent(order.id)}?${returnToParameter}`}
-                        className="font-medium text-gray-900 hover:underline"
-                      >
-                        #{order.id.slice(0, 8)}
-                      </Link>
+                  return (
+                    <tr key={order.id} className="transition hover:bg-gray-50">
+                      <td className="whitespace-nowrap px-5 py-4">
+                        <Link
+                          href={`/admin/orders/${encodeURIComponent(order.id)}?${returnToParameter}`}
+                          className="font-medium text-gray-900 hover:underline"
+                        >
+                          #{order.id.slice(0, 8)}
+                        </Link>
 
-                      <p className="mt-1 text-xs text-gray-500">
-                        {t(`deliveryMethods.${order.deliveryMethod}`)}
-                      </p>
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <p className="font-medium text-gray-900">
-                        {order.customerName}
-                      </p>
-                      <p className="mt-1 text-sm text-gray-500">
-                        {order.customerPhone}
-                      </p>
-
-                      {order.customerEmail && (
-                        <p className="mt-1 text-xs text-gray-400">
-                          {order.customerEmail}
+                        <p className="mt-1 text-xs text-gray-500">
+                          {t(`deliveryMethods.${order.deliveryMethod}`)}
                         </p>
-                      )}
-                    </td>
+                      </td>
 
-                    <td className="whitespace-nowrap px-5 py-4 text-sm text-gray-600">
-                      {formatDateTime(order.createdAt, locale)}
-                    </td>
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-gray-900">
+                          {order.customerName}
+                        </p>
+                        <p className="mt-1 text-sm text-gray-500">
+                          {order.customerPhone}
+                        </p>
 
-                    <td className="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
-                      {formatCurrency(
-                        order.totalAmount,
-                        order.currency,
-                        locale,
-                      )}
-                    </td>
+                        {order.customerEmail && (
+                          <p className="mt-1 text-xs text-gray-400">
+                            {order.customerEmail}
+                          </p>
+                        )}
+                      </td>
 
-                    <td className="whitespace-nowrap px-5 py-4">
-                      <select
-                        value={order.status}
-                        disabled={
-                          updatingId === order.id || !hasTransitions
-                        }
-                        onChange={(event) =>
-                          void handleStatusChange(
-                            order.id,
-                            event.target.value as OrderStatus,
-                          )
-                        }
-                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition focus:border-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <option value={order.status}>
-                          {t(`statuses.${order.status}`)}
-                        </option>
+                      <td className="whitespace-nowrap px-5 py-4 text-sm text-gray-600">
+                        {formatDateTime(order.createdAt, locale)}
+                      </td>
 
-                        {order.availableTransitions?.map((nextStatus) => (
-                          <option key={nextStatus} value={nextStatus}>
-                            → {t(`statuses.${nextStatus}`)}
+                      <td className="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
+                        {formatCurrency(
+                          order.totalAmount,
+                          order.currency,
+                          locale,
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4">
+                        <select
+                          value={order.status}
+                          disabled={updatingId === order.id || !hasTransitions}
+                          onChange={(event) =>
+                            void handleStatusChange(
+                              order.id,
+                              event.target.value as OrderStatus,
+                            )
+                          }
+                          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition focus:border-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <option value={order.status}>
+                            {t(`statuses.${order.status}`)}
                           </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
+
+                          {order.availableTransitions?.map((nextStatus) => (
+                            <option key={nextStatus} value={nextStatus}>
+                              → {t(`statuses.${nextStatus}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
