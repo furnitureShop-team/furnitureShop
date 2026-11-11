@@ -9,6 +9,11 @@ import {
   Patch,
   Post,
   UseGuards,
+  BadRequestException,
+  Req,
+  UploadedFile,
+  UseInterceptors,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { BannersService } from './banners.service.js';
@@ -17,6 +22,18 @@ import { UpdateBannerDto } from './dto/update-banner.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request } from 'express';
+import { randomUUID } from 'node:crypto';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+interface UploadedImageFile {
+  originalname: string;
+  mimetype: string;
+  size: number;
+  buffer: Buffer;
+}
 
 @Controller('banners')
 export class BannersController {
@@ -37,22 +54,244 @@ export class BannersController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  create(@Body() dto: CreateBannerDto) {
-    return this.bannersService.create(dto);
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
+  async create(
+    @Body() dto: CreateBannerDto,
+    @UploadedFile() file: UploadedImageFile | undefined,
+  ) {
+    if (!file) {
+      return this.bannersService.create(dto);
+    }
+
+    if (dto.image !== undefined) {
+      throw new BadRequestException(
+        'Provide either an image URL or an image file, not both',
+      );
+    }
+
+    const allowedTypes: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/avif': '.avif',
+    };
+
+    const extension = allowedTypes[file.mimetype];
+
+    if (!extension) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, WebP and AVIF images are allowed',
+      );
+    }
+
+    const baseUrl = this.getPublicApiUrl();
+
+    const uploadsDirectory = join(
+      process.cwd(),
+      'public',
+      'uploads',
+      'banners',
+    );
+
+    await mkdir(uploadsDirectory, {
+      recursive: true,
+    });
+
+    const filename = `${randomUUID()}${extension}`;
+    const filePath = join(uploadsDirectory, filename);
+
+    await writeFile(filePath, file.buffer);
+    const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
+
+    try {
+      return await this.bannersService.create(dto, imageUrl);
+    } catch (error) {
+      try {
+        await unlink(filePath);
+      } catch {
+        // ignore
+      }
+
+      throw error;
+    }
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Post(':id/image')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
+  async uploadImage(
+    @Param('id') id: string,
+    @UploadedFile() file: UploadedImageFile | undefined,
+    @Req() request: Request,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
+
+    const allowedTypes: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/avif': '.avif',
+    };
+
+    const extension = allowedTypes[file.mimetype];
+
+    if (!extension) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, WebP and AVIF images are allowed',
+      );
+    }
+
+    const baseUrl = this.getPublicApiUrl();
+
+    const uploadsDirectory = join(
+      process.cwd(),
+      'public',
+      'uploads',
+      'banners',
+    );
+
+    await mkdir(uploadsDirectory, {
+      recursive: true,
+    });
+
+    const filename = `${randomUUID()}${extension}`;
+    const filePath = join(uploadsDirectory, filename);
+
+    await writeFile(filePath, file.buffer);
+
+    const url = `${baseUrl}/static/uploads/banners/${filename}`;
+
+    try {
+      return await this.bannersService.updateImage(
+        id,
+        url,
+        `${request.protocol}://${request.get('host')}`,
+      );
+    } catch (error) {
+      try {
+        await unlink(filePath);
+      } catch {}
+
+      throw error;
+    }
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateBannerDto) {
-    return this.bannersService.update(id, dto);
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateBannerDto,
+    @UploadedFile() file: UploadedImageFile | undefined,
+    @Req() request: Request,
+  ) {
+    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+
+    if (!file) {
+      return this.bannersService.update(id, dto, undefined, requestOrigin);
+    }
+
+    if (dto.image !== undefined) {
+      throw new BadRequestException(
+        'Provide either an image URL or an image file, not both',
+      );
+    }
+
+    const allowedTypes: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/avif': '.avif',
+    };
+
+    const extension = allowedTypes[file.mimetype];
+
+    if (!extension) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, WebP and AVIF images are allowed',
+      );
+    }
+
+    const baseUrl = this.getPublicApiUrl();
+
+    const uploadsDirectory = join(
+      process.cwd(),
+      'public',
+      'uploads',
+      'banners',
+    );
+
+    await mkdir(uploadsDirectory, {
+      recursive: true,
+    });
+
+    const filename = `${randomUUID()}${extension}`;
+    const filePath = join(uploadsDirectory, filename);
+
+    await writeFile(filePath, file.buffer);
+
+    const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
+
+    try {
+      return await this.bannersService.update(id, dto, imageUrl, requestOrigin);
+    } catch (error) {
+      await unlink(filePath).catch(() => {});
+
+      throw error;
+    }
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string) {
-    return this.bannersService.remove(id);
+  remove(@Param('id') id: string, @Req() request: Request) {
+    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+
+    return this.bannersService.remove(id, requestOrigin);
+  }
+
+  private getPublicApiUrl(): string {
+    const configuredUrl = process.env.PUBLIC_API_URL;
+
+    if (!configuredUrl) {
+      throw new InternalServerErrorException(
+        'PUBLIC_API_URL is not configured',
+      );
+    }
+
+    try {
+      const url = new URL(configuredUrl);
+
+      if (!['http:', 'https:'].includes(url.protocol)) {
+        throw new Error('Invalid protocol');
+      }
+
+      return url.origin;
+    } catch {
+      throw new InternalServerErrorException('PUBLIC_API_URL is invalid');
+    }
   }
 }

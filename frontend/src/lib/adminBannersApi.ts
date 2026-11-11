@@ -16,11 +16,12 @@ export interface AdminBanner {
 
 export interface CreateBannerPayload {
   title: string;
-  image: string;
   alt?: string;
   link?: string;
   isActive?: boolean;
   sortOrder?: number;
+  startsAt?: string | null;
+  endsAt?: string | null;
 }
 
 export const getAdminBanners = async () => {
@@ -29,8 +30,67 @@ export const getAdminBanners = async () => {
   return response.data;
 };
 
-export const createAdminBanner = async (payload: CreateBannerPayload) => {
-  const response = await axiosApi.post<AdminBanner>('/banners', payload);
+export async function uploadAdminBannerImage(
+  id: string,
+  file: File,
+): Promise<AdminBanner> {
+  const formData = new FormData();
+
+  formData.append("image", file);
+
+  const { data } = await axiosApi.post<AdminBanner>(`/banners/${id}/image`, formData);
+
+  return data;
+}
+
+export const createAdminBanner = async (
+  payload: CreateBannerPayload,
+  image: File,
+) => {
+  const formData = new FormData();
+
+  formData.append("title", payload.title);
+  formData.append("image", image);
+
+  if (payload.alt) {
+    formData.append("alt", payload.alt);
+  }
+
+  if (payload.link) {
+    formData.append("link", payload.link);
+  }
+
+  if (payload.isActive !== undefined) {
+    formData.append(
+      "isActive",
+      String(payload.isActive),
+    );
+  }
+
+  if (payload.sortOrder !== undefined) {
+    formData.append(
+      "sortOrder",
+      String(payload.sortOrder),
+    );
+  }
+
+  if (payload.startsAt) {
+    formData.append(
+      "startsAt",
+      payload.startsAt,
+    );
+  }
+
+  if (payload.endsAt) {
+    formData.append(
+      "endsAt",
+      payload.endsAt,
+    );
+  }
+
+  const response =
+    await axiosApi.post<AdminBanner>("/banners", formData);
+
 
   return response.data;
 };
@@ -46,8 +106,34 @@ export type UpdateBannerPayload = Omit<
 export const updateAdminBanner = async (
   id: string,
   payload: UpdateBannerPayload,
-) => {
-  const response = await axiosApi.patch<AdminBanner>(`/banners/${id}`, payload);
+  imageFile?: File | null,
+): Promise<AdminBanner> => {
+  if (!imageFile) {
+    const response = await axiosApi.patch<AdminBanner>(
+      `/banners/${id}`,
+      payload,
+    );
+
+    return response.data;
+  }
+
+  const formData = new FormData();
+
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined) {
+      formData.append(
+        key,
+        value === null ? "null" : String(value),
+      );
+    }
+  });
+
+  formData.append("image", imageFile);
+
+  const response = await axiosApi.patch<AdminBanner>(
+    `/banners/${id}`,
+    formData,
+  );
 
   return response.data;
 };

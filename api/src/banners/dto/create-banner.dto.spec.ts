@@ -34,15 +34,19 @@ describe('CreateBannerDto', () => {
     ).resolves.toBeDefined();
   });
 
-  it.each(['title', 'image'])(
-    'rejects a missing required field: %s',
-    async (field) => {
-      const body: Record<string, unknown> = { ...validBanner };
-      delete body[field];
+  it('rejects a missing title', async () => {
+    const body: Record<string, unknown> = { ...validBanner };
+    delete body.title;
 
-      await expect(validate(body)).rejects.toBeInstanceOf(BadRequestException);
-    },
-  );
+    await expect(validate(body)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('allows missing image URL for multipart uploads', async () => {
+    const body: Record<string, unknown> = { ...validBanner };
+    delete body.image;
+
+    await expect(validate(body)).resolves.toBeInstanceOf(CreateBannerDto);
+  });
 
   it.each(['title', 'image'])(
     'rejects a whitespace-only required field: %s',

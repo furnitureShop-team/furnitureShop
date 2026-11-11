@@ -21,8 +21,34 @@ function parseTrustProxy(value: string | undefined): boolean | number | string {
   return value;
 }
 
+
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
+
+  const publicApiUrl = process.env.PUBLIC_API_URL;
+
+  if (!publicApiUrl) {
+    throw new Error('PUBLIC_API_URL must be configured');
+  }
+
+  let parsedUrl: URL;
+
+  try {
+    parsedUrl = new URL(publicApiUrl);
+  } catch {
+    throw new Error('PUBLIC_API_URL must be a valid HTTP(S) URL');
+  }
+
+  if (
+    !['http:', 'https:'].includes(parsedUrl.protocol) ||
+    parsedUrl.pathname !== '/' ||
+    parsedUrl.search ||
+    parsedUrl.hash ||
+    parsedUrl.username ||
+    parsedUrl.password
+  ) {
+    throw new Error('PUBLIC_API_URL must be an HTTP(S) origin without a path');
+  }
 
   const corsOrigins = getCorsOrigins();
 
