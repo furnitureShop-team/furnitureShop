@@ -29,15 +29,13 @@ export default function CartPage() {
   const formatPrice = usePriceFormatter();
   const user = useAuthStore((state) => state.user);
 
-  const {
-    items: entries,
-    products,
-    status,
-    refreshCart,
-    clearCart,
-    getTotalPrice,
-    getTotalCount,
-  } = useCartStore();
+  const entries = useCartStore((state) => state.items);
+  const products = useCartStore((state) => state.products);
+  const status = useCartStore((state) => state.status);
+  const refreshCart = useCartStore((state) => state.refreshCart);
+  const clearCart = useCartStore((state) => state.clearCart);
+  const getTotalPrice = useCartStore((state) => state.getTotalPrice);
+  const getTotalCount = useCartStore((state) => state.getTotalCount);
 
   const hydrated = useCartHydrated();
   const [isSubmitting, setIsSubmitting] = useState(false);

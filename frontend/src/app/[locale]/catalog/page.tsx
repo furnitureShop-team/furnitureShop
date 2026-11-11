@@ -53,15 +53,19 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
   const title = isSale
     ? t('saleTitle')
-    : hasCategory
-      ? t('categoryTitle')
-      : t('title');
+    : isNewParam
+      ? t('newTitle')
+      : hasCategory
+        ? t('categoryTitle')
+        : t('title');
 
   const emptyText = isSale
     ? t('emptySale')
-    : hasCategory
-      ? t('emptyCategory')
-      : t('emptyCatalog');
+    : isNewParam
+      ? t('emptyCatalog')
+      : hasCategory
+        ? t('emptyCategory')
+        : t('emptyCatalog');
 
   const hasActiveFilters = Boolean(
     activeCategorySlug || categoryId || isSale || isNewParam || isHit,

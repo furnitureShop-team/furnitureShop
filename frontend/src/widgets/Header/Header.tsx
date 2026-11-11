@@ -85,7 +85,10 @@ export const Header = () => {
             onChange={(e) => {
               const nextLocale = e.target.value;
               if (hasLocale(routing.locales, nextLocale)) {
-                router.replace(pathname, { locale: nextLocale });
+                const search =
+                  typeof window !== 'undefined' ? window.location.search : '';
+                const targetPath = search ? `${pathname}${search}` : pathname;
+                router.replace(targetPath, { locale: nextLocale });
               }
             }}
             className={`text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand cursor-pointer ${focusClass}`}

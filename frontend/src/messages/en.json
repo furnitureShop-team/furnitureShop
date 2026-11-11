@@ -39,7 +39,8 @@
     "loadErrorTitle": "Could not load catalog products.",
     "loadErrorDescription": "Check the API connection or try again later.",
     "previousPage": "Previous",
-    "nextPage": "Next"
+    "nextPage": "Next",
+    "newTitle": "New arrivals"
   },
   "About": {
     "title": "About Our Furniture Store",
