@@ -182,6 +182,13 @@
     "favorites": "Тандалгандар",
     "cart": "Себет",
     "warehouse": "Кампа",
+    "theme": "Тема",
+    "darkTheme": "Караңгы тема",
+    "lightTheme": "Ачык тема",
+    "switchToDark": "Караңгы теманы күйгүзүү",
+    "switchToLight": "Ачык теманы күйгүзүү",
+    "openMenu": "Менюну ачуу",
+    "closeMenu": "Менюну жабуу",
     "logoSubtitle": "Эмерек дүкөнү"
   },
   "Footer": {

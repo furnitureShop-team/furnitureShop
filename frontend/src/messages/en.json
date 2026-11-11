@@ -182,6 +182,13 @@
     "favorites": "Favorites",
     "cart": "Cart",
     "warehouse": "Warehouse",
+    "theme": "Theme",
+    "darkTheme": "Dark theme",
+    "lightTheme": "Light theme",
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "logoSubtitle": "Furniture store"
   },
   "Footer": {
