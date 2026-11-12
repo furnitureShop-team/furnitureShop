@@ -52,8 +52,8 @@ export class ProductsService {
         const where: Prisma.ProductWhereInput = {
           isActive: true,
           ...(filters.sale !== undefined && { isSale: filters.sale }),
-          ...(filters.new !== undefined && { isNew: filters.new === 'true' }),
-          ...(filters.hit !== undefined && { isHit: filters.hit === 'true' }),
+          ...(filters.new !== undefined && { isNew: filters.new }),
+          ...(filters.hit !== undefined && { isHit: filters.hit }),
           ...(categoryId && {
             OR: [{ categoryId }, { category: { parentId: categoryId } }],
           }),
