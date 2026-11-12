@@ -182,6 +182,13 @@
     "favorites": "Избранное",
     "cart": "Корзина",
     "warehouse": "Склад",
+    "theme": "Тема",
+    "darkTheme": "Тёмная тема",
+    "lightTheme": "Светлая тема",
+    "switchToDark": "Включить тёмную тему",
+    "switchToLight": "Включить светлую тему",
+    "openMenu": "Открыть меню",
+    "closeMenu": "Закрыть меню",
     "logoSubtitle": "Мебельный магазин"
   },
   "Footer": {
