@@ -5,16 +5,37 @@ export interface AdminCategoryParentOption {
   level: number;
 }
 
+function flattenCategoryTree(categories: AdminCategory[]): AdminCategory[] {
+  const flattened: AdminCategory[] = [];
+  const visitedIds = new Set<string>();
+  const pending = [...categories].reverse();
+
+  while (pending.length > 0) {
+    const category = pending.pop();
+
+    if (!category || visitedIds.has(category.id)) {
+      continue;
+    }
+
+    visitedIds.add(category.id);
+    flattened.push(category);
+    pending.push(...(category.children ?? []).slice().reverse());
+  }
+
+  return flattened;
+}
+
 export function getAdminCategoryParentOptions(
   categories: AdminCategory[],
   editingCategoryId: string | null,
 ): AdminCategoryParentOption[] {
+  const allCategories = flattenCategoryTree(categories);
   const categoriesById = new Map(
-    categories.map((category) => [category.id, category]),
+    allCategories.map((category) => [category.id, category]),
   );
   const childrenByParentId = new Map<string, AdminCategory[]>();
 
-  for (const category of categories) {
+  for (const category of allCategories) {
     if (!category.parentId) {
       continue;
     }
@@ -45,7 +66,7 @@ export function getAdminCategoryParentOptions(
     }
   }
 
-  return categories
+  return allCategories
     .filter((category) => !excludedIds.has(category.id))
     .map((category) => {
       const seenIds = new Set([category.id]);
