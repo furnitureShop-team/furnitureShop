@@ -1,4 +1,5 @@
 import axiosApi from '@/axios';
+import { buildAdminCategoryTree } from './adminCategoryTree';
 
 export type CategorySegment = 'HOME' | 'OFFICE' | 'COMMON';
 
@@ -23,7 +24,7 @@ export interface CreateCategoryPayload {
 export const getAdminCategories = async () => {
   const response = await axiosApi.get<AdminCategory[]>('/categories');
 
-  return response.data;
+  return buildAdminCategoryTree(response.data);
 };
 
 export const createAdminCategory = async (payload: CreateCategoryPayload) => {
