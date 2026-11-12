@@ -21,7 +21,6 @@ function parseTrustProxy(value: string | undefined): boolean | number | string {
   return value;
 }
 
-
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
 
