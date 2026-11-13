@@ -27,15 +27,15 @@ interface CustomSelectProps {
 }
 
 export function CustomSelect({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-  disabled = false,
-  className = '',
-  buttonClassName = '',
-  menuClassName = '',
-}: CustomSelectProps) {
+                               value,
+                               options,
+                               onChange,
+                               ariaLabel,
+                               disabled = false,
+                               className = '',
+                               buttonClassName = '',
+                               menuClassName = 'admin-dark-select-menu',
+                             }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(() =>
     Math.max(
@@ -56,6 +56,7 @@ export function CustomSelect({
 
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target as Node;
+
       if (
         !rootRef.current?.contains(target) &&
         !menuRef.current?.contains(target)
@@ -67,6 +68,7 @@ export function CustomSelect({
     const updateMenuPosition = () => {
       const bounds = triggerRef.current?.getBoundingClientRect();
       if (!bounds) return;
+
       const viewportPadding = 8;
       const width = Math.min(
         bounds.width,
@@ -79,6 +81,7 @@ export function CustomSelect({
         96,
         Math.min(256, openAbove ? availableAbove : availableBelow),
       );
+
       setMenuStyle({
         position: 'fixed',
         top: openAbove ? bounds.top - maxHeight - 8 : bounds.bottom + 8,
@@ -95,6 +98,7 @@ export function CustomSelect({
     window.addEventListener('resize', updateMenuPosition);
     window.addEventListener('scroll', updateMenuPosition, true);
     updateMenuPosition();
+
     return () => {
       document.removeEventListener('pointerdown', closeOnOutsidePointer);
       window.removeEventListener('resize', updateMenuPosition);
@@ -128,6 +132,7 @@ export function CustomSelect({
     }
 
     if (!isOpen) return;
+
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setFocusedIndex((current) =>
@@ -167,6 +172,7 @@ export function CustomSelect({
         className={`group flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-gray-800 shadow-sm outline-none transition hover:border-gray-400 hover:bg-gray-50 focus-visible:border-amber-500 focus-visible:ring-4 focus-visible:ring-amber-100 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 ${buttonClassName}`}
       >
         <span className="truncate">{selectedOption?.label ?? ''}</span>
+
         <svg
           aria-hidden="true"
           viewBox="0 0 20 20"
@@ -213,6 +219,7 @@ export function CustomSelect({
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${isSelected ? 'bg-amber-50 font-semibold text-amber-900' : 'text-gray-700'} ${isFocused && !isSelected ? 'bg-gray-100 text-gray-950' : ''} hover:bg-amber-50 hover:text-amber-900`}
                 >
                   <span className="truncate">{option.label}</span>
+
                   {isSelected && (
                     <svg
                       aria-hidden="true"
