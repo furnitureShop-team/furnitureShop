@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
@@ -78,7 +79,7 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
-  console.log(`Application is running on port ${port}`);
+  Logger.log(`Application is running on port ${port}`, 'Bootstrap');
 }
 
 void bootstrap();
