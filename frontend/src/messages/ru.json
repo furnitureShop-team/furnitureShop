@@ -284,6 +284,31 @@
     "comment": "Комментарий",
     "items": "Товары в заказе"
   },
+  "ManagerDashboard": {
+    "title": "Панель менеджера",
+    "description": "Оперативная информация по заказам",
+    "totalOrders": "Всего заказов",
+    "newOrders": "Новые заказы",
+    "processingOrders": "В обработке",
+    "deliveredOrders": "Доставлены",
+    "canceledOrders": "Отменены",
+    "latestOrders": "Последние заказы",
+    "allOrders": "Все заказы",
+    "emptyOrders": "Заказов пока нет",
+    "loading": "Загрузка статистики...",
+    "loadError": "Не удалось загрузить статистику заказов.",
+    "retry": "Повторить",
+    "order": "Заказ",
+    "status": "Статус",
+    "amount": "Сумма",
+    "date": "Дата",
+    "statuses": {
+      "NEW": "Новый",
+      "PROCESSING": "В обработке",
+      "DELIVERED": "Доставлен",
+      "CANCELED": "Отменён"
+    }
+  },
   "Warehouse": {
     "eyebrow": "Складской модуль",
     "title": "Склад",

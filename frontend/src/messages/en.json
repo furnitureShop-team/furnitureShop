@@ -284,6 +284,31 @@
     "comment": "Comment",
     "items": "Items in the order"
   },
+  "ManagerDashboard": {
+    "title": "Manager Dashboard",
+    "description": "Current order workload overview",
+    "totalOrders": "Total Orders",
+    "newOrders": "New Orders",
+    "processingOrders": "Processing",
+    "deliveredOrders": "Delivered",
+    "canceledOrders": "Canceled",
+    "latestOrders": "Recent Orders",
+    "allOrders": "All Orders",
+    "emptyOrders": "No orders yet",
+    "loading": "Loading statistics...",
+    "loadError": "Failed to load order statistics.",
+    "retry": "Try Again",
+    "order": "Order",
+    "status": "Status",
+    "amount": "Amount",
+    "date": "Date",
+    "statuses": {
+      "NEW": "New",
+      "PROCESSING": "Processing",
+      "DELIVERED": "Delivered",
+      "CANCELED": "Canceled"
+    }
+  },
   "Warehouse": {
     "eyebrow": "Warehouse module",
     "title": "Warehouse",
