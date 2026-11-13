@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { OrderStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -9,43 +9,31 @@ export class AnalyticsService {
   async getSummary() {
     const [
       totalOrders,
-      newOrders,
-      processingOrders,
-      deliveredOrders,
-      canceledOrders,
+      orderStatusGroups,
       totalUsers,
       totalProducts,
       revenueAggregate,
     ] = await Promise.all([
       this.prisma.order.count(),
 
-      this.prisma.order.count({
-        where: {
-          status: OrderStatus.NEW,
+      this.prisma.order.groupBy({
+        by: ['status'],
+        _count: {
+          _all: true,
         },
       }),
 
-      this.prisma.order.count({
+      this.prisma.user.count({
         where: {
-          status: OrderStatus.PROCESSING,
+          role: Role.USER,
         },
       }),
 
-      this.prisma.order.count({
+      this.prisma.product.count({
         where: {
-          status: OrderStatus.DELIVERED,
+          isActive: true,
         },
       }),
-
-      this.prisma.order.count({
-        where: {
-          status: OrderStatus.CANCELED,
-        },
-      }),
-
-      this.prisma.user.count(),
-
-      this.prisma.product.count(),
 
       this.prisma.order.aggregate({
         where: {
@@ -57,16 +45,22 @@ export class AnalyticsService {
       }),
     ]);
 
+    const orderCountsByStatus = new Map(
+      orderStatusGroups.map(({ status, _count }) => [status, _count._all]),
+    );
+    const getOrderCount = (status: OrderStatus) =>
+      orderCountsByStatus.get(status) ?? 0;
+
     const totalRevenue =
       revenueAggregate._sum.totalAmount ?? new Prisma.Decimal(0);
 
     return {
       totalOrders,
       totalRevenue: totalRevenue.toString(),
-      newOrders,
-      processingOrders,
-      deliveredOrders,
-      canceledOrders,
+      newOrders: getOrderCount(OrderStatus.NEW),
+      processingOrders: getOrderCount(OrderStatus.PROCESSING),
+      deliveredOrders: getOrderCount(OrderStatus.DELIVERED),
+      canceledOrders: getOrderCount(OrderStatus.CANCELED),
       totalUsers,
       totalProducts,
     };
