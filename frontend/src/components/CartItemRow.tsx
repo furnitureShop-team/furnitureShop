@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { CartItem, useCartStore } from '@/store/useCartStore';
 import { usePriceFormatter } from '@/lib/format';
+import { getProductMainImage } from '@/lib/product';
 import Image from 'next/image';
 
 export const CartItemRow = ({ item }: { item: CartItem }) => {
@@ -12,10 +13,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeFromCart = useCartStore((state) => state.removeFromCart);
 
-  const mainImage =
-    item.images.find((img) => img.isMain)?.url ||
-    item.images[0]?.url ||
-    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600';
+  const mainImage = getProductMainImage(item);
 
   const numPrice = Number(item.price) || 0;
 
