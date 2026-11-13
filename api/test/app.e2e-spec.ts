@@ -74,4 +74,20 @@ describe('API (e2e)', () => {
       },
     );
   });
+
+  describe('Category and banner mutations authorization (Task-126 [T-02])', () => {
+    it.each([
+      ['post', '/categories'],
+      ['patch', '/categories/demo-item'],
+      ['delete', '/categories/demo-item'],
+      ['post', '/banners'],
+      ['patch', '/banners/demo-item'],
+      ['delete', '/banners/demo-item'],
+    ] as const)(
+      '%s %s without token returns 401 Unauthorized',
+      async (method, url) => {
+        await request(app!.getHttpServer())[method](url).send({}).expect(401);
+      },
+    );
+  });
 });
