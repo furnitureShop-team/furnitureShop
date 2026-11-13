@@ -2,17 +2,14 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import JsBarcode from 'jsbarcode';
 import { CustomSelect } from '@/components/CustomSelect';
 import { Link } from '@/i18n/navigation';
 import {
-  getInventoryLabel,
   getInventoryUnits,
   getStockMovements,
   getWarehouseProducts,
   getWarehouses,
   receiveInventory,
-  scanInventoryUnit,
   transferInventoryUnits,
   updateInventoryUnitStatus,
   WAREHOUSE_PAGE_SIZE,
@@ -23,10 +20,6 @@ import {
   type Warehouse,
   type WarehouseProduct,
 } from '@/lib/warehouseApi';
-import {
-  isValidWarehouseBarcode,
-  normalizeWarehouseBarcode,
-} from '@/lib/warehouseBarcode';
 
 export type WarehouseSection = 'receive' | 'units' | 'history';
 
@@ -35,84 +28,17 @@ const fieldClassName =
 const buttonClassName =
   'rounded-xl bg-gray-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50';
 
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (character) => {
-    const entities: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return entities[character];
-  });
-
 interface WarehouseDashboardProps {
   section: WarehouseSection;
 }
 
-type Confirmation =
-  | { kind: 'draft'; barcode: string }
-  | { kind: 'trash'; barcode: string }
-  | { kind: 'cancelDraft' }
-  | { kind: 'unit'; unit: InventoryUnit }
-  | null;
-
-interface SavedReceivingDraft {
-  pending: string[];
-  discarded: string[];
-  productId: string;
-  warehouseId: string;
-  quantity: string;
-  receiveNote: string;
-}
-
-const readSavedDraft = (): SavedReceivingDraft => {
-  const empty: SavedReceivingDraft = {
-    pending: [],
-    discarded: [],
-    productId: '',
-    warehouseId: '',
-    quantity: '1',
-    receiveNote: '',
-  };
-  if (typeof window === 'undefined') return empty;
-  try {
-    const rawDraft = sessionStorage.getItem('warehouse-receive-draft');
-    if (!rawDraft) return empty;
-    const draft = JSON.parse(rawDraft) as Partial<SavedReceivingDraft>;
-    return {
-      pending: Array.isArray(draft.pending)
-        ? draft.pending.filter(
-            (value): value is string =>
-              typeof value === 'string' && isValidWarehouseBarcode(value),
-          )
-        : [],
-      discarded: Array.isArray(draft.discarded)
-        ? draft.discarded.filter(
-            (value): value is string =>
-              typeof value === 'string' && isValidWarehouseBarcode(value),
-          )
-        : [],
-      productId: typeof draft.productId === 'string' ? draft.productId : '',
-      warehouseId:
-        typeof draft.warehouseId === 'string' ? draft.warehouseId : '',
-      quantity: typeof draft.quantity === 'string' ? draft.quantity : '1',
-      receiveNote:
-        typeof draft.receiveNote === 'string' ? draft.receiveNote : '',
-    };
-  } catch {
-    sessionStorage.removeItem('warehouse-receive-draft');
-    return empty;
-  }
-};
+type Confirmation = { kind: 'unit'; unit: InventoryUnit } | null;
 
 export default function WarehouseDashboard({
   section,
 }: WarehouseDashboardProps) {
   const t = useTranslations('Warehouse');
   const locale = useLocale();
-  const [savedDraft] = useState(readSavedDraft);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<WarehouseProduct[]>([]);
   const [units, setUnits] = useState<InventoryUnit[]>([]);
@@ -137,48 +63,15 @@ export default function WarehouseDashboard({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
-  const [pendingBarcodes, setPendingBarcodes] = useState<string[]>(
-    savedDraft.pending,
-  );
-  const [discardedBarcodes, setDiscardedBarcodes] = useState<string[]>(
-    savedDraft.discarded,
-  );
-  const [isTrashOpen, setIsTrashOpen] = useState(false);
-
-  const [productId, setProductId] = useState(savedDraft.productId);
-  const [warehouseId, setWarehouseId] = useState(savedDraft.warehouseId);
-  const [quantity, setQuantity] = useState(savedDraft.quantity);
-  const [receiveNote, setReceiveNote] = useState(savedDraft.receiveNote);
-  const [scanBarcode, setScanBarcode] = useState('');
-  const [scannedUnit, setScannedUnit] = useState<InventoryUnit | null>(null);
-  const [transferBarcodes, setTransferBarcodes] = useState('');
+  const [productId, setProductId] = useState('');
+  const [warehouseId, setWarehouseId] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [receiveNote, setReceiveNote] = useState('');
+  const [transferProductId, setTransferProductId] = useState('');
+  const [sourceWarehouseId, setSourceWarehouseId] = useState('');
+  const [transferQuantity, setTransferQuantity] = useState('1');
   const [destinationWarehouseId, setDestinationWarehouseId] = useState('');
   const [transferNote, setTransferNote] = useState('');
-
-  useEffect(() => {
-    if (pendingBarcodes.length === 0 && discardedBarcodes.length === 0) {
-      sessionStorage.removeItem('warehouse-receive-draft');
-      return;
-    }
-    sessionStorage.setItem(
-      'warehouse-receive-draft',
-      JSON.stringify({
-        pending: pendingBarcodes,
-        discarded: discardedBarcodes,
-        productId,
-        warehouseId,
-        quantity,
-        receiveNote,
-      }),
-    );
-  }, [
-    pendingBarcodes,
-    discardedBarcodes,
-    productId,
-    warehouseId,
-    quantity,
-    receiveNote,
-  ]);
 
   const refreshData = useCallback(
     async (
@@ -225,23 +118,23 @@ export default function WarehouseDashboard({
         setInventoryTotal(unitResult.total);
         setMovements(movementResult.data);
         setMovementTotal(movementResult.total);
+        const primaryWarehouseId =
+          warehouseData.find((item) => item.isPrimary)?.id ??
+          warehouseData[0]?.id ??
+          '';
         setWarehouseId((current) =>
           current && warehouseData.some((item) => item.id === current)
             ? current
-            : (warehouseData.find((item) => item.isPrimary)?.id ??
-              warehouseData[0]?.id ??
-              ''),
+            : primaryWarehouseId,
         );
+        setSourceWarehouseId(primaryWarehouseId);
         setDestinationWarehouseId(
-          warehouseData.find((item) => !item.isPrimary)?.id ??
-            warehouseData[0]?.id ??
+          warehouseData.find((item) => item.id !== primaryWarehouseId)?.id ??
             '',
         );
-        setProductId((current) =>
-          current && productData.some((item) => item.id === current)
-            ? current
-            : (productData[0]?.id ?? ''),
-        );
+        const firstProductId = productData[0]?.id ?? '';
+        setProductId(firstProductId);
+        setTransferProductId(firstProductId);
       })
       .catch(() => {
         if (!cancelled) setError(t('loadError'));
@@ -254,12 +147,8 @@ export default function WarehouseDashboard({
     };
   }, [t]);
 
-  const prepareReceipt = (event: FormEvent<HTMLFormElement>) => {
+  const handleReceive = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pendingBarcodes.length || discardedBarcodes.length) {
-      setError(t('draftAlreadyExists'));
-      return;
-    }
     const parsedQuantity = Number(quantity);
     if (
       !Number.isInteger(parsedQuantity) ||
@@ -273,19 +162,7 @@ export default function WarehouseDashboard({
       setError(t('operationError'));
       return;
     }
-    const generated = Array.from(
-      { length: parsedQuantity },
-      () => `FS-${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`,
-    );
-    setPendingBarcodes(generated);
-    setDiscardedBarcodes([]);
-    setIsTrashOpen(false);
-    setError(null);
-    setNotice(t('draftBarcodesCreated', { count: generated.length }));
-  };
 
-  const confirmReceipt = async () => {
-    if (!pendingBarcodes.length) return;
     setIsSaving(true);
     setError(null);
     setNotice(null);
@@ -293,16 +170,10 @@ export default function WarehouseDashboard({
       const result = await receiveInventory({
         productId,
         warehouseId,
-        quantity: pendingBarcodes.length,
-        barcodes: pendingBarcodes,
+        quantity: parsedQuantity,
         ...(receiveNote.trim() && { note: receiveNote.trim() }),
       });
-      if (result.received !== pendingBarcodes.length) {
-        throw new Error('Received barcode count does not match the draft');
-      }
       setNotice(t('received', { count: result.received }));
-      setPendingBarcodes([]);
-      setDiscardedBarcodes([]);
       setReceiveNote('');
       await refreshData(1, 1);
     } catch {
@@ -312,129 +183,53 @@ export default function WarehouseDashboard({
     }
   };
 
-  const handleScan = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const barcode = normalizeWarehouseBarcode(scanBarcode);
-    if (!barcode) return;
-    if (!isValidWarehouseBarcode(barcode)) {
-      setError(t('invalidBarcode'));
-      setScannedUnit(null);
-      return;
-    }
-    setError(null);
-    setScannedUnit(null);
-    try {
-      const unit = await scanInventoryUnit(barcode);
-      if (normalizeWarehouseBarcode(unit.barcode) !== barcode)
-        throw new Error('Barcode mismatch');
-      setScanBarcode(barcode);
-      setScannedUnit(unit);
-    } catch {
-      setError(t('scanError'));
-    }
-  };
-
   const handleTransfer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const barcodes = transferBarcodes
-      .split(/[\s,;]+/)
-      .map(normalizeWarehouseBarcode)
-      .filter(Boolean);
-    if (!barcodes.length) return;
-    if (barcodes.length > 500) return setError(t('tooManyBarcodes'));
-    if (barcodes.some((barcode) => !isValidWarehouseBarcode(barcode)))
-      return setError(t('invalidBarcode'));
-    if (new Set(barcodes).size !== barcodes.length)
-      return setError(t('duplicateBarcodes'));
+    const parsedQuantity = Number(transferQuantity);
+    if (
+      !Number.isInteger(parsedQuantity) ||
+      parsedQuantity < 1 ||
+      parsedQuantity > 500
+    ) {
+      setError(t('transferQuantityError'));
+      return;
+    }
+    if (!transferProductId || !sourceWarehouseId || !destinationWarehouseId) {
+      setError(t('operationError'));
+      return;
+    }
+    if (sourceWarehouseId === destinationWarehouseId) {
+      setError(t('sameWarehouseError'));
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
+    setNotice(null);
     try {
       const result = await transferInventoryUnits({
-        barcodes,
+        productId: transferProductId,
+        sourceWarehouseId,
+        quantity: parsedQuantity,
         destinationWarehouseId,
         ...(transferNote.trim() && { note: transferNote.trim() }),
       });
       setNotice(t('transferred', { count: result.transferred }));
-      setTransferBarcodes('');
       setTransferNote('');
       await refreshData(1, 1);
-    } catch {
-      setError(t('operationError'));
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message === 'INSUFFICIENT_STOCK'
+          ? t('insufficientStock')
+          : t('operationError'),
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handlePrintLabel = async (
-    barcode: string,
-    draftDetails?: { productName: string; warehouseName: string },
-  ) => {
-    setError(null);
-    const normalized = normalizeWarehouseBarcode(barcode);
-    if (!isValidWarehouseBarcode(normalized))
-      return setError(t('invalidBarcode'));
-    const printWindow = window.open('', '_blank', 'width=480,height=320');
-    if (!printWindow) return setError(t('popupBlocked'));
-    try {
-      const label = draftDetails
-        ? { format: 'CODE128' as const, value: normalized, ...draftDetails }
-        : await getInventoryLabel(normalized);
-      if (
-        label.format !== 'CODE128' ||
-        normalizeWarehouseBarcode(label.value) !== normalized
-      ) {
-        throw new Error('Invalid label response');
-      }
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      let valid = false;
-      JsBarcode(svg, normalized, {
-        format: 'CODE128',
-        width: 0.85,
-        height: 38,
-        displayValue: false,
-        margin: 2,
-        lineColor: '#111827',
-        background: '#ffffff',
-        valid: (value) => {
-          valid = value;
-        },
-      });
-      if (!valid || !svg.querySelector('rect'))
-        throw new Error('Barcode is invalid');
-      const barcodeSvg = new XMLSerializer().serializeToString(svg);
-      printWindow.document.write(
-        `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(normalized)}</title><style>@page{size:100mm 55mm;margin:2mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif;color:#111827}.label{width:96mm;min-height:48mm;padding:3mm 4mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm}.name{max-width:88mm;font-size:11pt;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.barcode{width:100%;max-height:32mm}.barcode svg{display:block;width:100%;height:auto;max-height:32mm}.value{font:8pt ui-monospace,monospace;letter-spacing:.2mm}.warehouse{font-size:8pt;color:#4b5563}@media screen{body{padding:12px;background:#f3f4f6}.label{margin:auto;background:white;border:1px solid #e5e7eb;border-radius:8px}}</style></head><body><div class="label"><div class="name">${escapeHtml(label.productName)}</div><div class="barcode">${barcodeSvg}</div><div class="value">${escapeHtml(normalized)}</div><div class="warehouse">${escapeHtml(label.warehouseName)}</div></div><script>window.onload=()=>window.print()</script></body></html>`,
-      );
-      printWindow.document.close();
-    } catch {
-      printWindow.close();
-      setError(t('labelError'));
-    }
-  };
-
   const confirmAction = async () => {
     if (!confirmation) return;
-    if (confirmation.kind === 'draft') {
-      setPendingBarcodes((current) =>
-        current.filter((code) => code !== confirmation.barcode),
-      );
-      setDiscardedBarcodes((current) => [confirmation.barcode, ...current]);
-      setConfirmation(null);
-      return;
-    }
-    if (confirmation.kind === 'trash') {
-      setDiscardedBarcodes((current) =>
-        current.filter((code) => code !== confirmation.barcode),
-      );
-      setConfirmation(null);
-      return;
-    }
-    if (confirmation.kind === 'cancelDraft') {
-      setPendingBarcodes([]);
-      setDiscardedBarcodes([]);
-      setConfirmation(null);
-      return;
-    }
     const unit = confirmation.unit;
     setRemovingUnitId(unit.id);
     setError(null);
@@ -442,12 +237,12 @@ export default function WarehouseDashboard({
     try {
       await updateInventoryUnitStatus(unit.id, {
         status: 'WRITTEN_OFF',
-        note: t('removeBarcodeNote'),
+        note: t('writeOffNote'),
       });
-      setNotice(t('barcodeRemoved'));
+      setNotice(t('unitWrittenOff'));
       await refreshData(inventoryPage, movementPage);
     } catch {
-      setError(t('removeBarcodeError'));
+      setError(t('writeOffError'));
     } finally {
       setRemovingUnitId(null);
       setConfirmation(null);
@@ -497,8 +292,6 @@ export default function WarehouseDashboard({
     t(`statuses.${status}` as 'statuses.IN_STOCK');
   const operationLabel = (type: string) =>
     t(`operations.${type}` as 'operations.RECEIVED');
-  const activeWarehouse = warehouses.find((item) => item.id === warehouseId);
-  const activeProduct = products.find((item) => item.id === productId);
   const inventoryPages = Math.max(
     1,
     Math.ceil(inventoryTotal / WAREHOUSE_PAGE_SIZE),
@@ -535,13 +328,13 @@ export default function WarehouseDashboard({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 px-3 py-5 sm:px-6 sm:py-8">
+    <div className="w-full space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">
             {t('eyebrow')}
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-gray-900 sm:text-[1.75rem]">
             {t(
               section === 'receive'
                 ? 'receiveTitle'
@@ -557,7 +350,7 @@ export default function WarehouseDashboard({
           onClick={() =>
             void refreshData().catch(() => setError(t('loadError')))
           }
-          className="self-start rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:self-auto"
+          className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto"
         >
           {t('refresh')}
         </button>
@@ -565,14 +358,14 @@ export default function WarehouseDashboard({
 
       <nav
         aria-label={t('sectionNavigation')}
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-gray-200 bg-gray-100 p-1.5 shadow-inner sm:gap-2"
+        className="grid grid-cols-1 gap-1.5 rounded-2xl border border-gray-200 bg-gray-100 p-1.5 shadow-inner sm:grid-cols-3 sm:gap-2"
       >
         {nav.map((item) => (
           <Link
             key={item.key}
             href={item.href}
             aria-current={section === item.key ? 'page' : undefined}
-            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-center text-xs font-semibold transition sm:px-4 sm:text-sm ${section === item.key ? 'bg-white text-gray-950 shadow-sm ring-1 ring-black/5' : 'text-gray-600 hover:bg-white/70 hover:text-gray-950'}`}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-center text-sm font-semibold leading-tight transition sm:px-4 ${section === item.key ? 'bg-white text-gray-950 shadow-sm ring-1 ring-black/5' : 'text-gray-600 hover:bg-white/70 hover:text-gray-950'}`}
           >
             <span
               aria-hidden="true"
@@ -602,38 +395,36 @@ export default function WarehouseDashboard({
 
       {section === 'receive' && (
         <>
-          <section className="grid gap-3 sm:grid-cols-3">
+          <section className="grid gap-3 sm:grid-cols-2">
             <StatCard label={t('unitsTotal')} value={inventoryTotal} />
             <StatCard label={t('warehouses')} value={warehouses.length} />
-            <StatCard label={t('draftCount')} value={pendingBarcodes.length} />
           </section>
-          <form
-            onSubmit={prepareReceipt}
-            className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6"
-          >
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">
-                {t('receiveTitle')}
-              </h2>
-              <p className="mt-1 text-sm text-gray-500">
-                {t('receiveDraftDescription')}
-              </p>
-            </div>
-            <label className="block space-y-1.5 text-sm font-medium text-gray-700">
-              {t('product')}
-              <CustomSelect
-                value={productId}
-                ariaLabel={t('product')}
-                options={products.map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                }))}
-                onChange={setProductId}
-                disabled={pendingBarcodes.length + discardedBarcodes.length > 0}
-                buttonClassName={fieldClassName}
-              />
-            </label>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <section className="grid gap-5 xl:grid-cols-2">
+            <form
+              onSubmit={(event) => void handleReceive(event)}
+              className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-2 sm:p-5"
+            >
+              <div className="sm:col-span-2">
+                <h2 className="text-lg font-semibold text-gray-900">
+                  {t('receiveTitle')}
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {t('receiveDescription')}
+                </p>
+              </div>
+              <label className="block space-y-1.5 text-sm font-medium text-gray-700">
+                {t('product')}
+                <CustomSelect
+                  value={productId}
+                  ariaLabel={t('product')}
+                  options={products.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  onChange={setProductId}
+                  buttonClassName={fieldClassName}
+                />
+              </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('warehouse')}
                 <CustomSelect
@@ -644,9 +435,6 @@ export default function WarehouseDashboard({
                     label: item.name,
                   }))}
                   onChange={setWarehouseId}
-                  disabled={
-                    pendingBarcodes.length + discardedBarcodes.length > 0
-                  }
                   buttonClassName={fieldClassName}
                 />
               </label>
@@ -662,209 +450,28 @@ export default function WarehouseDashboard({
                   required
                 />
               </label>
-            </div>
-            <label className="block space-y-1.5 text-sm font-medium text-gray-700">
-              {t('noteOptional')}
-              <input
-                className={fieldClassName}
-                value={receiveNote}
-                onChange={(event) => setReceiveNote(event.target.value)}
-                maxLength={500}
-              />
-            </label>
-            <button
-              disabled={!products.length || !warehouses.length}
-              className={buttonClassName}
-            >
-              {t('generateDraftBarcodes')}
-            </button>
-          </form>
-
-          {(pendingBarcodes.length > 0 || discardedBarcodes.length > 0) && (
-            <section className="space-y-4 rounded-2xl border border-amber-200 bg-white p-4 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    {t('draftTitle', { count: pendingBarcodes.length })}
-                  </h2>
-                  <p className="mt-1 text-sm text-gray-500">
-                    {t('draftConfirmationHelp')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsTrashOpen((open) => !open)}
-                  className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700"
-                >
-                  {t('trash', { count: discardedBarcodes.length })}
-                </button>
-              </div>
-              <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-                {pendingBarcodes.length === 0 ? (
-                  <p className="p-4 text-sm text-gray-500">
-                    {t('noPendingBarcodes')}
-                  </p>
-                ) : (
-                  pendingBarcodes.map((barcode) => (
-                    <div
-                      key={barcode}
-                      className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <code className="break-all text-xs text-gray-700 sm:text-sm">
-                        {barcode}
-                      </code>
-                      <div className="flex shrink-0 gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handlePrintLabel(barcode, {
-                              productName: activeProduct?.name ?? '',
-                              warehouseName: activeWarehouse?.name ?? '',
-                            })
-                          }
-                          className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium"
-                        >
-                          {t('print')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmation({ kind: 'draft', barcode })
-                          }
-                          aria-label={t('discardDraftBarcode')}
-                          className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700"
-                        >
-                          {t('moveToTrash')}
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-              {isTrashOpen && (
-                <div className="space-y-3 rounded-xl bg-gray-50 p-4">
-                  <div>
-                    <h3 className="font-semibold text-gray-900">
-                      {t('trashTitle')}
-                    </h3>
-                    <p className="text-sm text-gray-500">
-                      {t('trashDescription')}
-                    </p>
-                  </div>
-                  {discardedBarcodes.length === 0 ? (
-                    <p className="text-sm text-gray-500">{t('trashEmpty')}</p>
-                  ) : (
-                    discardedBarcodes.map((barcode) => (
-                      <div
-                        key={barcode}
-                        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <code className="break-all text-xs text-gray-600">
-                          {barcode}
-                        </code>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDiscardedBarcodes((items) =>
-                                items.filter((item) => item !== barcode),
-                              );
-                              setPendingBarcodes((items) => [
-                                ...items,
-                                barcode,
-                              ]);
-                            }}
-                            className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                          >
-                            {t('restore')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmation({ kind: 'trash', barcode })
-                            }
-                            className="rounded-lg px-3 py-2 text-sm text-red-700"
-                          >
-                            {t('deletePermanently')}
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-              <div className="flex flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setConfirmation({ kind: 'cancelDraft' })}
-                  className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700"
-                >
-                  {t('cancelDraft')}
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving || pendingBarcodes.length === 0}
-                  onClick={() => void confirmReceipt()}
-                  className={buttonClassName}
-                >
-                  {isSaving
-                    ? t('saving')
-                    : t('confirmReceipt', { count: pendingBarcodes.length })}
-                </button>
-              </div>
-            </section>
-          )}
-
-          <section className="grid gap-5 xl:grid-cols-2">
-            <form
-              onSubmit={handleScan}
-              className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6"
-            >
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">
-                  {t('scanTitle')}
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  {t('scanDescription')}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <label className="block space-y-1.5 text-sm font-medium text-gray-700">
+                {t('noteOptional')}
                 <input
                   className={fieldClassName}
-                  value={scanBarcode}
-                  onChange={(event) => setScanBarcode(event.target.value)}
-                  placeholder="FS-…"
-                  aria-label={t('barcode')}
+                  value={receiveNote}
+                  onChange={(event) => setReceiveNote(event.target.value)}
+                  maxLength={500}
                 />
-                <button className={buttonClassName}>{t('find')}</button>
-              </div>
-              {scannedUnit && (
-                <div className="rounded-xl bg-gray-50 p-4 text-sm">
-                  <p className="font-semibold text-gray-900">
-                    {scannedUnit.product.name}
-                  </p>
-                  <p className="mt-1 break-all text-gray-600">
-                    {scannedUnit.barcode}
-                  </p>
-                  <p className="mt-1 text-gray-600">
-                    {scannedUnit.warehouse.name} ·{' '}
-                    {statusLabel(scannedUnit.status)}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void handlePrintLabel(scannedUnit.barcode)}
-                    className="mt-3 font-medium text-amber-800 hover:underline"
-                  >
-                    {t('printLabel')}
-                  </button>
-                </div>
-              )}
+              </label>
+              <button
+                disabled={isSaving || !products.length || !warehouses.length}
+                className={`${buttonClassName} w-full sm:col-span-2 sm:w-auto sm:justify-self-end`}
+              >
+                {isSaving ? t('saving') : t('receive')}
+              </button>
             </form>
+
             <form
-              onSubmit={handleTransfer}
-              className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6"
+              onSubmit={(event) => void handleTransfer(event)}
+              className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:grid-cols-2 sm:p-5"
             >
-              <div>
+              <div className="sm:col-span-2">
                 <h2 className="text-lg font-semibold text-gray-900">
                   {t('transferTitle')}
                 </h2>
@@ -872,15 +479,38 @@ export default function WarehouseDashboard({
                   {t('transferDescription')}
                 </p>
               </div>
+              <label className="block space-y-1.5 text-sm font-medium text-gray-700 sm:col-span-2">
+                {t('product')}
+                <CustomSelect
+                  value={transferProductId}
+                  ariaLabel={t('product')}
+                  options={products.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  onChange={setTransferProductId}
+                  buttonClassName={fieldClassName}
+                />
+              </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
-                {t('barcodes')}
-                <textarea
-                  className={fieldClassName}
-                  rows={3}
-                  value={transferBarcodes}
-                  onChange={(event) => setTransferBarcodes(event.target.value)}
-                  placeholder="FS-…"
-                  required
+                {t('sourceWarehouse')}
+                <CustomSelect
+                  value={sourceWarehouseId}
+                  ariaLabel={t('sourceWarehouse')}
+                  options={warehouses.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  onChange={(nextWarehouseId) => {
+                    setSourceWarehouseId(nextWarehouseId);
+                    if (destinationWarehouseId === nextWarehouseId) {
+                      setDestinationWarehouseId(
+                        warehouses.find((item) => item.id !== nextWarehouseId)
+                          ?.id ?? '',
+                      );
+                    }
+                  }}
+                  buttonClassName={fieldClassName}
                 />
               </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
@@ -888,12 +518,23 @@ export default function WarehouseDashboard({
                 <CustomSelect
                   value={destinationWarehouseId}
                   ariaLabel={t('destination')}
-                  options={warehouses.map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  }))}
+                  options={warehouses
+                    .filter((item) => item.id !== sourceWarehouseId)
+                    .map((item) => ({ value: item.id, label: item.name }))}
                   onChange={setDestinationWarehouseId}
                   buttonClassName={fieldClassName}
+                />
+              </label>
+              <label className="block space-y-1.5 text-sm font-medium text-gray-700">
+                {t('quantity')}
+                <input
+                  className={fieldClassName}
+                  type="number"
+                  min="1"
+                  max="500"
+                  value={transferQuantity}
+                  onChange={(event) => setTransferQuantity(event.target.value)}
+                  required
                 />
               </label>
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
@@ -906,8 +547,8 @@ export default function WarehouseDashboard({
                 />
               </label>
               <button
-                disabled={isSaving || warehouses.length < 2}
-                className={buttonClassName}
+                disabled={isSaving || warehouses.length < 2 || !products.length}
+                className={`${buttonClassName} w-full sm:col-span-2 sm:w-auto sm:justify-self-end`}
               >
                 {isSaving ? t('saving') : t('transfer')}
               </button>
@@ -917,40 +558,46 @@ export default function WarehouseDashboard({
       )}
 
       {section === 'units' && (
-        <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6">
+        <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">
           <form
             onSubmit={(event) => void handleUnitSearch(event)}
             className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
           >
-            <input
-              className={fieldClassName}
-              value={unitSearch}
-              onChange={(event) => setUnitSearch(event.target.value)}
-              placeholder={t('searchUnitsPlaceholder')}
-              aria-label={t('search')}
-            />
-            <CustomSelect
-              value={unitStatus}
-              ariaLabel={t('status')}
-              options={[
-                { value: '', label: t('allStatuses') },
-                ...(
-                  [
-                    'IN_STOCK',
-                    'RESERVED',
-                    'SOLD',
-                    'WRITTEN_OFF',
-                    'LOST',
-                  ] as const
-                ).map((status) => ({
-                  value: status,
-                  label: statusLabel(status),
-                })),
-              ]}
-              onChange={setUnitStatus}
-              buttonClassName={fieldClassName}
-            />
-            <label className="space-y-1 text-xs text-gray-500">
+            <label className="block space-y-1 text-xs text-gray-500">
+              {t('product')}
+              <input
+                className={fieldClassName}
+                value={unitSearch}
+                onChange={(event) => setUnitSearch(event.target.value)}
+                placeholder={t('searchUnitsPlaceholder')}
+                aria-label={t('product')}
+              />
+            </label>
+            <div className="space-y-1">
+              <span className="block text-xs text-gray-500">{t('status')}</span>
+              <CustomSelect
+                value={unitStatus}
+                ariaLabel={t('status')}
+                options={[
+                  { value: '', label: t('allStatuses') },
+                  ...(
+                    [
+                      'IN_STOCK',
+                      'RESERVED',
+                      'SOLD',
+                      'WRITTEN_OFF',
+                      'LOST',
+                    ] as const
+                  ).map((status) => ({
+                    value: status,
+                    label: statusLabel(status),
+                  })),
+                ]}
+                onChange={setUnitStatus}
+                buttonClassName={fieldClassName}
+              />
+            </div>
+            <label className="block space-y-1 text-xs text-gray-500">
               {t('dateFrom')}
               <input
                 className={fieldClassName}
@@ -959,7 +606,7 @@ export default function WarehouseDashboard({
                 onChange={(event) => setUnitDateFrom(event.target.value)}
               />
             </label>
-            <label className="space-y-1 text-xs text-gray-500">
+            <label className="block space-y-1 text-xs text-gray-500">
               {t('dateTo')}
               <input
                 className={fieldClassName}
@@ -969,7 +616,7 @@ export default function WarehouseDashboard({
                 onChange={(event) => setUnitDateTo(event.target.value)}
               />
             </label>
-            <button className={`${buttonClassName} self-end`}>
+            <button className={`${buttonClassName} w-full self-end`}>
               {t('search')}
             </button>
           </form>
@@ -995,38 +642,24 @@ export default function WarehouseDashboard({
                     <p className="font-semibold text-gray-900">
                       {unit.product.name}
                     </p>
-                    <code className="block break-all text-xs text-gray-600">
-                      {unit.barcode}
-                    </code>
                     <p className="text-sm text-gray-600">
                       {unit.warehouse.name} · {statusLabel(unit.status)}
                     </p>
                     <p className="text-xs text-gray-500">
                       {formatDate(unit.createdAt)}
                     </p>
-                    <div className="flex items-center justify-between">
+                    {unit.status === 'IN_STOCK' && (
                       <button
                         type="button"
-                        onClick={() => void handlePrintLabel(unit.barcode)}
-                        className="text-sm font-medium text-amber-800"
+                        disabled={removingUnitId !== null}
+                        onClick={() => setConfirmation({ kind: 'unit', unit })}
+                        aria-label={t('writeOffUnit')}
+                        title={t('writeOffUnit')}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {t('print')}
+                        <WriteOffIcon />
                       </button>
-                      {unit.status === 'IN_STOCK' && (
-                        <button
-                          type="button"
-                          disabled={removingUnitId !== null}
-                          onClick={() =>
-                            setConfirmation({ kind: 'unit', unit })
-                          }
-                          aria-label={t('removeBarcode')}
-                          title={t('removeBarcode')}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <TrashIcon />
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </article>
                 ))}
               </div>
@@ -1034,11 +667,10 @@ export default function WarehouseDashboard({
                 <table className="w-full table-fixed text-left text-sm">
                   <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                     <tr>
-                      <th className="w-[24%] px-3 py-3">{t('product')}</th>
-                      <th className="w-[25%] px-3 py-3">{t('barcode')}</th>
-                      <th className="w-[17%] px-3 py-3">{t('warehouse')}</th>
-                      <th className="w-[13%] px-3 py-3">{t('status')}</th>
-                      <th className="w-[13%] px-3 py-3">{t('date')}</th>
+                      <th className="w-[32%] px-3 py-3">{t('product')}</th>
+                      <th className="w-[25%] px-3 py-3">{t('warehouse')}</th>
+                      <th className="w-[18%] px-3 py-3">{t('status')}</th>
+                      <th className="w-[17%] px-3 py-3">{t('date')}</th>
                       <th className="w-[8%] px-3 py-3" />
                     </tr>
                   </thead>
@@ -1047,9 +679,6 @@ export default function WarehouseDashboard({
                       <tr key={unit.id}>
                         <td className="break-words px-3 py-3 font-medium text-gray-900">
                           {unit.product.name}
-                        </td>
-                        <td className="break-all px-3 py-3 font-mono text-xs text-gray-600">
-                          {unit.barcode}
                         </td>
                         <td className="break-words px-3 py-3 text-gray-600">
                           {unit.warehouse.name}
@@ -1062,15 +691,6 @@ export default function WarehouseDashboard({
                         </td>
                         <td className="px-3 py-3 text-right">
                           <div className="flex flex-wrap justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handlePrintLabel(unit.barcode)
-                              }
-                              className="text-amber-800"
-                            >
-                              {t('print')}
-                            </button>
                             {unit.status === 'IN_STOCK' && (
                               <button
                                 type="button"
@@ -1078,11 +698,11 @@ export default function WarehouseDashboard({
                                 onClick={() =>
                                   setConfirmation({ kind: 'unit', unit })
                                 }
-                                aria-label={t('removeBarcode')}
-                                title={t('removeBarcode')}
+                                aria-label={t('writeOffUnit')}
+                                title={t('writeOffUnit')}
                                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                <TrashIcon />
+                                <WriteOffIcon />
                               </button>
                             )}
                           </div>
@@ -1113,7 +733,7 @@ export default function WarehouseDashboard({
       )}
 
       {section === 'history' && (
-        <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6">
+        <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">
           <form
             onSubmit={(event) => void handleMovementSearch(event)}
             className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
@@ -1193,9 +813,6 @@ export default function WarehouseDashboard({
                       {operationLabel(item.type)} ·{' '}
                       {item.productUnit.product.name}
                     </p>
-                    <code className="block break-all text-xs text-gray-600">
-                      {item.productUnit.barcode}
-                    </code>
                     <p className="text-sm text-gray-600">
                       {item.fromWarehouse?.name ?? '—'}
                       {item.fromWarehouse && item.toWarehouse ? ' → ' : ''}
@@ -1214,10 +831,9 @@ export default function WarehouseDashboard({
                     <tr>
                       <th className="w-[16%] px-3 py-3">{t('date')}</th>
                       <th className="w-[18%] px-3 py-3">{t('operation')}</th>
-                      <th className="w-[20%] px-3 py-3">{t('product')}</th>
-                      <th className="w-[20%] px-3 py-3">{t('barcode')}</th>
-                      <th className="w-[16%] px-3 py-3">{t('route')}</th>
-                      <th className="w-[10%] px-3 py-3">{t('employee')}</th>
+                      <th className="w-[24%] px-3 py-3">{t('product')}</th>
+                      <th className="w-[24%] px-3 py-3">{t('route')}</th>
+                      <th className="w-[18%] px-3 py-3">{t('employee')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -1231,9 +847,6 @@ export default function WarehouseDashboard({
                         </td>
                         <td className="break-words px-3 py-3 text-gray-700">
                           {item.productUnit.product.name}
-                        </td>
-                        <td className="break-all px-3 py-3 font-mono text-xs text-gray-600">
-                          {item.productUnit.barcode}
                         </td>
                         <td className="break-words px-3 py-3 text-gray-600">
                           {item.fromWarehouse?.name ?? '—'}
@@ -1285,28 +898,12 @@ export default function WarehouseDashboard({
               id="warehouse-confirm-title"
               className="text-lg font-semibold text-gray-900"
             >
-              {t(
-                confirmation.kind === 'unit'
-                  ? 'removeBarcode'
-                  : confirmation.kind === 'trash'
-                    ? 'deletePermanently'
-                    : confirmation.kind === 'cancelDraft'
-                      ? 'cancelDraft'
-                      : 'moveToTrash',
-              )}
+              {t('writeOffUnit')}
             </h2>
             <p className="mt-2 break-words text-sm text-gray-600">
-              {confirmation.kind === 'unit'
-                ? t('removeBarcodeConfirm', {
-                    barcode: confirmation.unit.barcode,
-                  })
-                : confirmation.kind === 'trash'
-                  ? t('deleteDraftConfirm', { barcode: confirmation.barcode })
-                  : confirmation.kind === 'cancelDraft'
-                    ? t('cancelDraftConfirm')
-                    : t('discardDraftConfirm', {
-                        barcode: confirmation.barcode,
-                      })}
+              {t('writeOffUnitConfirm', {
+                product: confirmation.unit.product.name,
+              })}
             </p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
@@ -1341,7 +938,7 @@ function StatCard({ label, value }: { label: string; value: number }) {
   );
 }
 
-function TrashIcon() {
+function WriteOffIcon() {
   return (
     <svg
       aria-hidden="true"
@@ -1353,7 +950,7 @@ function TrashIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M3.5 6.5h17M9 6.5V4.8c0-.7.6-1.3 1.3-1.3h3.4c.7 0 1.3.6 1.3 1.3v1.7m-9.5 0 .9 13c.1 1.1.9 1.9 2 1.9h6.2c1.1 0 1.9-.8 2-1.9l.9-13M10 10.5v6.8m4-6.8v6.8" />
+      <path d="M4 7h16M9 7V4.8c0-.7.6-1.3 1.3-1.3h3.4c.7 0 1.3.6 1.3 1.3V7m-9.5 0 .9 13c.1 1.1.9 1.9 2 1.9h6.2c1.1 0 1.9-.8 2-1.9l.9-13M10 11v6m4-6v6" />
     </svg>
   );
 }
