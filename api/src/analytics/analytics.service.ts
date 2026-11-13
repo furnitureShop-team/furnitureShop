@@ -71,4 +71,56 @@ export class AnalyticsService {
       totalProducts,
     };
   }
+
+  async getManagerSummary() {
+    const [
+      totalOrders,
+      newOrders,
+      processingOrders,
+      deliveredOrders,
+      canceledOrders,
+      latestOrders,
+    ] = await Promise.all([
+      this.prisma.order.count(),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.NEW },
+      }),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.PROCESSING },
+      }),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.DELIVERED },
+      }),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.CANCELED },
+      }),
+
+      this.prisma.order.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          status: true,
+          totalAmount: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    return {
+      totalOrders,
+      newOrders,
+      processingOrders,
+      deliveredOrders,
+      canceledOrders,
+      latestOrders: latestOrders.map((order) => ({
+        ...order,
+        totalAmount: order.totalAmount.toString(),
+      })),
+    };
+  }
 }
