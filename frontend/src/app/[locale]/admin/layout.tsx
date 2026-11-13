@@ -79,12 +79,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   ]);
 
   if (isLoginPage) {
-    return children;
+    return <div className="admin-dark">{children}</div>;
   }
 
   if (!isInitialized) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+      <div className="admin-dark flex min-h-screen items-center justify-center">
         <p className="text-gray-600">{t('checkingSession')}</p>
       </div>
     );
@@ -107,7 +107,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="admin-dark flex min-h-screen">
       <AdminSidebar
         role={user.role}
         isOpen={isMenuOpen}
