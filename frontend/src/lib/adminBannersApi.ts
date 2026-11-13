@@ -36,9 +36,12 @@ export async function uploadAdminBannerImage(
 ): Promise<AdminBanner> {
   const formData = new FormData();
 
-  formData.append("image", file);
+  formData.append('image', file);
 
-  const { data } = await axiosApi.post<AdminBanner>(`/banners/${id}/image`, formData);
+  const { data } = await axiosApi.post<AdminBanner>(
+    `/banners/${id}/image`,
+    formData,
+  );
 
   return data;
 }
@@ -49,48 +52,34 @@ export const createAdminBanner = async (
 ) => {
   const formData = new FormData();
 
-  formData.append("title", payload.title);
-  formData.append("image", image);
+  formData.append('title', payload.title);
+  formData.append('image', image);
 
   if (payload.alt) {
-    formData.append("alt", payload.alt);
+    formData.append('alt', payload.alt);
   }
 
   if (payload.link) {
-    formData.append("link", payload.link);
+    formData.append('link', payload.link);
   }
 
   if (payload.isActive !== undefined) {
-    formData.append(
-      "isActive",
-      String(payload.isActive),
-    );
+    formData.append('isActive', String(payload.isActive));
   }
 
   if (payload.sortOrder !== undefined) {
-    formData.append(
-      "sortOrder",
-      String(payload.sortOrder),
-    );
+    formData.append('sortOrder', String(payload.sortOrder));
   }
 
   if (payload.startsAt) {
-    formData.append(
-      "startsAt",
-      payload.startsAt,
-    );
+    formData.append('startsAt', payload.startsAt);
   }
 
   if (payload.endsAt) {
-    formData.append(
-      "endsAt",
-      payload.endsAt,
-    );
+    formData.append('endsAt', payload.endsAt);
   }
 
-  const response =
-    await axiosApi.post<AdminBanner>("/banners", formData);
-
+  const response = await axiosApi.post<AdminBanner>('/banners', formData);
 
   return response.data;
 };
@@ -121,14 +110,11 @@ export const updateAdminBanner = async (
 
   Object.entries(payload).forEach(([key, value]) => {
     if (value !== undefined) {
-      formData.append(
-        key,
-        value === null ? "null" : String(value),
-      );
+      formData.append(key, value === null ? 'null' : String(value));
     }
   });
 
-  formData.append("image", imageFile);
+  formData.append('image', imageFile);
 
   const response = await axiosApi.patch<AdminBanner>(
     `/banners/${id}`,

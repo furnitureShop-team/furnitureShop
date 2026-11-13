@@ -1,7 +1,6 @@
 'use client';
 
-
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
   type AdminBanner,
   createAdminBanner,
@@ -13,7 +12,7 @@ import { useTranslations } from 'next-intl';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 
 const toDateTimeLocal = (value: string | null): string => {
-  if (!value) return "";
+  if (!value) return '';
 
   const date = new Date(value);
 
@@ -28,26 +27,25 @@ export default function AdminBannersPage() {
   const [banners, setBanners] = useState<AdminBanner[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [title, setTitle] = useState("");
-  const [image, setImage] = useState("");
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [title, setTitle] = useState('');
+  const [image, setImage] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [alt, setAlt] = useState("");
-  const [link, setLink] = useState("");
+  const [alt, setAlt] = useState('');
+  const [link, setLink] = useState('');
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
-  
-  const accessT = useTranslations("CatalogAccess");
-  const t = useTranslations("AdminBanners");
 
+  const accessT = useTranslations('CatalogAccess');
+  const t = useTranslations('AdminBanners');
 
   useEffect(() => {
     let isCancelled = false;
@@ -89,23 +87,23 @@ export default function AdminBannersPage() {
     setImagePreviewUrl(null);
 
     if (imageInputRef.current) {
-      imageInputRef.current.value = "";
+      imageInputRef.current.value = '';
     }
   };
 
   const resetForm = () => {
     setEditingBannerId(null);
-    setTitle("");
-    setImage("");
+    setTitle('');
+    setImage('');
     clearSelectedImage();
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    setAlt("");
-    setLink("");
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setAlt('');
+    setLink('');
 
     setSortOrder(0);
     setIsActive(true);
-    setStartsAt("");
-    setEndsAt("");
+    setStartsAt('');
+    setEndsAt('');
   };
 
   const handleEdit = (banner: AdminBanner) => {
@@ -113,15 +111,15 @@ export default function AdminBannersPage() {
     setTitle(banner.title);
     setImage(banner.image);
     clearSelectedImage();
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    setAlt(banner.alt ?? "");
-    setLink(banner.link ?? "");
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setAlt(banner.alt ?? '');
+    setLink(banner.link ?? '');
     setSortOrder(banner.sortOrder);
     setIsActive(banner.isActive);
     setStartsAt(toDateTimeLocal(banner.startsAt));
     setEndsAt(toDateTimeLocal(banner.endsAt));
-    setError("");
-    setSuccess("");
+    setError('');
+    setSuccess('');
 
     window.scrollTo({
       top: 0,
@@ -139,7 +137,7 @@ export default function AdminBannersPage() {
     e.preventDefault();
 
     if (!editingBannerId && !imageFile) {
-      setError("Banner image is required.");
+      setError('Banner image is required.');
       return;
     }
 
@@ -148,45 +146,39 @@ export default function AdminBannersPage() {
       : null;
 
     if (editingBannerId && !originalBanner) {
-      setError("Banner not found.");
+      setError('Banner not found.');
       return;
     }
 
     const startsAtChanged =
-      !originalBanner ||
-      startsAt !== toDateTimeLocal(originalBanner.startsAt);
+      !originalBanner || startsAt !== toDateTimeLocal(originalBanner.startsAt);
 
     const endsAtChanged =
-      !originalBanner ||
-      endsAt !== toDateTimeLocal(originalBanner.endsAt);
+      !originalBanner || endsAt !== toDateTimeLocal(originalBanner.endsAt);
 
     try {
       setIsSubmitting(true);
       setError('');
       setSuccess('');
 
-      const newStartsAt = startsAt
-        ? new Date(startsAt).toISOString()
-        : null;
+      const newStartsAt = startsAt ? new Date(startsAt).toISOString() : null;
 
-      const newEndsAt = endsAt
-        ? new Date(endsAt).toISOString()
-        : null;
+      const newEndsAt = endsAt ? new Date(endsAt).toISOString() : null;
 
       const effectiveStartsAt = startsAtChanged
         ? newStartsAt
-        : originalBanner?.startsAt ?? null;
+        : (originalBanner?.startsAt ?? null);
 
       const effectiveEndsAt = endsAtChanged
         ? newEndsAt
-        : originalBanner?.endsAt ?? null;
+        : (originalBanner?.endsAt ?? null);
 
       if (
         effectiveStartsAt &&
         effectiveEndsAt &&
         new Date(effectiveEndsAt) <= new Date(effectiveStartsAt)
       ) {
-        setError("End date must be later than start date.");
+        setError('End date must be later than start date.');
         return;
       }
 
@@ -197,23 +189,15 @@ export default function AdminBannersPage() {
         isActive,
         sortOrder,
 
-        ...(startsAtChanged
-          ? { startsAt: newStartsAt }
-          : {}),
+        ...(startsAtChanged ? { startsAt: newStartsAt } : {}),
 
-        ...(endsAtChanged
-          ? { endsAt: newEndsAt }
-          : {}),
+        ...(endsAtChanged ? { endsAt: newEndsAt } : {}),
       };
 
       const wasEditing = editingBannerId !== null;
 
       if (editingBannerId) {
-        await updateAdminBanner(
-          editingBannerId,
-          payload,
-          imageFile,
-        );
+        await updateAdminBanner(editingBannerId, payload, imageFile);
       } else {
         if (!imageFile) return;
 
@@ -224,11 +208,7 @@ export default function AdminBannersPage() {
 
       setBanners(updatedBanners);
 
-      setSuccess(
-        wasEditing
-          ? t("updateSuccess")
-          : t("createSuccess"),
-      );
+      setSuccess(wasEditing ? t('updateSuccess') : t('createSuccess'));
 
       resetForm();
     } catch (requestError) {
@@ -266,14 +246,13 @@ export default function AdminBannersPage() {
           currentBanner.id === updatedBanner.id ? updatedBanner : currentBanner,
         ),
       );
-      
-      setSuccess(t(updatedBanner.isActive ? "activatedSuccess" : "deactivatedSuccess"));
-    } catch (requestError) {
-      console.error(
-        "Failed to update banner status:",
-        requestError,
+
+      setSuccess(
+        t(updatedBanner.isActive ? 'activatedSuccess' : 'deactivatedSuccess'),
       );
-      setSuccess("");
+    } catch (requestError) {
+      console.error('Failed to update banner status:', requestError);
+      setSuccess('');
 
       setError(
         getCatalogMutationErrorMessage(
@@ -303,8 +282,8 @@ export default function AdminBannersPage() {
       await deleteAdminBanner(banner.id);
 
       setBanners((currentBanners) =>
-        currentBanners.filter((currentBanner) =>
-          currentBanner.id !== banner.id,
+        currentBanners.filter(
+          (currentBanner) => currentBanner.id !== banner.id,
         ),
       );
 
@@ -312,8 +291,7 @@ export default function AdminBannersPage() {
         resetForm();
       }
 
-      setSuccess(t("deleteSuccess"));
-
+      setSuccess(t('deleteSuccess'));
     } catch (requestError) {
       console.error('Failed to delete banner:', requestError);
 
@@ -384,25 +362,25 @@ export default function AdminBannersPage() {
                 }
 
                 const allowedTypes = [
-                  "image/jpeg",
-                  "image/png",
-                  "image/webp",
-                  "image/avif",
+                  'image/jpeg',
+                  'image/png',
+                  'image/webp',
+                  'image/avif',
                 ];
 
                 if (!allowedTypes.includes(file.type)) {
-                  setError("Only JPEG, PNG, WebP and AVIF images are allowed.");
+                  setError('Only JPEG, PNG, WebP and AVIF images are allowed.');
                   clearSelectedImage();
                   return;
                 }
 
                 if (file.size > 5 * 1024 * 1024) {
-                  setError("Image must be smaller than 5 MB.");
+                  setError('Image must be smaller than 5 MB.');
                   clearSelectedImage();
                   return;
                 }
 
-                setError("");
+                setError('');
                 setImageFile(file);
                 setImagePreviewUrl(URL.createObjectURL(file));
               }}
@@ -422,7 +400,7 @@ export default function AdminBannersPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imagePreviewUrl}
-                  alt={alt || title || "Banner preview"}
+                  alt={alt || title || 'Banner preview'}
                   className="h-44 w-full rounded-lg bg-gray-100 object-contain"
                 />
 
@@ -453,7 +431,7 @@ export default function AdminBannersPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={image}
-                  alt={alt || title || "Current banner"}
+                  alt={alt || title || 'Current banner'}
                   className="h-44 w-full rounded-lg bg-gray-100 object-contain"
                 />
               </div>
@@ -579,11 +557,7 @@ export default function AdminBannersPage() {
           </div>
         </div>
 
-        {error && (
-          <p className="mt-4 text-sm text-red-600">
-            {error}
-          </p>
-        )}
+        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
         {success && <p className="mt-4 text-sm text-green-600">{success}</p>}
 
