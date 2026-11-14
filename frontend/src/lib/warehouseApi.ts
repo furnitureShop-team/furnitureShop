@@ -15,8 +15,7 @@ export interface Warehouse {
 export interface WarehouseProduct {
   id: string;
   name: string;
-  slug: string;
-  stock: number;
+  isActive: boolean;
 }
 
 export interface InventoryUnit {
@@ -73,35 +72,15 @@ export const getWarehouses = async () => {
 };
 
 export const getWarehouseProducts = async () => {
-  const pageSize = 100;
-  const firstPageResponse = await axiosApi.get<InventoryPage<WarehouseProduct>>(
-    '/products',
-    { params: { page: 1, limit: pageSize } },
+  const response = await axiosApi.get<WarehouseProduct[]>(
+    '/inventory/products',
   );
-  const firstPage = firstPageResponse.data;
 
-  if (!Array.isArray(firstPage.data)) {
-    throw new Error('GET /products returned an invalid paginated response');
+  if (!Array.isArray(response.data)) {
+    throw new Error('GET /inventory/products returned an invalid response');
   }
 
-  const remainingPages = await Promise.all(
-    Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-      axiosApi.get<InventoryPage<WarehouseProduct>>('/products', {
-        params: { page: index + 2, limit: pageSize },
-      }),
-    ),
-  );
-
-  return [
-    ...firstPage.data,
-    ...remainingPages.flatMap(({ data }) => {
-      if (!Array.isArray(data.data)) {
-        throw new Error('GET /products returned an invalid paginated response');
-      }
-
-      return data.data;
-    }),
-  ];
+  return response.data;
 };
 
 export const getInventoryUnits = async (

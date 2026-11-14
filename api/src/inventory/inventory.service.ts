@@ -24,6 +24,14 @@ type OrderItemForInventory = { productId: string | null; quantity: number };
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}
 
+  findProducts() {
+    return this.prisma.product.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, isActive: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    });
+  }
+
   findWarehouses() {
     return this.prisma.warehouse.findMany({
       where: { isActive: true },
