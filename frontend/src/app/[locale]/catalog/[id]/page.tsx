@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { ProductDetails } from '@/components/ProductDetails';
-import { getProductById } from '@/lib/api';
+import { getProductById } from '@/lib/serverApi.ts';
 
 export default async function ProductPage({
   params,
