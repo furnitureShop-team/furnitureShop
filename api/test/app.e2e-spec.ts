@@ -1,8 +1,10 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('API (e2e)', () => {
@@ -13,11 +15,14 @@ describe('API (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    const nestApp =
+      moduleFixture.createNestApplication<NestExpressApplication>();
+    nestApp.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
-    configureApp(app);
+    configureApp(nestApp);
 
-    await app.init();
+    await nestApp.init();
+    app = nestApp;
   });
 
   afterAll(async () => {
@@ -89,5 +94,31 @@ describe('API (e2e)', () => {
         await request(app!.getHttpServer())[method](url).send({}).expect(401);
       },
     );
+  });
+
+  describe('Trusted proxy and login rate-limit spoofing protection (Task-116 [B-20])', () => {
+    it('ignores spoofed X-Forwarded-For by default and throttles repeated login attempts', async () => {
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        const response = await request(app!.getHttpServer())
+          .post('/auth/login')
+          .set('X-Forwarded-For', `198.51.100.${attempt}`)
+          .send({
+            email: 'nonexistent@example.com',
+            password: 'wrong-password',
+          });
+
+        expect(response.status).toBe(401);
+      }
+
+      const throttledResponse = await request(app!.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', '198.51.100.99')
+        .send({
+          email: 'nonexistent@example.com',
+          password: 'wrong-password',
+        });
+
+      expect(throttledResponse.status).toBe(429);
+    });
   });
 });
