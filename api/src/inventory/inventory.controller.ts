@@ -31,6 +31,11 @@ import {
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
+  @Get('products')
+  findProducts() {
+    return this.inventoryService.findProducts();
+  }
+
   @Get('warehouses')
   findWarehouses() {
     return this.inventoryService.findWarehouses();
