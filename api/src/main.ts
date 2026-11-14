@@ -9,17 +9,24 @@ import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { getCorsOrigins } from './cors/cors.config.js';
 
-function parseTrustProxy(value: string | undefined): boolean | number | string {
-  if (value === undefined || value === '') {
-    return 1;
+export function parseTrustProxy(
+  value: string | undefined,
+): boolean | number | string {
+  const normalized = value?.trim();
+
+  if (!normalized) {
+    return false;
   }
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  const parsedNumber = Number(value);
-  if (!Number.isNaN(parsedNumber)) {
-    return parsedNumber;
+
+  const lower = normalized.toLowerCase();
+  if (lower === 'true') return true;
+  if (lower === 'false') return false;
+
+  if (/^\d+$/.test(normalized)) {
+    return Number(normalized);
   }
-  return value;
+
+  return normalized;
 }
 
 async function bootstrap() {
@@ -82,4 +89,6 @@ async function bootstrap() {
   Logger.log(`Application is running on port ${port}`, 'Bootstrap');
 }
 
-void bootstrap();
+if (process.env.NODE_ENV !== 'test') {
+  void bootstrap();
+}
