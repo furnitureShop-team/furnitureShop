@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { getProductById } from '../src/lib/api.ts';
+import { getProductById } from '../src/lib/serverApi.ts';
 
 const originalFetch: typeof fetch = globalThis.fetch;
 
