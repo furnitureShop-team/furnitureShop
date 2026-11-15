@@ -137,7 +137,7 @@ export default function AdminBannersPage() {
     e.preventDefault();
 
     if (!editingBannerId && !imageFile) {
-      setError('Banner image is required.');
+      setError(t('imageRequired'));
       return;
     }
 
@@ -146,7 +146,7 @@ export default function AdminBannersPage() {
       : null;
 
     if (editingBannerId && !originalBanner) {
-      setError('Banner not found.');
+      setError(t('notFound'));
       return;
     }
 
@@ -178,7 +178,7 @@ export default function AdminBannersPage() {
         effectiveEndsAt &&
         new Date(effectiveEndsAt) <= new Date(effectiveStartsAt)
       ) {
-        setError('End date must be later than start date.');
+        setError(t('dateRangeInvalid'));
         return;
       }
 
@@ -343,7 +343,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-image-file"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Banner image
+              {t('imageLabel')}
             </label>
 
             <input
@@ -369,13 +369,13 @@ export default function AdminBannersPage() {
                 ];
 
                 if (!allowedTypes.includes(file.type)) {
-                  setError('Only JPEG, PNG, WebP and AVIF images are allowed.');
+                  setError(t('invalidImageFormat'));
                   clearSelectedImage();
                   return;
                 }
 
                 if (file.size > 5 * 1024 * 1024) {
-                  setError('Image must be smaller than 5 MB.');
+                  setError(t('imageTooLarge'));
                   clearSelectedImage();
                   return;
                 }
@@ -388,19 +388,19 @@ export default function AdminBannersPage() {
             />
 
             <p className="mt-2 text-xs text-gray-500">
-              JPEG, PNG, WebP or AVIF. Maximum size: 5 MB.
+              {t('imageHelp')}
             </p>
 
             {imageFile && imagePreviewUrl && (
               <div className="mt-4 rounded-xl border border-gray-200 p-4">
                 <p className="mb-3 text-sm font-semibold text-gray-800">
-                  Image preview
+                  {t('imagePreview')}
                 </p>
 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imagePreviewUrl}
-                  alt={alt || title || 'Banner preview'}
+                  alt={alt || title || t('bannerPreviewAlt')}
                   className="h-44 w-full rounded-lg bg-gray-100 object-contain"
                 />
 
@@ -409,7 +409,9 @@ export default function AdminBannersPage() {
                 </p>
 
                 <p className="mt-1 text-xs text-gray-500">
-                  Size: {(imageFile.size / 1024 / 1024).toFixed(2)} MB
+                  {t('fileSize', {
+                    size: (imageFile.size / 1024 / 1024).toFixed(2),
+                  })}
                 </p>
 
                 <button
@@ -417,7 +419,7 @@ export default function AdminBannersPage() {
                   onClick={clearSelectedImage}
                   className="mt-3 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
                 >
-                  Remove selected image
+                  {t('removeSelectedImage')}
                 </button>
               </div>
             )}
@@ -425,13 +427,13 @@ export default function AdminBannersPage() {
             {editingBannerId && image && !imagePreviewUrl && (
               <div className="mt-4 rounded-xl border border-gray-200 p-4">
                 <p className="mb-3 text-sm font-medium text-gray-700">
-                  Current image
+                  {t('currentImage')}
                 </p>
 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={image}
-                  alt={alt || title || 'Current banner'}
+                  alt={alt || title || t('currentBannerAlt')}
                   className="h-44 w-full rounded-lg bg-gray-100 object-contain"
                 />
               </div>
@@ -478,7 +480,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-starts-at"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Start date and time
+              {t('startDate')}
             </label>
 
             <input
@@ -492,7 +494,7 @@ export default function AdminBannersPage() {
             />
 
             <p className="mt-1 text-xs text-gray-500">
-              Leave empty to display immediately.
+              {t('startDateHelp')}
             </p>
           </div>
 
@@ -501,7 +503,7 @@ export default function AdminBannersPage() {
               htmlFor="banner-ends-at"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              End date and time
+              {t('endDate')}
             </label>
 
             <input
@@ -516,7 +518,7 @@ export default function AdminBannersPage() {
             />
 
             <p className="mt-1 text-xs text-gray-500">
-              Leave empty for no expiration.
+              {t('endDateHelp')}
             </p>
           </div>
 

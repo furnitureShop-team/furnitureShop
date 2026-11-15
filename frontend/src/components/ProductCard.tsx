@@ -123,7 +123,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           {isAdding
             ? '...'
             : hasError
-              ? 'Ошибка'
+              ? tc('addToCartError')
               : product.stock <= 0
                 ? t('outOfStock')
                 : stockReached

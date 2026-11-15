@@ -72,7 +72,8 @@
   "ProductCard": {
     "newBadge": "NEW",
     "addToCart": "Add to cart",
-    "defaultCategory": "Furniture"
+    "defaultCategory": "Furniture",
+    "addToCartError": "Could not add product to cart"
   },
   "ProductDetails": {
     "home": "Home",
@@ -94,7 +95,8 @@
     "material": "Material",
     "assemblyRequired": "Assembly required",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "addToCartError": "Could not add product to cart"
   },
   "Cart": {
     "emptyTitle": "Your cart is empty",
@@ -695,6 +697,23 @@
     "edit": "Edit",
     "disable": "Disable",
     "enable": "Enable",
-    "delete": "Delete"
+    "delete": "Delete",
+    "imageRequired": "A banner image is required.",
+    "notFound": "Banner not found.",
+    "dateRangeInvalid": "The end date must be later than the start date.",
+    "invalidImageFormat": "Only JPEG, PNG, WebP and AVIF images are allowed.",
+    "imageTooLarge": "The image must be smaller than 5 MB.",
+    "imageLabel": "Banner image",
+    "imageHelp": "JPEG, PNG, WebP or AVIF. Maximum size: 5 MB.",
+    "imagePreview": "Image preview",
+    "fileSize": "Size: {size} MB",
+    "removeSelectedImage": "Remove selected image",
+    "currentImage": "Current image",
+    "bannerPreviewAlt": "Banner preview",
+    "currentBannerAlt": "Current banner",
+    "startDate": "Start date and time",
+    "startDateHelp": "Leave empty to display immediately.",
+    "endDate": "End date and time",
+    "endDateHelp": "Leave empty for no expiration."
   }
 }

@@ -120,7 +120,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
       setMessage(t('addedToCart', { count: amount }));
     } catch (err) {
       console.error('Failed to add to cart:', err);
-      setErrorMsg('Не удалось добавить товар в корзину');
+      setErrorMsg(t('addToCartError'));
     } finally {
       setIsAdding(false);
     }
