@@ -53,6 +53,7 @@ describe('OrdersService', () => {
     vi.clearAllMocks();
 
     prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       $transaction: vi.fn(),
       order: {
         findUnique: vi.fn(),
