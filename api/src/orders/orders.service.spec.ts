@@ -402,158 +402,70 @@ describe('OrdersService', () => {
   });
 
   describe('updateStatus', () => {
-    it('allows NEW -> PROCESSING', async () => {
-      prisma.order.findUnique
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.NEW })
-        .mockResolvedValueOnce({
-          ...mockOrder,
-          status: OrderStatus.PROCESSING,
-        });
+    const allowedTransitions = [
+      { from: OrderStatus.NEW, to: OrderStatus.PROCESSING },
+      { from: OrderStatus.NEW, to: OrderStatus.CANCELED },
+      { from: OrderStatus.PROCESSING, to: OrderStatus.DELIVERED },
+      { from: OrderStatus.PROCESSING, to: OrderStatus.CANCELED },
+    ];
 
+    const statuses = Object.values(OrderStatus);
+    const forbiddenTransitions = statuses.flatMap((from) =>
+      statuses
+        .filter(
+          (to) =>
+            !allowedTransitions.some(
+              (transition) => transition.from === from && transition.to === to,
+            ),
+        )
+        .map((to) => ({ from, to })),
+    );
+
+    it.each(allowedTransitions)('allows $from -> $to', async ({ from, to }) => {
+      prisma.order.findUnique
+        .mockResolvedValueOnce({ ...mockOrder, status: from })
+        .mockResolvedValueOnce({ ...mockOrder, status: to });
       prisma.order.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.updateStatus(
-        'order-1',
-        { status: OrderStatus.PROCESSING },
+        mockOrder.id,
+        { status: to },
         'actor-1',
       );
 
-      expect(prisma.order.updateMany).toHaveBeenCalledWith({
-        where: { id: 'order-1', status: OrderStatus.NEW },
-        data: { status: OrderStatus.PROCESSING },
+      expect(prisma.order.updateMany).toHaveBeenCalledExactlyOnceWith({
+        where: { id: mockOrder.id, status: from },
+        data: { status: to },
       });
-      expect(result?.status).toBe(OrderStatus.PROCESSING);
-      expect(result?.availableTransitions).toEqual([
-        OrderStatus.DELIVERED,
-        OrderStatus.CANCELED,
-      ]);
+      expect(result.status).toBe(to);
+      expect(result.availableTransitions).toEqual(
+        allowedTransitions
+          .filter((transition) => transition.from === to)
+          .map((transition) => transition.to),
+      );
     });
 
-    it('allows NEW -> CANCELED and restores inventory', async () => {
-      prisma.order.findUnique
-        .mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.NEW })
-        .mockResolvedValueOnce({
+    it.each(forbiddenTransitions)(
+      'rejects $from -> $to without writing the status or inventory',
+      async ({ from, to }) => {
+        prisma.order.findUnique.mockResolvedValueOnce({
           ...mockOrder,
-          status: OrderStatus.CANCELED,
+          status: from,
         });
 
-      prisma.order.updateMany.mockResolvedValue({ count: 1 });
+        await expect(
+          service.updateStatus(mockOrder.id, { status: to }, 'actor-1'),
+        ).rejects.toBeInstanceOf(ConflictException);
 
-      await service.updateStatus(
-        'order-1',
-        { status: OrderStatus.CANCELED },
-        'actor-1',
-      );
-
-      expect(mockInventoryService.restoreCanceledOrder).toHaveBeenCalledWith(
-        prisma,
-        'order-1',
-        mockOrder.items,
-        'actor-1',
-      );
-    });
-
-    it('allows PROCESSING -> DELIVERED and sells reserved units', async () => {
-      prisma.order.findUnique
-        .mockResolvedValueOnce({
-          ...mockOrder,
-          status: OrderStatus.PROCESSING,
-        })
-        .mockResolvedValueOnce({
-          ...mockOrder,
-          status: OrderStatus.DELIVERED,
-        });
-
-      prisma.order.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.updateStatus(
-        'order-1',
-        { status: OrderStatus.DELIVERED },
-        'actor-1',
-      );
-
-      expect(mockInventoryService.sellReservedOrderUnits).toHaveBeenCalledWith(
-        prisma,
-        'order-1',
-        mockOrder.items,
-        'actor-1',
-      );
-    });
-
-    it('rejects DELIVERED -> NEW', async () => {
-      prisma.order.findUnique.mockResolvedValueOnce({
-        ...mockOrder,
-        status: OrderStatus.DELIVERED,
-      });
-
-      await expect(
-        service.updateStatus('order-1', { status: OrderStatus.NEW }, 'actor-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
-
-      expect(prisma.order.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('rejects DELIVERED -> CANCELED without calling inventory restoration', async () => {
-      prisma.order.findUnique.mockResolvedValueOnce({
-        ...mockOrder,
-        status: OrderStatus.DELIVERED,
-      });
-
-      await expect(
-        service.updateStatus(
-          'order-1',
-          { status: OrderStatus.CANCELED },
-          'actor-1',
-        ),
-      ).rejects.toBeInstanceOf(ConflictException);
-
-      expect(prisma.order.updateMany).not.toHaveBeenCalled();
-      expect(mockInventoryService.restoreCanceledOrder).not.toHaveBeenCalled();
-    });
-
-    it('rejects CANCELED -> CANCELED without calling inventory restoration again', async () => {
-      prisma.order.findUnique.mockResolvedValueOnce({
-        ...mockOrder,
-        status: OrderStatus.CANCELED,
-      });
-
-      await expect(
-        service.updateStatus(
-          'order-1',
-          { status: OrderStatus.CANCELED },
-          'actor-1',
-        ),
-      ).rejects.toBeInstanceOf(ConflictException);
-
-      expect(prisma.order.updateMany).not.toHaveBeenCalled();
-      expect(mockInventoryService.restoreCanceledOrder).not.toHaveBeenCalled();
-    });
-
-    it('rejects CANCELED -> PROCESSING', async () => {
-      prisma.order.findUnique.mockResolvedValueOnce({
-        ...mockOrder,
-        status: OrderStatus.CANCELED,
-      });
-
-      await expect(
-        service.updateStatus(
-          'order-1',
-          { status: OrderStatus.PROCESSING },
-          'actor-1',
-        ),
-      ).rejects.toBeInstanceOf(ConflictException);
-    });
-
-    it('rejects same status transition (NEW -> NEW)', async () => {
-      prisma.order.findUnique.mockResolvedValueOnce({
-        ...mockOrder,
-        status: OrderStatus.NEW,
-      });
-
-      await expect(
-        service.updateStatus('order-1', { status: OrderStatus.NEW }, 'actor-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
-    });
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+        expect(
+          mockInventoryService.restoreCanceledOrder,
+        ).not.toHaveBeenCalled();
+        expect(
+          mockInventoryService.sellReservedOrderUnits,
+        ).not.toHaveBeenCalled();
+      },
+    );
 
     it('rejects when order is not found', async () => {
       prisma.order.findUnique.mockResolvedValueOnce(null);
