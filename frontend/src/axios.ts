@@ -12,15 +12,16 @@ let failedQueue: Array<{
   reject: (reason?: unknown) => void;
 }> = [];
 
-const processQueue = (
-  error: AxiosError | null,
-  token: string | null = null,
-) => {
+type QueueResult =
+  | { ok: true; token: string }
+  | { ok: false; reason: unknown };
+
+const processQueue = (result: QueueResult) => {
   failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
+    if (result.ok) {
+      prom.resolve(result.token);
     } else {
-      prom.resolve(token);
+      prom.reject(result.reason);
     }
   });
   failedQueue = [];
@@ -80,11 +81,11 @@ axiosApi.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       }
 
-      processQueue(null, newAccessToken);
+      processQueue({ ok: true, token: newAccessToken });
 
       return axiosApi(originalRequest);
-    } catch (refreshError) {
-      processQueue(refreshError as AxiosError, null);
+    } catch (refreshError: unknown) {
+      processQueue({ ok: false, reason: refreshError });
 
       void useAuthStore
         .getState()
