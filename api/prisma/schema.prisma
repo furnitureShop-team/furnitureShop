@@ -131,7 +131,7 @@ model Order {
   comment         String?
 
   totalAmount     Decimal        @db.Decimal(12, 2)
-  deliveryFee     Decimal        @default(0) @db.Decimal(12, 2)
+  deliveryFee     Decimal        @default(0) @db.Decimal(12,
   currency        String         @default("KGS")
 
   createdAt       DateTime       @default(now())

@@ -19,6 +19,7 @@ import { canTransition } from './order-status.policy.js';
 import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
 import { AdminOrderResponseDto } from './dto/admin-order-response.dto.js';
 import { getBusinessDateRange } from './order-date-range.js';
+import { calculateOrderTotal } from './order-totals.js';
 
 @Injectable()
 export class OrdersService {
@@ -73,11 +74,8 @@ export class OrdersService {
         }
       }
 
-      let totalAmount = new Prisma.Decimal(0);
-
       const orderItems = dto.items.map((item) => {
         const product = productsMap.get(item.productId)!;
-        totalAmount = totalAmount.plus(product.price.mul(item.quantity));
 
         return {
           productId: product.id,
@@ -87,6 +85,10 @@ export class OrdersService {
           quantity: item.quantity,
         };
       });
+
+      const deliveryFee = new Prisma.Decimal(0);
+
+      const totalAmount = calculateOrderTotal(orderItems, deliveryFee);
 
       const order = await tx.order.create({
         data: {
@@ -99,6 +101,7 @@ export class OrdersService {
           deliveryAddress: dto.deliveryAddress,
           comment: dto.comment,
           totalAmount,
+          deliveryFee,
           items: {
             create: orderItems,
           },

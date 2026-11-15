@@ -283,33 +283,47 @@ export class ProductsService {
     });
   }
 
-  async addImage(productId: string, url: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-    });
-
-    if (!product) {
-      throw new ResourceNotFoundException('Product', productId);
-    }
-
-    const images = await this.prisma.productImage.findMany({
-      where: { productId },
-      orderBy: { sortOrder: 'asc' },
-    });
-
-    const maxSortOrder = images.reduce(
-      (max, image) => Math.max(max, image.sortOrder),
-      -1,
+  private async lockProductForImages(
+    tx: Prisma.TransactionClient,
+    productId: string,
+  ): Promise<void> {
+    const products = await tx.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+      SELECT "id"
+      FROM "Product"
+      WHERE "id" = ${productId}
+      FOR UPDATE
+    `,
     );
 
-    return this.prisma.productImage.create({
-      data: {
-        productId,
-        url,
-        isMain: images.length === 0,
-        sortOrder: maxSortOrder + 1,
-        type: 'IMAGE',
-      },
+    if (products.length === 0) {
+      throw new ResourceNotFoundException('Product', productId);
+    }
+  }
+
+  async addImage(productId: string, url: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProductForImages(tx, productId);
+
+      const images = await tx.productImage.findMany({
+        where: { productId },
+        orderBy: { sortOrder: 'asc' },
+      });
+
+      const maxSortOrder = images.reduce(
+        (max, image) => Math.max(max, image.sortOrder),
+        -1,
+      );
+
+      return tx.productImage.create({
+        data: {
+          productId,
+          url,
+          isMain: images.length === 0,
+          sortOrder: maxSortOrder + 1,
+          type: 'IMAGE',
+        },
+      });
     });
   }
 
@@ -318,94 +332,86 @@ export class ProductsService {
     imageId: string,
     dto: UpdateProductImageDto,
   ) {
-    const image = await this.prisma.productImage.findFirst({
-      where: {
-        id: imageId,
-        productId,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProductForImages(tx, productId);
 
-    if (!image) {
-      throw new ResourceNotFoundException('Product image', imageId);
-    }
+      const image = await tx.productImage.findFirst({
+        where: {
+          id: imageId,
+          productId,
+        },
+      });
 
-    if (dto.isMain === true) {
-      return this.prisma.$transaction(async (db) => {
-        await db.productImage.updateMany({
+      if (!image) {
+        throw new ResourceNotFoundException('Product image', imageId);
+      }
+
+      if (dto.isMain === false && image.isMain) {
+        throw new BadRequestException(
+          'Cannot unset the main image without selecting a replacement',
+        );
+      }
+
+      if (dto.isMain === true) {
+        await tx.productImage.updateMany({
           where: {
             productId,
-            id: {
-              not: imageId,
-            },
+            isMain: true,
+            id: { not: imageId },
           },
           data: {
             isMain: false,
           },
         });
+      }
 
-        return db.productImage.update({
-          where: { id: imageId },
-          data: {
-            alt: dto.alt,
-            isMain: true,
-            sortOrder: dto.sortOrder,
-          },
-        });
+      return tx.productImage.update({
+        where: { id: imageId },
+        data: {
+          alt: dto.alt,
+          sortOrder: dto.sortOrder,
+          ...(dto.isMain !== undefined ? { isMain: dto.isMain } : {}),
+        },
       });
-    }
-
-    return this.prisma.productImage.update({
-      where: { id: imageId },
-      data: {
-        alt: dto.alt,
-        isMain: dto.isMain,
-        sortOrder: dto.sortOrder,
-      },
     });
   }
 
   async removeImage(productId: string, imageId: string) {
-    const image = await this.prisma.productImage.findFirst({
-      where: {
-        id: imageId,
-        productId,
-      },
-    });
+    const removedImage = await this.prisma.$transaction(async (tx) => {
+      await this.lockProductForImages(tx, productId);
 
-    if (!image) {
-      throw new ResourceNotFoundException('Product image', imageId);
-    }
+      const image = await tx.productImage.findFirst({
+        where: {
+          id: imageId,
+          productId,
+        },
+      });
 
-    await this.prisma.$transaction(async (db) => {
-      await db.productImage.delete({
+      if (!image) {
+        throw new ResourceNotFoundException('Product image', imageId);
+      }
+
+      await tx.productImage.delete({
         where: { id: imageId },
       });
 
       if (image.isMain) {
-        const nextImage = await db.productImage.findFirst({
+        const nextImage = await tx.productImage.findFirst({
           where: { productId },
-          orderBy: [
-            {
-              sortOrder: 'asc',
-            },
-            {
-              createdAt: 'asc',
-            },
-          ],
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
         });
 
         if (nextImage) {
-          await db.productImage.update({
+          await tx.productImage.update({
             where: { id: nextImage.id },
-            data: {
-              isMain: true,
-            },
+            data: { isMain: true },
           });
         }
       }
+      return image;
     });
 
-    await this.removeLocalImageFile(image.url);
+    await this.removeLocalImageFile(removedImage.url);
   }
 
   private async removeLocalImageFile(url: string) {
