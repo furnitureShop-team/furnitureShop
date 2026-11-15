@@ -357,4 +357,38 @@ describe('OrdersService warehouse inventory integration', () => {
       } as any),
     ).rejects.toThrow();
   });
+
+  describe('InventoryService.restoreCanceledOrder idempotency (Task-140 [B-14])', () => {
+    it('does not increment stock or create duplicate units when order release movement already exists', async () => {
+      const realInventory = new InventoryService({} as PrismaService);
+      const localTx: any = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        stockMovement: {
+          findFirst: vi.fn().mockResolvedValue({ id: 'movement-1' }),
+          createMany: vi.fn(),
+        },
+        product: {
+          findUnique: vi.fn(),
+          update: vi.fn(),
+        },
+        productUnit: {
+          findMany: vi.fn(),
+          updateMany: vi.fn(),
+          createMany: vi.fn(),
+        },
+      };
+
+      await realInventory.restoreCanceledOrder(
+        localTx,
+        'order-1',
+        [{ productId: 'product-1', quantity: 2 }],
+        'manager-1',
+      );
+
+      expect(localTx.stockMovement.findFirst).toHaveBeenCalledOnce();
+      expect(localTx.product.update).not.toHaveBeenCalled();
+      expect(localTx.productUnit.createMany).not.toHaveBeenCalled();
+      expect(localTx.stockMovement.createMany).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -53,6 +53,7 @@ describe('OrdersService', () => {
     vi.clearAllMocks();
 
     prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       $transaction: vi.fn(),
       order: {
         findUnique: vi.fn(),
@@ -490,6 +491,42 @@ describe('OrdersService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
 
       expect(prisma.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects DELIVERED -> CANCELED without calling inventory restoration', async () => {
+      prisma.order.findUnique.mockResolvedValueOnce({
+        ...mockOrder,
+        status: OrderStatus.DELIVERED,
+      });
+
+      await expect(
+        service.updateStatus(
+          'order-1',
+          { status: OrderStatus.CANCELED },
+          'actor-1',
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(mockInventoryService.restoreCanceledOrder).not.toHaveBeenCalled();
+    });
+
+    it('rejects CANCELED -> CANCELED without calling inventory restoration again', async () => {
+      prisma.order.findUnique.mockResolvedValueOnce({
+        ...mockOrder,
+        status: OrderStatus.CANCELED,
+      });
+
+      await expect(
+        service.updateStatus(
+          'order-1',
+          { status: OrderStatus.CANCELED },
+          'actor-1',
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(mockInventoryService.restoreCanceledOrder).not.toHaveBeenCalled();
     });
 
     it('rejects CANCELED -> PROCESSING', async () => {
