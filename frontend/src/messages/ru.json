@@ -72,7 +72,8 @@
   "ProductCard": {
     "newBadge": "NEW",
     "addToCart": "В корзину",
-    "defaultCategory": "Мебель"
+    "defaultCategory": "Мебель",
+    "addToCartError": "Не удалось добавить товар в корзину"
   },
   "ProductDetails": {
     "home": "Главная",
@@ -94,7 +95,8 @@
     "material": "Материал",
     "assemblyRequired": "Требуется сборка",
     "yes": "Да",
-    "no": "Нет"
+    "no": "Нет",
+    "addToCartError": "Не удалось добавить товар в корзину"
   },
   "Cart": {
     "emptyTitle": "Ваша корзина пуста",
@@ -695,6 +697,23 @@
     "edit": "Изменить",
     "disable": "Отключить",
     "enable": "Включить",
-    "delete": "Удалить"
+    "delete": "Удалить",
+    "imageRequired": "Изображение баннера обязательно.",
+    "notFound": "Баннер не найден.",
+    "dateRangeInvalid": "Дата окончания должна быть позже даты начала.",
+    "invalidImageFormat": "Допустимы изображения JPEG, PNG, WebP и AVIF.",
+    "imageTooLarge": "Размер изображения должен быть меньше 5 МБ.",
+    "imageLabel": "Изображение баннера",
+    "imageHelp": "JPEG, PNG, WebP или AVIF. Максимальный размер: 5 МБ.",
+    "imagePreview": "Предпросмотр изображения",
+    "fileSize": "Размер: {size} МБ",
+    "removeSelectedImage": "Удалить выбранное изображение",
+    "currentImage": "Текущее изображение",
+    "bannerPreviewAlt": "Предпросмотр баннера",
+    "currentBannerAlt": "Текущий баннер",
+    "startDate": "Дата и время начала",
+    "startDateHelp": "Оставьте пустым, чтобы показывать баннер сразу.",
+    "endDate": "Дата и время окончания",
+    "endDateHelp": "Оставьте пустым, чтобы не задавать срок окончания."
   }
 }
