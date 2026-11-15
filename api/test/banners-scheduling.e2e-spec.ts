@@ -1,8 +1,20 @@
-import { ExecutionContext, INestApplication, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  INestApplication,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma, Role } from '@prisma/client';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { BannersModule } from '../src/banners/banners.module.js';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
 import { configureApp } from '../src/configure-app.js';
@@ -422,7 +434,6 @@ describe('Banner scheduling HTTP API', () => {
   it('denies anonymous access to admin banners', async () => {
     await request(app.getHttpServer()).get('/banners/admin').expect(401);
   });
-
 
   it('updates schedule and image in one multipart request', async () => {
     let uploadedPath: string | undefined;

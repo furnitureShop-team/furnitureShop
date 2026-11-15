@@ -4,7 +4,7 @@ import { ProductCard } from '@/components/ProductCard';
 import Banner from '@/widgets/Banner/Banner';
 import CategorySection from '@/widgets/CategorySection/CategorySection';
 import NewArrivals from '@/widgets/NewArrivals/NewArrivals';
-import { getProducts, getCategories, getActiveBanners } from '@/lib/api';
+import { getProducts, getCategories, getActiveBanners } from '@/lib/serverApi.ts';
 import Image from 'next/image';
 
 export default async function Home() {

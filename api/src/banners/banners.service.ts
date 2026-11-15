@@ -6,7 +6,6 @@ import { UpdateBannerDto } from './dto/update-banner.dto.js';
 import { deleteStoredBannerImage } from './banner-image-storage.js';
 import { Prisma } from '@prisma/client';
 
-
 function isBannerPeriodConstraintError(error: unknown): boolean {
   const isKnownConstraintError =
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -179,7 +178,8 @@ export class BannersService {
                 ? new Date(dto.endsAt)
                 : null,
         },
-      }).catch((error: unknown) => {
+      })
+      .catch((error: unknown) => {
         if (isBannerPeriodConstraintError(error)) {
           throw new BadRequestException('endsAt must be later than startsAt');
         }

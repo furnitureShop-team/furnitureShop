@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getCategories } from '@/lib/api';
+import { getCategories } from '@/lib/serverApi.ts';
 
 export const PopularCategories = async () => {
   const categories = await getCategories();

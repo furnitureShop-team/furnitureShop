@@ -1,5 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { ProductsService } from './products.service.js';
+import { FindProductsDto } from './dto/find-products.dto.js';
 import { adminProductSelect } from './admin-product.select.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +35,18 @@ describe('ProductsService inventory managed stock', () => {
   });
 });
 
-describe('ProductsService sale filter', () => {
+describe('ProductsService public boolean filters', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    forbidNonWhitelisted: true,
+  });
+
+  const parseQuery = (
+    query: Record<string, unknown>,
+  ): Promise<FindProductsDto> =>
+    pipe.transform(query, { type: 'query', metatype: FindProductsDto });
+
   const createService = () => {
     const transactionClient = {
       category: {
@@ -80,19 +92,47 @@ describe('ProductsService sale filter', () => {
     },
   );
 
-  it('does not add a sale filter for an empty query', async () => {
-    const { service, findMany } = createService();
+  it.each([
+    ['new', '1', { isNew: true }],
+    ['new', 'true', { isNew: true }],
+    ['new', '0', { isNew: false }],
+    ['new', 'false', { isNew: false }],
+    ['hit', '1', { isHit: true }],
+    ['hit', 'true', { isHit: true }],
+    ['hit', '0', { isHit: false }],
+    ['hit', 'false', { isHit: false }],
+  ] as const)(
+    'applies %s=%s to both Prisma queries',
+    async (parameter, value, filter) => {
+      const { service, findMany, count } = createService();
+      const query = await parseQuery({ [parameter]: value });
+      const where = { isActive: true, ...filter };
 
-    await service.findAll({});
+      await service.findAll(query);
 
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          isActive: true,
-        },
-      }),
-    );
+      expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+      expect(count).toHaveBeenCalledWith({ where });
+    },
+  );
+
+  it('uses only the active-product filter when flags are omitted', async () => {
+    const { service, findMany, count } = createService();
+    const where = { isActive: true };
+
+    await service.findAll(await parseQuery({}));
+
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(count).toHaveBeenCalledWith({ where });
   });
+
+  it.each(['new', 'hit'] as const)(
+    'rejects an invalid %s filter',
+    async (parameter) => {
+      await expect(parseQuery({ [parameter]: 'yes' })).rejects.toMatchObject({
+        status: 400,
+      });
+    },
+  );
 
   it('does not add a sale filter when called without arguments', async () => {
     const { service, findMany } = createService();

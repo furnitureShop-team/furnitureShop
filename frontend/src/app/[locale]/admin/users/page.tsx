@@ -652,7 +652,7 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-4 py-4 text-sm text-gray-900">
                           {entry.actor.displayName || entry.actor.username}
-                          <span className="mt-0.5 block text-xs text-gray-500">
+                          <span className="mb-0 block text-xs text-gray-500">
                             {entry.actor.email}
                           </span>
                         </td>

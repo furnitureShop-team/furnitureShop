@@ -15,8 +15,6 @@ export interface Warehouse {
 export interface WarehouseProduct {
   id: string;
   name: string;
-  slug: string;
-  stock: number;
 }
 
 export interface InventoryUnit {
@@ -34,7 +32,6 @@ export interface StockMovement {
   note: string | null;
   createdAt: string;
   productUnit: {
-    barcode: string;
     product: { name: string };
   };
   actor: { username: string; displayName: string | null } | null;
@@ -52,6 +49,8 @@ export interface InventoryPage<T> {
 
 export interface UnitFilters {
   search?: string;
+  productId?: string;
+  warehouseId?: string;
   status?: UnitStatus;
   dateFrom?: string;
   dateTo?: string;
@@ -72,35 +71,15 @@ export const getWarehouses = async () => {
 };
 
 export const getWarehouseProducts = async () => {
-  const pageSize = 100;
-  const firstPageResponse = await axiosApi.get<InventoryPage<WarehouseProduct>>(
-    '/products',
-    { params: { page: 1, limit: pageSize } },
+  const response = await axiosApi.get<WarehouseProduct[]>(
+    '/inventory/products',
   );
-  const firstPage = firstPageResponse.data;
 
-  if (!Array.isArray(firstPage.data)) {
-    throw new Error('GET /products returned an invalid paginated response');
+  if (!Array.isArray(response.data)) {
+    throw new Error('GET /inventory/products returned an invalid response');
   }
 
-  const remainingPages = await Promise.all(
-    Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-      axiosApi.get<InventoryPage<WarehouseProduct>>('/products', {
-        params: { page: index + 2, limit: pageSize },
-      }),
-    ),
-  );
-
-  return [
-    ...firstPage.data,
-    ...remainingPages.flatMap(({ data }) => {
-      if (!Array.isArray(data.data)) {
-        throw new Error('GET /products returned an invalid paginated response');
-      }
-
-      return data.data;
-    }),
-  ];
+  return response.data;
 };
 
 export const getInventoryUnits = async (
@@ -132,41 +111,44 @@ export const receiveInventory = async (payload: {
   warehouseId: string;
   quantity: number;
   note?: string;
-  barcodes: string[];
 }) => {
   const response = await axiosApi.post<{
     received: number;
-    units: Array<{ id: string; barcode: string }>;
   }>('/inventory/receive', payload);
   return response.data;
 };
 
-export const scanInventoryUnit = async (barcode: string) => {
-  const response = await axiosApi.get<InventoryUnit>(
-    `/inventory/scan/${encodeURIComponent(barcode)}`,
-  );
-  return response.data;
-};
-
-export const getInventoryLabel = async (barcode: string) => {
-  const response = await axiosApi.get<{
-    format: 'CODE128';
-    value: string;
-    productName: string;
-    warehouseName: string;
-  }>(`/inventory/units/${encodeURIComponent(barcode)}/label`);
-  return response.data;
-};
-
 export const transferInventoryUnits = async (payload: {
-  barcodes: string[];
+  productId: string;
+  sourceWarehouseId: string;
+  quantity: number;
   destinationWarehouseId: string;
   note?: string;
 }) => {
+  const limit = 100;
+  const pageCount = Math.ceil(payload.quantity / limit);
+  const pages = await Promise.all(
+    Array.from({ length: pageCount }, (_, index) =>
+      getInventoryUnits(index + 1, limit, {
+        productId: payload.productId,
+        warehouseId: payload.sourceWarehouseId,
+        status: 'IN_STOCK',
+      }),
+    ),
+  );
+  const units = pages.flatMap((page) => page.data);
+  if (units.length < payload.quantity) {
+    throw new Error('INSUFFICIENT_STOCK');
+  }
+
   const response = await axiosApi.post<{
     transferred: number;
     destinationWarehouse: Warehouse;
-  }>('/inventory/transfers', payload);
+  }>('/inventory/transfers', {
+    barcodes: units.slice(0, payload.quantity).map((unit) => unit.barcode),
+    destinationWarehouseId: payload.destinationWarehouseId,
+    ...(payload.note && { note: payload.note }),
+  });
   return response.data;
 };
 

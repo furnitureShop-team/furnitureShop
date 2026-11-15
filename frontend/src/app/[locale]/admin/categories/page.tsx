@@ -1,5 +1,6 @@
 'use client';
 
+import axios from 'axios';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import {
   type AdminCategory,
@@ -10,7 +11,9 @@ import {
   updateAdminCategory,
 } from '@/lib/adminCategoriesApi';
 import { useTranslations } from 'next-intl';
+import { getAdminCategoryParentOptions } from '@/lib/adminCategoryParents';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
+import { getAdminCategoryMutationErrorMessage } from '@/lib/adminCategoryMutationError';
 
 interface CategoryRowProps {
   category: AdminCategory;
@@ -213,11 +216,25 @@ export default function AdminCategoriesPage() {
 
       setCategories(updatedCategories);
     } catch (requestError) {
-      console.error('Failed to save category:', requestError);
+      if (
+        !axios.isAxiosError(requestError) ||
+        !requestError.response ||
+        requestError.response.status >= 500
+      ) {
+        console.error('Failed to save category:', requestError);
+      }
 
       setSuccess('');
       setError(
-        getCatalogMutationErrorMessage(requestError, accessT, t('saveError')),
+        getCatalogMutationErrorMessage(
+          requestError,
+          accessT,
+          getAdminCategoryMutationErrorMessage(
+            requestError,
+            t(editingCategoryId ? 'updateError' : 'createError'),
+            (slug) => t('slugConflict', { slug }),
+          ),
+        ),
       );
     } finally {
       setIsSubmitting(false);
@@ -226,6 +243,10 @@ export default function AdminCategoriesPage() {
 
   const rootCategories = categories.filter(
     (category) => category.parentId === null,
+  );
+  const parentOptions = getAdminCategoryParentOptions(
+    categories,
+    editingCategoryId,
   );
 
   if (isLoading) {
@@ -330,9 +351,9 @@ export default function AdminCategoriesPage() {
             >
               <option value="">{t('noParent')}</option>
 
-              {rootCategories.map((category) => (
+              {parentOptions.map(({ category, level }) => (
                 <option key={category.id} value={category.id}>
-                  {category.name}
+                  {`${'— '.repeat(level)}${category.name}`}
                 </option>
               ))}
             </select>

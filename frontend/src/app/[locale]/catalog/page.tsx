@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
-import { getProductsPage } from '@/lib/api';
+import { getProductsPage } from '@/lib/serverApi.ts';
 import type { ProductPage } from '@/types/product';
 
 interface CatalogPageProps {

@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { cache } from 'react';
 import type { Product, ProductPage } from '@/types/product';
 import type { Category } from '@/types/category';

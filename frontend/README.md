@@ -46,7 +46,7 @@
 - `src/i18n/` — Языки.
 - `routing.ts`, `request.ts`, `navigation.ts`.
 - `src/messages/` — ru.json, ky.json, en.json.
-- `src/lib/api.ts` — Запросы к API.
+- `src/lib/serverApi.ts` — Запросы к API.
 - `src/lib/format.ts` — usePriceFormatter.
 - `src/types/` — product, category, banner.
 - `src/axios.ts` — HTTP-клиент.
@@ -67,7 +67,7 @@
 - Иначе при переключении языка будет ошибка `MISSING_MESSAGE`.
 - Для навигации — `Link` из `@/i18n/navigation` (сохраняет язык).
 
-**API (`src/lib/api.ts`):**
+**API (`src/lib/serverApi.ts`):**
 - `getProducts(filters?)` — принимает `sale`, `new`, `hit`, `category`.
 - `getProductById(id)`.
 - `getCategories()`.

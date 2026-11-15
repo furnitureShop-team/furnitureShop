@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { Header } from '@/widgets/Header/Header';
 import { Footer } from '@/widgets/Footer/Footer';
+import { StorefrontThemeProvider } from '@/providers/StorefrontThemeProvider';
 
 interface SiteLayoutProps {
   children: React.ReactNode;
@@ -19,15 +20,20 @@ export default function SiteLayout({ children }: SiteLayoutProps) {
     return children;
   }
 
+  const isWarehouseRedirect =
+    segments.length === 2 && segments[1] === 'warehouse';
+
   return (
-    <>
-      <Header />
+    <StorefrontThemeProvider>
+      <div className={isWarehouseRedirect ? undefined : 'storefront'}>
+        <Header />
 
-      <main id="main-content" className="flex-grow">
-        {children}
-      </main>
+        <main id="main-content" className="flex-grow">
+          {children}
+        </main>
 
-      <Footer />
-    </>
+        <Footer />
+      </div>
+    </StorefrontThemeProvider>
   );
 }
