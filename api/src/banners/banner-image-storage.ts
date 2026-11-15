@@ -9,25 +9,24 @@ const bannerPathPattern =
 
 export async function deleteStoredBannerImage(
   imageUrl: string | null | undefined,
-  _requestOrigin?: string,
+  trustedOrigin?: string,
 ): Promise<void> {
-  if (!imageUrl) return;
-
-  const trustedBaseUrl = process.env.PUBLIC_API_URL;
-
-  if (!trustedBaseUrl) {
-    return;
-  }
-
-  if (!trustedBaseUrl) return;
+  if (!imageUrl || !trustedOrigin) return;
 
   let filename: string | undefined;
 
   try {
     const image = new URL(imageUrl);
-    const trusted = new URL(trustedBaseUrl);
+    const trusted = new URL(trustedOrigin);
 
-    if (image.origin !== trusted.origin) {
+    if (
+      !['http:', 'https:'].includes(trusted.protocol) ||
+      image.origin !== trusted.origin ||
+      image.username ||
+      image.password ||
+      image.search ||
+      image.hash
+    ) {
       return;
     }
 

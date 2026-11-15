@@ -5,8 +5,6 @@ import { configureApp } from './configure-app.js';
 import helmet from 'helmet';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { existsSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
 import { getCorsOrigins } from './cors/cors.config.js';
 
 export function parseTrustProxy(
@@ -30,36 +28,9 @@ export function parseTrustProxy(
 }
 
 async function bootstrap() {
-  if (existsSync('.env')) loadEnvFile('.env');
-
-  const publicApiUrl = process.env.PUBLIC_API_URL;
-
-  if (!publicApiUrl) {
-    throw new Error('PUBLIC_API_URL must be configured');
-  }
-
-  let parsedUrl: URL;
-
-  try {
-    parsedUrl = new URL(publicApiUrl);
-  } catch {
-    throw new Error('PUBLIC_API_URL must be a valid HTTP(S) URL');
-  }
-
-  if (
-    !['http:', 'https:'].includes(parsedUrl.protocol) ||
-    parsedUrl.pathname !== '/' ||
-    parsedUrl.search ||
-    parsedUrl.hash ||
-    parsedUrl.username ||
-    parsedUrl.password
-  ) {
-    throw new Error('PUBLIC_API_URL must be an HTTP(S) origin without a path');
-  }
+  const app = await NestFactory.create <NestExpressApplication>(AppModule);
 
   const corsOrigins = getCorsOrigins();
-
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
   app.set('trust proxy', trustProxy);
@@ -86,6 +57,7 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
+
   Logger.log(`Application is running on port ${port}`, 'Bootstrap');
 }
 

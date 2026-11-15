@@ -224,7 +224,7 @@ export class BannersService {
 
   private async removeUnusedImage(
     oldImage: string | null | undefined,
-    requestOrigin?: string,
+    trustedOrigin?: string,
   ): Promise<void> {
     if (!oldImage) {
       return;
@@ -238,7 +238,7 @@ export class BannersService {
       });
 
       if (references === 0) {
-        await deleteStoredBannerImage(oldImage, requestOrigin);
+        await deleteStoredBannerImage(oldImage, trustedOrigin);
       }
     } catch (error) {
       this.logger.warn(

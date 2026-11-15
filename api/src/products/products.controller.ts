@@ -14,7 +14,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -24,12 +23,12 @@ import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { Role } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
+import { ConfigService } from '@nestjs/config';
 
 interface UploadedImageFile {
   originalname: string;
@@ -40,7 +39,10 @@ interface UploadedImageFile {
 
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Get()
   findAll(@Query() query: FindProductsDto) {
@@ -86,7 +88,6 @@ export class ProductsController {
   async uploadImage(
     @Param('id') id: string,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Req() request: Request,
   ) {
     if (!file) {
       throw new BadRequestException('Image file is required');
@@ -124,9 +125,7 @@ export class ProductsController {
 
     await writeFile(filePath, file.buffer);
 
-    const baseUrl =
-      process.env.PUBLIC_API_URL ||
-      `${request.protocol}://${request.get('host')}`;
+    const baseUrl = this.configService.getOrThrow<string>('PUBLIC_API_URL');
 
     const url = `${baseUrl}/static/uploads/products/${filename}`;
 
@@ -135,9 +134,7 @@ export class ProductsController {
     } catch (error) {
       try {
         await unlink(filePath);
-      } catch {
-        // Файл мог быть удалён ранее.
-      }
+      } catch {}
 
       throw error;
     }

@@ -10,10 +10,8 @@ import {
   Post,
   UseGuards,
   BadRequestException,
-  Req,
   UploadedFile,
   UseInterceptors,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { BannersService } from './banners.service.js';
@@ -23,10 +21,10 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ConfigService } from '@nestjs/config';
 
 interface UploadedImageFile {
   originalname: string;
@@ -37,7 +35,10 @@ interface UploadedImageFile {
 
 @Controller('banners')
 export class BannersController {
-  constructor(private readonly bannersService: BannersService) {}
+  constructor(
+    private readonly bannersService: BannersService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Get()
   findActive() {
@@ -135,7 +136,6 @@ export class BannersController {
   async uploadImage(
     @Param('id') id: string,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Req() request: Request,
   ) {
     if (!file) {
       throw new BadRequestException('Image file is required');
@@ -180,7 +180,7 @@ export class BannersController {
       return await this.bannersService.updateImage(
         id,
         url,
-        `${request.protocol}://${request.get('host')}`,
+        this.getPublicApiUrl(),
       );
     } catch (error) {
       try {
@@ -205,9 +205,8 @@ export class BannersController {
     @Param('id') id: string,
     @Body() dto: UpdateBannerDto,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Req() request: Request,
   ) {
-    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+    const requestOrigin = this.getPublicApiUrl();
 
     if (!file) {
       return this.bannersService.update(id, dto, undefined, requestOrigin);
@@ -267,31 +266,11 @@ export class BannersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string, @Req() request: Request) {
-    const requestOrigin = `${request.protocol}://${request.get('host')}`;
-
-    return this.bannersService.remove(id, requestOrigin);
+  remove(@Param('id') id: string) {
+    return this.bannersService.remove(id, this.getPublicApiUrl());
   }
 
   private getPublicApiUrl(): string {
-    const configuredUrl = process.env.PUBLIC_API_URL;
-
-    if (!configuredUrl) {
-      throw new InternalServerErrorException(
-        'PUBLIC_API_URL is not configured',
-      );
-    }
-
-    try {
-      const url = new URL(configuredUrl);
-
-      if (!['http:', 'https:'].includes(url.protocol)) {
-        throw new Error('Invalid protocol');
-      }
-
-      return url.origin;
-    } catch {
-      throw new InternalServerErrorException('PUBLIC_API_URL is invalid');
-    }
+    return this.configService.getOrThrow<string>('PUBLIC_API_URL');
   }
 }
