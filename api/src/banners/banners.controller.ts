@@ -27,6 +27,7 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 interface UploadedImageFile {
   originalname: string;
@@ -92,12 +93,7 @@ export class BannersController {
 
     const baseUrl = this.getPublicApiUrl();
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'banners',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
     await mkdir(uploadsDirectory, {
       recursive: true,
@@ -158,12 +154,7 @@ export class BannersController {
 
     const baseUrl = this.getPublicApiUrl();
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'banners',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
     await mkdir(uploadsDirectory, {
       recursive: true,
@@ -236,12 +227,7 @@ export class BannersController {
 
     const baseUrl = this.getPublicApiUrl();
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'banners',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
     await mkdir(uploadsDirectory, {
       recursive: true,

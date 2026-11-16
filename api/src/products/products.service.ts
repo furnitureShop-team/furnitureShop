@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { unlink } from 'node:fs/promises';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FindProductsDto } from './dto/find-products.dto.js';
@@ -16,6 +16,7 @@ import {
   createPaginatedResult,
   getPaginationArgs,
 } from '../common/utils/pagination.util.js';
+import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 @Injectable()
 export class ProductsService {
@@ -423,13 +424,7 @@ export class ProductsService {
       return;
     }
 
-    const filePath = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'products',
-      filename,
-    );
+    const filePath = resolvePublicAssetPath('uploads', 'products', filename);
 
     try {
       await unlink(filePath);
