@@ -9,6 +9,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['test/admin-user-role.test.tsx'],
+    include: [
+      'test/admin-user-role.test.tsx',
+      'test/warehouse-dashboard.test.tsx',
+    ],
   },
 });

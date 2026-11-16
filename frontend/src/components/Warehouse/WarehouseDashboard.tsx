@@ -94,32 +94,11 @@ export default function WarehouseDashboard({
   const [destinationWarehouseId, setDestinationWarehouseId] = useState('');
   const [transferNote, setTransferNote] = useState('');
 
-  const primaryWarehouseId =
-    warehouses.find((item) => item.isPrimary)?.id ?? warehouses[0]?.id ?? '';
-  const selectedWarehouseId = warehouses.some((item) => item.id === warehouseId)
-    ? warehouseId
-    : primaryWarehouseId;
-  const selectedSourceWarehouseId = warehouses.some(
-    (item) => item.id === sourceWarehouseId,
-  )
-    ? sourceWarehouseId
-    : primaryWarehouseId;
-  const selectedDestinationWarehouseId = warehouses.some(
-    (item) =>
-      item.id === destinationWarehouseId &&
-      item.id !== selectedSourceWarehouseId,
-  )
-    ? destinationWarehouseId
-    : (warehouses.find((item) => item.id !== selectedSourceWarehouseId)?.id ??
-      '');
-  const selectedProductId = products.some((item) => item.id === productId)
-    ? productId
-    : (products[0]?.id ?? '');
-  const selectedTransferProductId = products.some(
-    (item) => item.id === transferProductId,
-  )
-    ? transferProductId
-    : (products[0]?.id ?? '');
+  const selectedWarehouseId = warehouseId;
+  const selectedSourceWarehouseId = sourceWarehouseId;
+  const selectedDestinationWarehouseId = destinationWarehouseId;
+  const selectedProductId = productId;
+  const selectedTransferProductId = transferProductId;
   const isLoading = loadedSection !== section;
 
   const loadSectionData = useCallback(
@@ -164,24 +143,78 @@ export default function WarehouseDashboard({
     [section],
   );
 
-  const applySectionData = useCallback((data: WarehouseSectionData) => {
-    if (data.section === 'receive') {
-      setWarehouses(data.warehouses);
-      setProducts(data.products);
-      return;
-    }
+  const applySectionData = useCallback(
+    (
+      data: WarehouseSectionData,
+      initializeSelections = false,
+      currentSourceWarehouseId = '',
+    ) => {
+      if (data.section === 'receive') {
+        const primaryWarehouseId =
+          data.warehouses.find((item) => item.isPrimary)?.id ??
+          data.warehouses[0]?.id ??
+          '';
+        const nextSourceWarehouseId = data.warehouses.some(
+          (item) => item.id === currentSourceWarehouseId,
+        )
+          ? currentSourceWarehouseId
+          : initializeSelections
+            ? primaryWarehouseId
+            : '';
 
-    if (data.section === 'units') {
-      setUnits(data.units.data);
-      setInventoryPage(data.units.page);
-      setInventoryTotal(data.units.total);
-      return;
-    }
+        setWarehouses(data.warehouses);
+        setProducts(data.products);
+        setProductId((current) =>
+          data.products.some((item) => item.id === current)
+            ? current
+            : initializeSelections
+              ? (data.products[0]?.id ?? '')
+              : '',
+        );
+        setTransferProductId((current) =>
+          data.products.some((item) => item.id === current)
+            ? current
+            : initializeSelections
+              ? (data.products[0]?.id ?? '')
+              : '',
+        );
+        setWarehouseId((current) =>
+          data.warehouses.some((item) => item.id === current)
+            ? current
+            : initializeSelections
+              ? primaryWarehouseId
+              : '',
+        );
+        setSourceWarehouseId(nextSourceWarehouseId);
+        setDestinationWarehouseId((current) => {
+          const currentDestinationIsValid = data.warehouses.some(
+            (item) => item.id === current && item.id !== nextSourceWarehouseId,
+          );
 
-    setMovements(data.movements.data);
-    setMovementPage(data.movements.page);
-    setMovementTotal(data.movements.total);
-  }, []);
+          if (currentDestinationIsValid) return current;
+          if (!initializeSelections) return '';
+
+          return (
+            data.warehouses.find((item) => item.id !== nextSourceWarehouseId)
+              ?.id ?? ''
+          );
+        });
+        return;
+      }
+
+      if (data.section === 'units') {
+        setUnits(data.units.data);
+        setInventoryPage(data.units.page);
+        setInventoryTotal(data.units.total);
+        return;
+      }
+
+      setMovements(data.movements.data);
+      setMovementPage(data.movements.page);
+      setMovementTotal(data.movements.total);
+    },
+    [],
+  );
 
   const refreshData = useCallback(
     async (
@@ -197,10 +230,26 @@ export default function WarehouseDashboard({
           requestedUnitFilters,
           requestedMovementFilters,
         ),
+        false,
+        sourceWarehouseId,
       );
     },
-    [applySectionData, loadSectionData],
+    [applySectionData, loadSectionData, sourceWarehouseId],
   );
+
+  const handleRefresh = async () => {
+    try {
+      await refreshData(
+        inventoryPage,
+        movementPage,
+        unitFilters,
+        movementFilters,
+      );
+      setError(null);
+    } catch {
+      setError(t('loadError'));
+    }
+  };
 
   const refreshAfterMutation = async (
     requestedInventoryPage: number,
@@ -227,7 +276,7 @@ export default function WarehouseDashboard({
       .then((data) => {
         if (cancelled) return;
         setError(null);
-        applySectionData(data);
+        applySectionData(data, true);
       })
       .catch(() => {
         if (!cancelled) setError(t('loadError'));
@@ -464,14 +513,7 @@ export default function WarehouseDashboard({
         </div>
         <button
           type="button"
-          onClick={() =>
-            void refreshData(
-              inventoryPage,
-              movementPage,
-              unitFilters,
-              movementFilters,
-            ).catch(() => setError(t('loadError')))
-          }
+          onClick={() => void handleRefresh()}
           className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto"
         >
           {t('refresh')}
@@ -582,7 +624,9 @@ export default function WarehouseDashboard({
                 />
               </label>
               <button
-                disabled={isSaving || !products.length || !warehouses.length}
+                disabled={
+                  isSaving || !selectedProductId || !selectedWarehouseId
+                }
                 className={`${buttonClassName} w-full sm:col-span-2 sm:w-auto sm:justify-self-end`}
               >
                 {isSaving ? t('saving') : t('receive')}
@@ -669,7 +713,13 @@ export default function WarehouseDashboard({
                 />
               </label>
               <button
-                disabled={isSaving || warehouses.length < 2 || !products.length}
+                disabled={
+                  isSaving ||
+                  !selectedTransferProductId ||
+                  !selectedSourceWarehouseId ||
+                  !selectedDestinationWarehouseId ||
+                  warehouses.length < 2
+                }
                 className={`${buttonClassName} w-full sm:col-span-2 sm:w-auto sm:justify-self-end`}
               >
                 {isSaving ? t('saving') : t('transfer')}
