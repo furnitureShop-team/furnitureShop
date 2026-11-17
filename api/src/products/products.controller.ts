@@ -28,6 +28,7 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
 
@@ -107,12 +108,7 @@ export class ProductsController {
       );
     }
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'products',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'products');
 
     await mkdir(uploadsDirectory, {
       recursive: true,

@@ -3,6 +3,7 @@ import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredBannerImage } from './banner-image-storage.js';
+import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 describe('Banner image storage', () => {
   beforeEach(() => {
@@ -12,7 +13,7 @@ describe('Banner image storage', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
-  const uploadsDirectory = join(process.cwd(), 'public', 'uploads', 'banners');
+  const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
   const trustedOrigin = 'http://localhost:3001';
 

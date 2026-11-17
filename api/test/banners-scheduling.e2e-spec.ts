@@ -20,7 +20,7 @@ import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { access, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { resolvePublicAssetPath } from '../src/common/utils/public-assets.js';
 
 describe('Banner scheduling HTTP API', () => {
   let app: INestApplication;
@@ -41,7 +41,7 @@ describe('Banner scheduling HTTP API', () => {
       throw new Error('Unexpected uploaded image URL');
     }
 
-    return join(process.cwd(), 'public', 'uploads', 'banners', filename);
+    return resolvePublicAssetPath('uploads', 'banners', filename);
   }
 
   const prisma = {
