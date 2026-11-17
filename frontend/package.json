@@ -15,6 +15,7 @@
     "test": "npm run test:node && npm run test:ui",
     "test:node": "node --conditions=react-server --experimental-strip-types --test \"test/*.test.ts\" \"test/*.test.mjs\"",
     "test:checkout": "node --experimental-strip-types --test test/checkout-contract.test.mjs",
+    "test:api-proxy": "node --test test/api-proxy.integration.test.mjs",
     "test:ui": "vitest run"
   },
   "dependencies": {
