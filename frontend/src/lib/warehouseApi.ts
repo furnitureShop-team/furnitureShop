@@ -15,6 +15,7 @@ export interface Warehouse {
 export interface WarehouseProduct {
   id: string;
   name: string;
+  isActive: boolean;
 }
 
 export interface InventoryUnit {
