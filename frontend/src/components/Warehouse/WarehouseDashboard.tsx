@@ -1,6 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CustomSelect } from '@/components/CustomSelect';
 import { Link } from '@/i18n/navigation';
@@ -40,22 +46,22 @@ type Confirmation = { kind: 'unit'; unit: InventoryUnit } | null;
 
 type WarehouseSectionData =
   | {
-      section: 'receive';
-      warehouses: Warehouse[];
-      products: WarehouseProduct[];
-    }
+  section: 'receive';
+  warehouses: Warehouse[];
+  products: WarehouseProduct[];
+}
   | {
-      section: 'units';
-      units: Awaited<ReturnType<typeof getInventoryUnits>>;
-    }
+  section: 'units';
+  units: Awaited<ReturnType<typeof getInventoryUnits>>;
+}
   | {
-      section: 'history';
-      movements: Awaited<ReturnType<typeof getStockMovements>>;
-    };
+  section: 'history';
+  movements: Awaited<ReturnType<typeof getStockMovements>>;
+};
 
 export default function WarehouseDashboard({
-  section,
-}: WarehouseDashboardProps) {
+                                             section,
+                                           }: WarehouseDashboardProps) {
   const t = useTranslations('Warehouse');
   const locale = useLocale();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -80,7 +86,15 @@ export default function WarehouseDashboard({
     null,
   );
   const [isSaving, setIsSaving] = useState(false);
-  const [removingUnitId, setRemovingUnitId] = useState<string | null>(null);
+
+  const unitsRequestInFlight = useRef(false);
+  const [isUpdatingUnits, setIsUpdatingUnits] = useState(false);
+  const [writeOffRefreshWarning, setWriteOffRefreshWarning] = useState<{
+    product: string;
+    barcode: string;
+  } | null>(null);
+  const [writtenOffUnitIds, setWrittenOffUnitIds] = useState<string[]>([]);
+
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
@@ -143,127 +157,120 @@ export default function WarehouseDashboard({
     [section],
   );
 
-  const applySectionData = useCallback(
-    (
-      data: WarehouseSectionData,
-      initializeSelections = false,
-      currentSourceWarehouseId = '',
-    ) => {
-      if (data.section === 'receive') {
-        const primaryWarehouseId =
-          data.warehouses.find((item) => item.isPrimary)?.id ??
-          data.warehouses[0]?.id ??
-          '';
-        const nextSourceWarehouseId = data.warehouses.some(
-          (item) => item.id === currentSourceWarehouseId,
-        )
-          ? currentSourceWarehouseId
-          : initializeSelections
-            ? primaryWarehouseId
-            : '';
+  const applySectionData = useCallback((data: WarehouseSectionData) => {
+    if (data.section === 'receive') {
+      const primaryWarehouseId =
+        data.warehouses.find((warehouse) => warehouse.isPrimary)?.id ??
+        data.warehouses[0]?.id ??
+        '';
+      const firstProductId = data.products[0]?.id ?? '';
 
-        setWarehouses(data.warehouses);
-        setProducts(data.products);
-        setProductId((current) =>
-          data.products.some((item) => item.id === current)
-            ? current
-            : initializeSelections
-              ? (data.products[0]?.id ?? '')
-              : '',
-        );
-        setTransferProductId((current) =>
-          data.products.some((item) => item.id === current)
-            ? current
-            : initializeSelections
-              ? (data.products[0]?.id ?? '')
-              : '',
-        );
-        setWarehouseId((current) =>
-          data.warehouses.some((item) => item.id === current)
-            ? current
-            : initializeSelections
-              ? primaryWarehouseId
-              : '',
-        );
-        setSourceWarehouseId(nextSourceWarehouseId);
-        setDestinationWarehouseId((current) => {
-          const currentDestinationIsValid = data.warehouses.some(
-            (item) => item.id === current && item.id !== nextSourceWarehouseId,
-          );
-
-          if (currentDestinationIsValid) return current;
-          if (!initializeSelections) return '';
-
-          return (
-            data.warehouses.find((item) => item.id !== nextSourceWarehouseId)
-              ?.id ?? ''
-          );
-        });
-        return;
-      }
-
-      if (data.section === 'units') {
-        setUnits(data.units.data);
-        setInventoryPage(data.units.page);
-        setInventoryTotal(data.units.total);
-        return;
-      }
-
-      setMovements(data.movements.data);
-      setMovementPage(data.movements.page);
-      setMovementTotal(data.movements.total);
-    },
-    [],
-  );
-
-  const refreshData = useCallback(
-    async (
-      requestedInventoryPage: number,
-      requestedMovementPage: number,
-      requestedUnitFilters: UnitFilters,
-      requestedMovementFilters: MovementFilters,
-    ) => {
-      applySectionData(
-        await loadSectionData(
-          requestedInventoryPage,
-          requestedMovementPage,
-          requestedUnitFilters,
-          requestedMovementFilters,
-        ),
-        false,
-        sourceWarehouseId,
+      setWarehouses(data.warehouses);
+      setProducts(data.products);
+      setProductId((current) =>
+        data.products.some((product) => product.id === current)
+          ? current
+          : firstProductId,
       );
-    },
-    [applySectionData, loadSectionData, sourceWarehouseId],
-  );
+      setTransferProductId((current) =>
+        data.products.some((product) => product.id === current)
+          ? current
+          : firstProductId,
+      );
+      setWarehouseId((current) =>
+        data.warehouses.some((warehouse) => warehouse.id === current)
+          ? current
+          : primaryWarehouseId,
+      );
+      setSourceWarehouseId(primaryWarehouseId);
+      setDestinationWarehouseId((current) => {
+        const destinations = data.warehouses.filter(
+          (warehouse) => warehouse.id !== primaryWarehouseId,
+        );
 
-  const handleRefresh = async () => {
+        return destinations.some((warehouse) => warehouse.id === current)
+          ? current
+          : (destinations[0]?.id ?? '');
+      });
+      return;
+    }
+
+    if (data.section === 'units') {
+      setUnits(data.units.data);
+      setInventoryPage(data.units.page);
+      setInventoryTotal(data.units.total);
+      setWrittenOffUnitIds([]);
+      setWriteOffRefreshWarning(null)
+      return;
+    }
+
+    setMovements(data.movements.data);
+    setMovementPage(data.movements.page);
+    setMovementTotal(data.movements.total);
+  }, []);
+
+  const runUnitsRequest = async (request: () => Promise<void>) => {
+    if (unitsRequestInFlight.current) return;
+
+    unitsRequestInFlight.current = true;
+    setIsUpdatingUnits(true);
+
     try {
-      await refreshData(
-        inventoryPage,
-        movementPage,
-        unitFilters,
-        movementFilters,
-      );
-      setError(null);
-    } catch {
-      setError(t('loadError'));
+      await request();
+    } finally {
+      unitsRequestInFlight.current = false;
+      setIsUpdatingUnits(false);
     }
   };
 
-  const refreshAfterMutation = async (
-    requestedInventoryPage: number,
-    requestedMovementPage: number,
-    requestedUnitFilters: UnitFilters,
-    requestedMovementFilters: MovementFilters,
-  ) => {
+  const loadUnitsPage = async (page: number, filters: UnitFilters) => {
+    let result = await getInventoryUnits(page, WAREHOUSE_PAGE_SIZE, filters);
+    const lastPage = Math.max(1, result.totalPages);
+
+    if (result.page > lastPage) {
+      result = await getInventoryUnits(lastPage, WAREHOUSE_PAGE_SIZE, filters);
+    }
+
+    applySectionData({ section: 'units', units: result });
+    setUnitFilters(filters);
+  };
+
+  const handleUnitPage = (page: number, filters = unitFilters) =>
+    runUnitsRequest(async () => {
+      setError(null);
+
+      try {
+        await loadUnitsPage(page, filters);
+      } catch {
+        setError(t('loadError'));
+      }
+    });
+
+  const refreshUnitsAfterWriteOff = async (unit: InventoryUnit) => {
     try {
-      await refreshData(
-        requestedInventoryPage,
-        requestedMovementPage,
-        requestedUnitFilters,
-        requestedMovementFilters,
+      await loadUnitsPage(inventoryPage, unitFilters);
+    } catch {
+      setWriteOffRefreshWarning({
+        product: unit.product.name,
+        barcode: unit.barcode,
+      });
+    }
+  };
+
+  const handleMovementPage = async (
+    page: number,
+    filters = movementFilters,
+  ) => {
+    setError(null);
+
+    try {
+      const result = await getStockMovements(
+        page,
+        WAREHOUSE_PAGE_SIZE,
+        filters,
       );
+      applySectionData({ section: 'history', movements: result });
+      setMovementFilters(filters);
     } catch {
       setError(t('loadError'));
     }
@@ -276,7 +283,7 @@ export default function WarehouseDashboard({
       .then((data) => {
         if (cancelled) return;
         setError(null);
-        applySectionData(data, true);
+        applySectionData(data);
       })
       .catch(() => {
         if (!cancelled) setError(t('loadError'));
@@ -325,7 +332,6 @@ export default function WarehouseDashboard({
 
       setNotice(t('received', { count: result.received }));
       setReceiveNote('');
-      await refreshAfterMutation(1, 1, unitFilters, movementFilters);
     } finally {
       setIsSaving(false);
     }
@@ -379,74 +385,68 @@ export default function WarehouseDashboard({
 
       setNotice(t('transferred', { count: result.transferred }));
       setTransferNote('');
-      await refreshAfterMutation(1, 1, unitFilters, movementFilters);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const confirmAction = async () => {
-    if (!confirmation) return;
-    const unit = confirmation.unit;
-    setRemovingUnitId(unit.id);
-    setError(null);
-    setNotice(null);
-    try {
+  const confirmAction = () => {
+    if (!confirmation || writtenOffUnitIds.includes(confirmation.unit.id))
+      return;
+
+    const { unit } = confirmation;
+
+    return runUnitsRequest(async () => {
+      setError(null);
+      setNotice(null);
+
       try {
         await updateInventoryUnitStatus(unit.id, {
           status: 'WRITTEN_OFF',
           note: t('writeOffNote'),
         });
       } catch {
-        setError(t('writeOffError'));
+        setError(
+          t('writeOffError', {
+            product: unit.product.name,
+            barcode: unit.barcode,
+          }),
+        );
         return;
+      } finally {
+        setConfirmation(null);
       }
 
+      setWrittenOffUnitIds((current) => [...current, unit.id]);
       setNotice(t('unitWrittenOff'));
-      await refreshAfterMutation(
-        inventoryPage,
-        movementPage,
-        unitFilters,
-        movementFilters,
-      );
-    } finally {
-      setRemovingUnitId(null);
-      setConfirmation(null);
-    }
+      await refreshUnitsAfterWriteOff(unit);
+    });
   };
 
-  const handleUnitSearch = async (event: FormEvent<HTMLFormElement>) => {
+  const handleUnitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next: UnitFilters = {
+
+    const filters: UnitFilters = {
       ...(unitSearch.trim() && { search: unitSearch.trim() }),
       ...(unitStatus && { status: unitStatus as UnitFilters['status'] }),
       ...(unitDateFrom && { dateFrom: unitDateFrom }),
       ...(unitDateTo && { dateTo: unitDateTo }),
     };
-    setUnitFilters(next);
-    setError(null);
-    try {
-      await refreshData(1, movementPage, next, movementFilters);
-    } catch {
-      setError(t('loadError'));
-    }
+
+    return handleUnitPage(1, filters);
   };
 
-  const handleMovementSearch = async (event: FormEvent<HTMLFormElement>) => {
+  const handleMovementSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next: MovementFilters = {
+
+    const filters: MovementFilters = {
       ...(movementSearch.trim() && { search: movementSearch.trim() }),
       ...(movementType && { type: movementType }),
       ...(movementDateFrom && { dateFrom: movementDateFrom }),
       ...(movementDateTo && { dateTo: movementDateTo }),
     };
-    setMovementFilters(next);
-    setError(null);
-    try {
-      await refreshData(inventoryPage, 1, unitFilters, next);
-    } catch {
-      setError(t('loadError'));
-    }
+
+    return handleMovementPage(1, filters);
   };
 
   const formatDate = (value: string) =>
@@ -511,13 +511,6 @@ export default function WarehouseDashboard({
           </h1>
           <p className="mt-1 text-sm text-gray-600">{t('description')}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto"
-        >
-          {t('refresh')}
-        </button>
       </header>
 
       <nav
@@ -554,6 +547,15 @@ export default function WarehouseDashboard({
           className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700"
         >
           {notice}
+        </p>
+      )}
+
+      {section === 'units' && writeOffRefreshWarning && (
+        <p
+          role="alert"
+          className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {t('writeOffRefreshError', writeOffRefreshWarning)}
         </p>
       )}
 
@@ -789,6 +791,7 @@ export default function WarehouseDashboard({
               />
             </label>
             <button
+              disabled={isUpdatingUnits}
               className={`${buttonClassName} ${filterControlSizeClassName} w-full self-end`}
             >
               {t('search')}
@@ -822,53 +825,57 @@ export default function WarehouseDashboard({
                     <p className="text-xs text-gray-500">
                       {formatDate(unit.createdAt)}
                     </p>
-                    {unit.status === 'IN_STOCK' && (
-                      <button
-                        type="button"
-                        disabled={removingUnitId !== null}
-                        onClick={() => setConfirmation({ kind: 'unit', unit })}
-                        aria-label={t('writeOffUnit')}
-                        title={t('writeOffUnit')}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <WriteOffIcon />
-                      </button>
-                    )}
+                    {unit.status === 'IN_STOCK' &&
+                      !writtenOffUnitIds.includes(unit.id) && (
+                        <button
+                          type="button"
+                          disabled={isUpdatingUnits}
+                          onClick={() =>
+                            setConfirmation({ kind: 'unit', unit })
+                          }
+                          aria-label={t('writeOffUnit')}
+                          title={t('writeOffUnit')}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <WriteOffIcon />
+                        </button>
+                      )}
                   </article>
                 ))}
               </div>
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="w-[32%] px-3 py-3">{t('product')}</th>
-                      <th className="w-[25%] px-3 py-3">{t('warehouse')}</th>
-                      <th className="w-[18%] px-3 py-3">{t('status')}</th>
-                      <th className="w-[17%] px-3 py-3">{t('date')}</th>
-                      <th className="w-[8%] px-3 py-3" />
-                    </tr>
+                  <tr>
+                    <th className="w-[32%] px-3 py-3">{t('product')}</th>
+                    <th className="w-[25%] px-3 py-3">{t('warehouse')}</th>
+                    <th className="w-[18%] px-3 py-3">{t('status')}</th>
+                    <th className="w-[17%] px-3 py-3">{t('date')}</th>
+                    <th className="w-[8%] px-3 py-3" />
+                  </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {units.map((unit) => (
-                      <tr key={unit.id}>
-                        <td className="break-words px-3 py-3 font-medium text-gray-900">
-                          {unit.product.name}
-                        </td>
-                        <td className="break-words px-3 py-3 text-gray-600">
-                          {unit.warehouse.name}
-                        </td>
-                        <td className="break-words px-3 py-3 text-gray-600">
-                          {statusLabel(unit.status)}
-                        </td>
-                        <td className="px-3 py-3 text-gray-500">
-                          {formatDate(unit.createdAt)}
-                        </td>
-                        <td className="px-3 py-3 text-right">
-                          <div className="flex flex-wrap justify-end gap-2">
-                            {unit.status === 'IN_STOCK' && (
+                  {units.map((unit) => (
+                    <tr key={unit.id}>
+                      <td className="break-words px-3 py-3 font-medium text-gray-900">
+                        {unit.product.name}
+                      </td>
+                      <td className="break-words px-3 py-3 text-gray-600">
+                        {unit.warehouse.name}
+                      </td>
+                      <td className="break-words px-3 py-3 text-gray-600">
+                        {statusLabel(unit.status)}
+                      </td>
+                      <td className="px-3 py-3 text-gray-500">
+                        {formatDate(unit.createdAt)}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {unit.status === 'IN_STOCK' &&
+                            !writtenOffUnitIds.includes(unit.id) && (
                               <button
                                 type="button"
-                                disabled={removingUnitId !== null}
+                                disabled={isUpdatingUnits}
                                 onClick={() =>
                                   setConfirmation({ kind: 'unit', unit })
                                 }
@@ -879,10 +886,10 @@ export default function WarehouseDashboard({
                                 <WriteOffIcon />
                               </button>
                             )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                   </tbody>
                 </table>
               </div>
@@ -891,14 +898,8 @@ export default function WarehouseDashboard({
           <Pagination
             page={inventoryPage}
             pages={inventoryPages}
-            onChange={(page) =>
-              void refreshData(
-                page,
-                movementPage,
-                unitFilters,
-                movementFilters,
-              ).catch(() => setError(t('loadError')))
-            }
+            disabled={isUpdatingUnits}
+            onChange={(page) => void handleUnitPage(page)}
             label={t('pageOf', {
               page: inventoryPage,
               totalPages: inventoryPages,
@@ -1013,38 +1014,38 @@ export default function WarehouseDashboard({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="w-[16%] px-3 py-3">{t('date')}</th>
-                      <th className="w-[18%] px-3 py-3">{t('operation')}</th>
-                      <th className="w-[24%] px-3 py-3">{t('product')}</th>
-                      <th className="w-[24%] px-3 py-3">{t('route')}</th>
-                      <th className="w-[18%] px-3 py-3">{t('employee')}</th>
-                    </tr>
+                  <tr>
+                    <th className="w-[16%] px-3 py-3">{t('date')}</th>
+                    <th className="w-[18%] px-3 py-3">{t('operation')}</th>
+                    <th className="w-[24%] px-3 py-3">{t('product')}</th>
+                    <th className="w-[24%] px-3 py-3">{t('route')}</th>
+                    <th className="w-[18%] px-3 py-3">{t('employee')}</th>
+                  </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {movements.map((item) => (
-                      <tr key={item.id}>
-                        <td className="px-3 py-3 text-gray-500">
-                          {formatDate(item.createdAt)}
-                        </td>
-                        <td className="break-words px-3 py-3 font-medium text-gray-800">
-                          {operationLabel(item.type)}
-                        </td>
-                        <td className="break-words px-3 py-3 text-gray-700">
-                          {item.productUnit.product.name}
-                        </td>
-                        <td className="break-words px-3 py-3 text-gray-600">
-                          {item.fromWarehouse?.name ?? '—'}
-                          {item.fromWarehouse && item.toWarehouse ? ' → ' : ''}
-                          {item.toWarehouse?.name ?? ''}
-                        </td>
-                        <td className="break-words px-3 py-3 text-gray-600">
-                          {item.actor?.displayName ??
-                            item.actor?.username ??
-                            '—'}
-                        </td>
-                      </tr>
-                    ))}
+                  {movements.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-3 py-3 text-gray-500">
+                        {formatDate(item.createdAt)}
+                      </td>
+                      <td className="break-words px-3 py-3 font-medium text-gray-800">
+                        {operationLabel(item.type)}
+                      </td>
+                      <td className="break-words px-3 py-3 text-gray-700">
+                        {item.productUnit.product.name}
+                      </td>
+                      <td className="break-words px-3 py-3 text-gray-600">
+                        {item.fromWarehouse?.name ?? '—'}
+                        {item.fromWarehouse && item.toWarehouse ? ' → ' : ''}
+                        {item.toWarehouse?.name ?? ''}
+                      </td>
+                      <td className="break-words px-3 py-3 text-gray-600">
+                        {item.actor?.displayName ??
+                          item.actor?.username ??
+                          '—'}
+                      </td>
+                    </tr>
+                  ))}
                   </tbody>
                 </table>
               </div>
@@ -1053,14 +1054,7 @@ export default function WarehouseDashboard({
           <Pagination
             page={movementPage}
             pages={movementPages}
-            onChange={(page) =>
-              void refreshData(
-                inventoryPage,
-                page,
-                unitFilters,
-                movementFilters,
-              ).catch(() => setError(t('loadError')))
-            }
+            onChange={(page) => void handleMovementPage(page)}
             label={t('pageOf', {
               page: movementPage,
               totalPages: movementPages,
@@ -1103,7 +1097,7 @@ export default function WarehouseDashboard({
               </button>
               <button
                 type="button"
-                disabled={isSaving || removingUnitId !== null}
+                disabled={isUpdatingUnits}
                 onClick={() => void confirmAction()}
                 className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
@@ -1144,18 +1138,20 @@ function WriteOffIcon() {
 }
 
 function Pagination({
-  page,
-  pages,
-  label,
-  previous,
-  next,
-  onChange,
-}: {
+                      page,
+                      pages,
+                      label,
+                      previous,
+                      next,
+                      disabled = false,
+                      onChange,
+                    }: {
   page: number;
   pages: number;
   label: string;
   previous: string;
   next: string;
+  disabled?: boolean;
   onChange: (page: number) => void;
 }) {
   if (pages <= 1) return null;
@@ -1163,7 +1159,7 @@ function Pagination({
     <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4">
       <button
         type="button"
-        disabled={page <= 1}
+        disabled={disabled || page <= 1}
         onClick={() => onChange(page - 1)}
         className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
       >
@@ -1174,7 +1170,7 @@ function Pagination({
       </span>
       <button
         type="button"
-        disabled={page >= pages}
+        disabled={disabled || page >= pages}
         onClick={() => onChange(page + 1)}
         className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
       >
