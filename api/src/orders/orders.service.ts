@@ -294,6 +294,10 @@ export class OrdersService {
 
   async updateStatus(id: string, dto: UpdateOrderStatusDto, actorId?: string) {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`
+        SELECT "id" FROM "Order" WHERE "id" = ${id} FOR UPDATE
+      `);
+
       const existingOrder = await tx.order.findUnique({
         where: { id },
         include: { items: true },

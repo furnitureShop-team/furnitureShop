@@ -1,28 +1,33 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
+import { createFixtureSlugMap } from './seed-utils.js';
 
 if (process.env.NODE_ENV === 'production') {
   throw new Error('Demo fixtures cannot be populated in production mode!');
 }
 
 const prisma = new PrismaClient();
+
 const assetBase = (
   process.env.DEMO_ASSET_BASE_URL ||
   `http://localhost:${process.env.PORT || 3001}/static/demo`
 ).replace(/\/$/, '');
 
-// Генерация стабильных UUID для связей в базе данных
+// Генерация стабильных UUID для связей в базе данных.
 const id = (name: string): string => {
   const hash = crypto.createHash('md5').update(`demo-${name}`).digest('hex');
+
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
 };
 
+// Проверка пароля демонстрационных пользователей.
 let demoPasswordRaw = process.env.DEMO_PASSWORD;
 
 if (!demoPasswordRaw) {
   if (process.env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
     demoPasswordRaw = '12345678';
+
     console.warn(
       '\x1b[33m%s\x1b[0m',
       'WARNING: DEMO_PASSWORD не задан. Используется дефолтный пароль "12345678" для разработки.',
@@ -42,9 +47,15 @@ if (demoPasswordRaw.length < 8) {
 
 const demoPasswordHash = await bcrypt.hash(demoPasswordRaw, 12);
 
+// Универсальный upsert для демонстрационных записей.
 function fixture<const T extends object>(name: string, data: T) {
   const key = id(name);
-  return { where: { id: key }, create: { id: key, ...data }, update: data };
+
+  return {
+    where: { id: key },
+    create: { id: key, ...data },
+    update: data,
+  };
 }
 
 try {
@@ -61,6 +72,7 @@ try {
           userType: 'INDIVIDUAL',
         }),
       );
+
       await db.user.upsert(
         fixture('company', {
           email: 'company@example.test',
@@ -75,6 +87,7 @@ try {
           okpo: '00000000',
         }),
       );
+
       await db.user.upsert(
         fixture('manager', {
           email: 'manager@example.test',
@@ -86,6 +99,7 @@ try {
           userType: 'INDIVIDUAL',
         }),
       );
+
       await db.user.upsert(
         fixture('warehouse', {
           email: 'warehouse@example.test',
@@ -98,16 +112,36 @@ try {
         }),
       );
 
-      // 2. Категории: стабильные UUID для id и понятные человекочитаемые slug
-      for (const [name, slug, title, segment, parent] of [
-        ['home', 'home-furniture', 'Home Furniture', 'HOME', null],
-        ['sofas', 'sofas', 'Sofas', 'HOME', 'home'],
-        ['beds', 'beds', 'Beds', 'HOME', 'home'],
-        ['office', 'office-furniture', 'Office Furniture', 'OFFICE', null],
-        ['chairs', 'office-chairs', 'Office Chairs', 'OFFICE', 'office'],
-        ['tables', 'tables', 'Tables', 'COMMON', null],
-        ['sale', 'on-sale', 'On Sale', 'COMMON', null],
-      ] as const) {
+      // Slug генерируется из названия и проверяется на уникальность.
+
+      const categories = [
+        ['home', 'Home Furniture', 'HOME', null],
+        ['sofas', 'Sofas', 'HOME', 'home'],
+        ['beds', 'Beds', 'HOME', 'home'],
+        ['office', 'Office Furniture', 'OFFICE', null],
+        ['chairs', 'Office Chairs', 'OFFICE', 'office'],
+        ['tables', 'Tables', 'COMMON', null],
+        ['sale', 'On Sale', 'COMMON', null],
+      ] as const;
+
+      const existingCategories = await db.category.findMany({
+        select: {
+          id: true,
+          slug: true,
+        },
+      });
+
+      const categorySlugs = createFixtureSlugMap(
+        categories.map(([name, title]) => ({
+          id: id(name),
+          name: title,
+        })),
+        existingCategories,
+      );
+
+      for (const [name, title, segment, parent] of categories) {
+        const slug = categorySlugs.get(id(name))!;
+
         await db.category.upsert(
           fixture(name, {
             name: title,
@@ -121,7 +155,6 @@ try {
       const products = [
         [
           'sofa',
-          'warmth-sofa',
           'Warmth Sofa',
           'sofas',
           '32000.00',
@@ -134,7 +167,6 @@ try {
         ],
         [
           'bed',
-          'quiet-morning-bed',
           'Quiet Morning Bed',
           'beds',
           '28000.00',
@@ -147,7 +179,6 @@ try {
         ],
         [
           'table',
-          'oak-dining-table',
           'Oak Dining Table',
           'tables',
           '12500.00',
@@ -160,7 +191,6 @@ try {
         ],
         [
           'chair',
-          'workday-office-chair',
           'Workday Office Chair',
           'chairs',
           '8900.00',
@@ -173,7 +203,6 @@ try {
         ],
         [
           'desk',
-          'focus-desk',
           'Focus Desk',
           'tables',
           '16000.00',
@@ -186,7 +215,6 @@ try {
         ],
         [
           'wardrobe',
-          'classic-wardrobe',
           'Classic Wardrobe',
           'home',
           '45000.00',
@@ -199,7 +227,6 @@ try {
         ],
         [
           'luxury-bed',
-          'luxury-king-bed',
           'Luxury King Bed',
           'beds',
           '120000.00',
@@ -212,7 +239,6 @@ try {
         ],
         [
           'office-sofa',
-          'executive-office-sofa',
           'Executive Office Sofa',
           'office',
           '55000.00',
@@ -225,9 +251,23 @@ try {
         ],
       ] as const;
 
+      const existingProducts = await db.product.findMany({
+        select: {
+          id: true,
+          slug: true,
+        },
+      });
+
+      const productSlugs = createFixtureSlugMap(
+        products.map(([name, title]) => ({
+          id: id(name),
+          name: title,
+        })),
+        existingProducts,
+      );
+
       for (const [
         name,
-        slug,
         title,
         category,
         price,
@@ -238,6 +278,8 @@ try {
         isSale,
         imageFile,
       ] of products) {
+        const slug = productSlugs.get(id(name))!;
+
         await db.product.upsert(
           fixture(name, {
             name: title,
@@ -257,6 +299,7 @@ try {
             },
           }),
         );
+
         await db.productImage.upsert(
           fixture(`${name}-image`, {
             productId: id(name),
@@ -279,6 +322,7 @@ try {
           sortOrder: 1,
         }),
       );
+
       await db.productImage.upsert(
         fixture('sofa-pdf', {
           productId: id('sofa'),
@@ -358,13 +402,22 @@ try {
         deliveryFee,
         totalAmount,
       ] of orders) {
+        const productSlug = productSlugs.get(id(product));
+
+        if (!productSlug) {
+          throw new Error(
+            `Не найден slug демонстрационного товара: ${product}`,
+          );
+        }
+
         await db.order.upsert(
           fixture(name, {
             userId: user ? id(user) : null,
             status,
             deliveryMethod,
             paymentMethod,
-            customerName: user === 'company' ? 'Demo Company' : 'Demo Customer',
+            customerName:
+              user === 'company' ? 'Demo Company' : 'Demo Customer',
             customerPhone:
               user === 'company' ? '+996000000002' : '+996000000001',
             customerEmail:
@@ -372,7 +425,8 @@ try {
                 ? 'company@example.test'
                 : 'buyer@example.test',
             userType: user === 'company' ? 'COMPANY' : 'INDIVIDUAL',
-            companyName: user === 'company' ? 'Demo Furniture Company' : null,
+            companyName:
+              user === 'company' ? 'Demo Furniture Company' : null,
             inn: user === 'company' ? '00000000000000' : null,
             okpo: user === 'company' ? '00000000' : null,
             deliveryAddress:
@@ -385,12 +439,13 @@ try {
             comment: 'Test order. Do not process.',
           }),
         );
+
         await db.orderItem.upsert(
           fixture(`${name}-item`, {
             orderId: id(name),
             productId: id(product),
             productName,
-            productSlug: id(product),
+            productSlug,
             unitPrice,
             quantity,
           }),
@@ -405,7 +460,13 @@ try {
           'A comfortable chair with good back support.',
           true,
         ],
-        ['company', 'table', 4, 'Good table, but assembly took time.', true],
+        [
+          'company',
+          'table',
+          4,
+          'Good table, but assembly took time.',
+          true,
+        ],
         [
           'manager',
           'sofa',
@@ -415,12 +476,25 @@ try {
         ],
       ] as const;
 
-      for (const [userId, productId, rating, comment, isPublished] of reviews) {
+      for (const [
+        userId,
+        productId,
+        rating,
+        comment,
+        isPublished,
+      ] of reviews) {
         await db.review.upsert({
           where: {
-            userId_productId: { userId: id(userId), productId: id(productId) },
+            userId_productId: {
+              userId: id(userId),
+              productId: id(productId),
+            },
           },
-          update: { rating, comment, isPublished },
+          update: {
+            rating,
+            comment,
+            isPublished,
+          },
           create: {
             userId: id(userId),
             productId: id(productId),
@@ -440,17 +514,25 @@ try {
       for (const [userId, productId] of wishlist) {
         await (db as any).wishlist.upsert({
           where: {
-            userId_productId: { userId: id(userId), productId: id(productId) },
+            userId_productId: {
+              userId: id(userId),
+              productId: id(productId),
+            },
           },
           update: {},
-          create: { userId: id(userId), productId: id(productId) },
+          create: {
+            userId: id(userId),
+            productId: id(productId),
+          },
         });
       }
 
-      // 7. Баннеры: НЕ удаляем чужие баннеры (deleteMany убран!), только upsert демо-баннеров
       const now = new Date();
+
       function plusDays(days: number, hours = 0): Date {
-        return new Date(now.getTime() + (days * 24 + hours) * 60 * 60 * 1000);
+        return new Date(
+          now.getTime() + (days * 24 + hours) * 60 * 60 * 1000,
+        );
       }
 
       const banners = [
@@ -484,8 +566,14 @@ try {
       ] as const;
 
       for (const item of banners) {
-        await db.banner.upsert(
-          fixture(item.name, {
+        const bannerId = id(item.name);
+
+        await db.banner.upsert({
+          where: {
+            id: bannerId,
+          },
+          create: {
+            id: bannerId,
             title: item.title,
             image: `${assetBase}/${item.image}.webp`,
             alt: item.alt,
@@ -494,12 +582,24 @@ try {
             sortOrder: item.sortOrder,
             startsAt: null,
             endsAt: item.endsAt,
-          }),
-        );
+          },
+          update: {
+            title: item.title,
+            image: `${assetBase}/${item.image}.webp`,
+            alt: item.alt,
+            link: item.link,
+            isActive: true,
+            sortOrder: item.sortOrder,
+            startsAt: null,
+          },
+        });
       }
     },
-    { timeout: 30000 },
+    {
+      timeout: 30000,
+    },
   );
+
   console.log('Seed completed successfully');
 } finally {
   await prisma.$disconnect();

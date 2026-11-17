@@ -72,7 +72,8 @@
   "ProductCard": {
     "newBadge": "ЖАҢЫ",
     "addToCart": "Себетке",
-    "defaultCategory": "Эмерек"
+    "defaultCategory": "Эмерек",
+    "addToCartError": "Товарды себетке кошуу мүмкүн болгон жок"
   },
   "ProductDetails": {
     "home": "Башкы бет",
@@ -94,7 +95,8 @@
     "material": "Материал",
     "assemblyRequired": "Чогултуу талап кылынат",
     "yes": "Ооба",
-    "no": "Жок"
+    "no": "Жок",
+    "addToCartError": "Товарды себетке кошуу мүмкүн болгон жок"
   },
   "Cart": {
     "emptyTitle": "Себетиңиз бош",
@@ -695,6 +697,23 @@
     "edit": "Өзгөртүү",
     "disable": "Өчүрүү",
     "enable": "Иштетүү",
-    "delete": "Өчүрүү"
+    "delete": "Өчүрүү",
+    "imageRequired": "Баннердин сүрөтүн кошуу керек.",
+    "notFound": "Баннер табылган жок.",
+    "dateRangeInvalid": "Аяктоо күнү башталуу күнүнөн кийин болушу керек.",
+    "invalidImageFormat": "JPEG, PNG, WebP жана AVIF сүрөттөрү гана жарайт.",
+    "imageTooLarge": "Сүрөттүн көлөмү 5 МБдан аз болушу керек.",
+    "imageLabel": "Баннердин сүрөтү",
+    "imageHelp": "JPEG, PNG, WebP же AVIF. Эң чоң өлчөмү: 5 МБ.",
+    "imagePreview": "Сүрөттү алдын ала көрүү",
+    "fileSize": "Өлчөмү: {size} МБ",
+    "removeSelectedImage": "Тандалган сүрөттү алып салуу",
+    "currentImage": "Учурдагы сүрөт",
+    "bannerPreviewAlt": "Баннердин алдын ала көрүнүшү",
+    "currentBannerAlt": "Учурдагы баннер",
+    "startDate": "Башталуу күнү жана убактысы",
+    "startDateHelp": "Дароо көрсөтүү үчүн бош калтырыңыз.",
+    "endDate": "Аяктоо күнү жана убактысы",
+    "endDateHelp": "Аяктоо мөөнөтү болбосун десеңиз, бош калтырыңыз."
   }
 }

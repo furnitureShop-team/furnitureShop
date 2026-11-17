@@ -9,9 +9,7 @@ import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { getCorsOrigins } from './cors/cors.config.js';
 
-export function parseTrustProxy(
-  value: string | undefined,
-): boolean | number | string {
+export function parseTrustProxy(value: string | undefined): boolean | string {
   const normalized = value?.trim();
 
   if (!normalized) {
@@ -23,7 +21,9 @@ export function parseTrustProxy(
   if (lower === 'false') return false;
 
   if (/^\d+$/.test(normalized)) {
-    return Number(normalized);
+    throw new Error(
+      'TRUST_PROXY must identify trusted proxy addresses or networks; numeric hop counts are unsafe',
+    );
   }
 
   return normalized;
