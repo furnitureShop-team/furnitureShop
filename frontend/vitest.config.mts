@@ -15,6 +15,3 @@ export default defineConfig({
     ],
   },
 });
-    include: ['test/admin-user-role.test.tsx'],
-  },
-});
