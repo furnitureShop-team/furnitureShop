@@ -46,22 +46,22 @@ type Confirmation = { kind: 'unit'; unit: InventoryUnit } | null;
 
 type WarehouseSectionData =
   | {
-  section: 'receive';
-  warehouses: Warehouse[];
-  products: WarehouseProduct[];
-}
+      section: 'receive';
+      warehouses: Warehouse[];
+      products: WarehouseProduct[];
+    }
   | {
-  section: 'units';
-  units: Awaited<ReturnType<typeof getInventoryUnits>>;
-}
+      section: 'units';
+      units: Awaited<ReturnType<typeof getInventoryUnits>>;
+    }
   | {
-  section: 'history';
-  movements: Awaited<ReturnType<typeof getStockMovements>>;
-};
+      section: 'history';
+      movements: Awaited<ReturnType<typeof getStockMovements>>;
+    };
 
 export default function WarehouseDashboard({
-                                             section,
-                                           }: WarehouseDashboardProps) {
+  section,
+}: WarehouseDashboardProps) {
   const t = useTranslations('Warehouse');
   const locale = useLocale();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -200,7 +200,7 @@ export default function WarehouseDashboard({
       setInventoryPage(data.units.page);
       setInventoryTotal(data.units.total);
       setWrittenOffUnitIds([]);
-      setWriteOffRefreshWarning(null)
+      setWriteOffRefreshWarning(null);
       return;
     }
 
@@ -846,50 +846,50 @@ export default function WarehouseDashboard({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr>
-                    <th className="w-[32%] px-3 py-3">{t('product')}</th>
-                    <th className="w-[25%] px-3 py-3">{t('warehouse')}</th>
-                    <th className="w-[18%] px-3 py-3">{t('status')}</th>
-                    <th className="w-[17%] px-3 py-3">{t('date')}</th>
-                    <th className="w-[8%] px-3 py-3" />
-                  </tr>
+                    <tr>
+                      <th className="w-[32%] px-3 py-3">{t('product')}</th>
+                      <th className="w-[25%] px-3 py-3">{t('warehouse')}</th>
+                      <th className="w-[18%] px-3 py-3">{t('status')}</th>
+                      <th className="w-[17%] px-3 py-3">{t('date')}</th>
+                      <th className="w-[8%] px-3 py-3" />
+                    </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                  {units.map((unit) => (
-                    <tr key={unit.id}>
-                      <td className="break-words px-3 py-3 font-medium text-gray-900">
-                        {unit.product.name}
-                      </td>
-                      <td className="break-words px-3 py-3 text-gray-600">
-                        {unit.warehouse.name}
-                      </td>
-                      <td className="break-words px-3 py-3 text-gray-600">
-                        {statusLabel(unit.status)}
-                      </td>
-                      <td className="px-3 py-3 text-gray-500">
-                        {formatDate(unit.createdAt)}
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {unit.status === 'IN_STOCK' &&
-                            !writtenOffUnitIds.includes(unit.id) && (
-                              <button
-                                type="button"
-                                disabled={isUpdatingUnits}
-                                onClick={() =>
-                                  setConfirmation({ kind: 'unit', unit })
-                                }
-                                aria-label={t('writeOffUnit')}
-                                title={t('writeOffUnit')}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <WriteOffIcon />
-                              </button>
-                            )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                    {units.map((unit) => (
+                      <tr key={unit.id}>
+                        <td className="break-words px-3 py-3 font-medium text-gray-900">
+                          {unit.product.name}
+                        </td>
+                        <td className="break-words px-3 py-3 text-gray-600">
+                          {unit.warehouse.name}
+                        </td>
+                        <td className="break-words px-3 py-3 text-gray-600">
+                          {statusLabel(unit.status)}
+                        </td>
+                        <td className="px-3 py-3 text-gray-500">
+                          {formatDate(unit.createdAt)}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            {unit.status === 'IN_STOCK' &&
+                              !writtenOffUnitIds.includes(unit.id) && (
+                                <button
+                                  type="button"
+                                  disabled={isUpdatingUnits}
+                                  onClick={() =>
+                                    setConfirmation({ kind: 'unit', unit })
+                                  }
+                                  aria-label={t('writeOffUnit')}
+                                  title={t('writeOffUnit')}
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <WriteOffIcon />
+                                </button>
+                              )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -1014,38 +1014,38 @@ export default function WarehouseDashboard({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                  <tr>
-                    <th className="w-[16%] px-3 py-3">{t('date')}</th>
-                    <th className="w-[18%] px-3 py-3">{t('operation')}</th>
-                    <th className="w-[24%] px-3 py-3">{t('product')}</th>
-                    <th className="w-[24%] px-3 py-3">{t('route')}</th>
-                    <th className="w-[18%] px-3 py-3">{t('employee')}</th>
-                  </tr>
+                    <tr>
+                      <th className="w-[16%] px-3 py-3">{t('date')}</th>
+                      <th className="w-[18%] px-3 py-3">{t('operation')}</th>
+                      <th className="w-[24%] px-3 py-3">{t('product')}</th>
+                      <th className="w-[24%] px-3 py-3">{t('route')}</th>
+                      <th className="w-[18%] px-3 py-3">{t('employee')}</th>
+                    </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                  {movements.map((item) => (
-                    <tr key={item.id}>
-                      <td className="px-3 py-3 text-gray-500">
-                        {formatDate(item.createdAt)}
-                      </td>
-                      <td className="break-words px-3 py-3 font-medium text-gray-800">
-                        {operationLabel(item.type)}
-                      </td>
-                      <td className="break-words px-3 py-3 text-gray-700">
-                        {item.productUnit.product.name}
-                      </td>
-                      <td className="break-words px-3 py-3 text-gray-600">
-                        {item.fromWarehouse?.name ?? '—'}
-                        {item.fromWarehouse && item.toWarehouse ? ' → ' : ''}
-                        {item.toWarehouse?.name ?? ''}
-                      </td>
-                      <td className="break-words px-3 py-3 text-gray-600">
-                        {item.actor?.displayName ??
-                          item.actor?.username ??
-                          '—'}
-                      </td>
-                    </tr>
-                  ))}
+                    {movements.map((item) => (
+                      <tr key={item.id}>
+                        <td className="px-3 py-3 text-gray-500">
+                          {formatDate(item.createdAt)}
+                        </td>
+                        <td className="break-words px-3 py-3 font-medium text-gray-800">
+                          {operationLabel(item.type)}
+                        </td>
+                        <td className="break-words px-3 py-3 text-gray-700">
+                          {item.productUnit.product.name}
+                        </td>
+                        <td className="break-words px-3 py-3 text-gray-600">
+                          {item.fromWarehouse?.name ?? '—'}
+                          {item.fromWarehouse && item.toWarehouse ? ' → ' : ''}
+                          {item.toWarehouse?.name ?? ''}
+                        </td>
+                        <td className="break-words px-3 py-3 text-gray-600">
+                          {item.actor?.displayName ??
+                            item.actor?.username ??
+                            '—'}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -1138,14 +1138,14 @@ function WriteOffIcon() {
 }
 
 function Pagination({
-                      page,
-                      pages,
-                      label,
-                      previous,
-                      next,
-                      disabled = false,
-                      onChange,
-                    }: {
+  page,
+  pages,
+  label,
+  previous,
+  next,
+  disabled = false,
+  onChange,
+}: {
   page: number;
   pages: number;
   label: string;
