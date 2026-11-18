@@ -362,6 +362,7 @@ describe('OrdersService warehouse inventory integration', () => {
     };
     tx.stockMovement = {
       createMany: vi.fn().mockResolvedValue({ count: 2 }),
+      findFirst: vi.fn().mockResolvedValue(null),
     };
 
     const prismaService = prisma as PrismaService;

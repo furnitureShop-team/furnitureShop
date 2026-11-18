@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
-import { createFixtureSlugMap } from './seed-utils.js';
+import { createFixtureSlugMap } from './seed-utils.ts';
 
 if (process.env.NODE_ENV === 'production') {
   throw new Error('Demo fixtures cannot be populated in production mode!');
