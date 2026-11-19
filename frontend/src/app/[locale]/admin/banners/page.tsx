@@ -387,9 +387,7 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-700 file:mr-4 file:rounded-lg file:border-0 file:bg-gray-100 file:px-4 file:py-2"
             />
 
-            <p className="mt-2 text-xs text-gray-500">
-              {t('imageHelp')}
-            </p>
+            <p className="mt-2 text-xs text-gray-500">{t('imageHelp')}</p>
 
             {imageFile && imagePreviewUrl && (
               <div className="mt-4 rounded-xl border border-gray-200 p-4">
@@ -493,9 +491,7 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
 
-            <p className="mt-1 text-xs text-gray-500">
-              {t('startDateHelp')}
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t('startDateHelp')}</p>
           </div>
 
           <div>
@@ -517,9 +513,7 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
 
-            <p className="mt-1 text-xs text-gray-500">
-              {t('endDateHelp')}
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t('endDateHelp')}</p>
           </div>
 
           <div>
