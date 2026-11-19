@@ -12,9 +12,7 @@ let failedQueue: Array<{
   reject: (reason?: unknown) => void;
 }> = [];
 
-type QueueResult =
-  | { ok: true; token: string }
-  | { ok: false; reason: unknown };
+type QueueResult = { ok: true; token: string } | { ok: false; reason: unknown };
 
 const processQueue = (result: QueueResult) => {
   failedQueue.forEach((prom) => {
