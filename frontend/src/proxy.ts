@@ -54,7 +54,7 @@ export default function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/[aA][pP][iI]/:path*',
+    '/:api([aA][pP][iI])/:path*',
     '/((?![aA][pP][iI]|trpc|_next|_vercel|.*\\..*).*)',
   ],
 };

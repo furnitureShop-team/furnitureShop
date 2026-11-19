@@ -17,9 +17,7 @@ describe('slugify', () => {
   });
 
   it('removes unnecessary separators', () => {
-    expect(slugify('  Office   Chair!!  ')).toBe(
-      'office-chair',
-    );
+    expect(slugify('  Office   Chair!!  ')).toBe('office-chair');
   });
 
   it('returns a fallback for empty values', () => {
@@ -31,19 +29,13 @@ describe('createUniqueSlug', () => {
   it('returns the original slug when it is available', () => {
     const usedSlugs = new Set<string>();
 
-    expect(
-      createUniqueSlug('Office Chair', usedSlugs),
-    ).toBe('office-chair');
+    expect(createUniqueSlug('Office Chair', usedSlugs)).toBe('office-chair');
   });
 
   it('adds a numeric suffix when a slug is occupied', () => {
-    const usedSlugs = new Set([
-      'office-chair',
-    ]);
+    const usedSlugs = new Set(['office-chair']);
 
-    expect(
-      createUniqueSlug('Office Chair', usedSlugs),
-    ).toBe('office-chair-2');
+    expect(createUniqueSlug('Office Chair', usedSlugs)).toBe('office-chair-2');
   });
 
   it('finds the next available suffix', () => {
@@ -53,15 +45,11 @@ describe('createUniqueSlug', () => {
       'office-chair-3',
     ]);
 
-    expect(
-      createUniqueSlug('Office Chair', usedSlugs),
-    ).toBe('office-chair-4');
+    expect(createUniqueSlug('Office Chair', usedSlugs)).toBe('office-chair-4');
   });
 
   it('does not modify the original set', () => {
-    const usedSlugs = new Set([
-      'office-chair',
-    ]);
+    const usedSlugs = new Set(['office-chair']);
 
     createUniqueSlug('Office Chair', usedSlugs);
 
@@ -69,19 +57,11 @@ describe('createUniqueSlug', () => {
   });
 
   it('produces the same result for the same input and occupied slugs', () => {
-    const usedSlugs = new Set([
-      'office-chair',
-    ]);
+    const usedSlugs = new Set(['office-chair']);
 
-    const first = createUniqueSlug(
-      'Office Chair',
-      usedSlugs,
-    );
+    const first = createUniqueSlug('Office Chair', usedSlugs);
 
-    const second = createUniqueSlug(
-      'Office Chair',
-      usedSlugs,
-    );
+    const second = createUniqueSlug('Office Chair', usedSlugs);
 
     expect(first).toBe(second);
   });
@@ -90,12 +70,8 @@ describe('createUniqueSlug', () => {
 describe('createFixtureSlugMap', () => {
   it('handles collisions with existing database records', () => {
     const result = createFixtureSlugMap(
-      [
-        { id: 'demo-chair', name: 'Office Chair' },
-      ],
-      [
-        { id: 'admin-chair', slug: 'office-chair' },
-      ],
+      [{ id: 'demo-chair', name: 'Office Chair' }],
+      [{ id: 'admin-chair', slug: 'office-chair' }],
     );
 
     expect(result.get('demo-chair')).toBe('office-chair-2');
@@ -103,12 +79,8 @@ describe('createFixtureSlugMap', () => {
 
   it('ignores previous slugs of the same demo fixtures', () => {
     const result = createFixtureSlugMap(
-      [
-        { id: 'demo-chair', name: 'Office Chair' },
-      ],
-      [
-        { id: 'demo-chair', slug: 'office-chair-5' },
-      ],
+      [{ id: 'demo-chair', name: 'Office Chair' }],
+      [{ id: 'demo-chair', slug: 'office-chair-5' }],
     );
 
     expect(result.get('demo-chair')).toBe('office-chair');
@@ -131,18 +103,14 @@ describe('createFixtureSlugMap', () => {
   });
 
   it('does not modify existing database records', () => {
-    const existing = [
-      { id: 'admin-chair', slug: 'office-chair' },
-    ];
+    const existing = [{ id: 'admin-chair', slug: 'office-chair' }];
 
     createFixtureSlugMap(
       [{ id: 'demo-chair', name: 'Office Chair' }],
       existing,
     );
 
-    expect(existing).toEqual([
-      { id: 'admin-chair', slug: 'office-chair' },
-    ]);
+    expect(existing).toEqual([{ id: 'admin-chair', slug: 'office-chair' }]);
   });
 });
 
@@ -169,10 +137,7 @@ describe('upsertNamedFixtures', () => {
       },
     ];
 
-    const upsert = async (
-      id: string,
-      data: { title: string },
-    ) => {
+    const upsert = async (id: string, data: { title: string }) => {
       records.set(id, {
         id,
         ...data,

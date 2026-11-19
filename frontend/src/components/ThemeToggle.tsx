@@ -17,11 +17,7 @@ export function ThemeToggle() {
       title={label}
       className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
-      <svg
-        aria-hidden="true"
-        className="size-[22px]"
-        viewBox="0 0 24 24"
-      >
+      <svg aria-hidden="true" className="size-[22px]" viewBox="0 0 24 24">
         {theme === 'dark' ? (
           <path
             fill="currentColor"
