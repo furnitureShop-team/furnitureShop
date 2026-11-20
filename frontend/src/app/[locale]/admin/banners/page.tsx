@@ -41,8 +41,9 @@ export default function AdminBannersPage() {
   const [isActive, setIsActive] = useState(true);
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
-  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [editingBanner, setEditingBanner] = useState<AdminBanner | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
+  const editingBannerId = editingBanner?.id ?? null;
 
   const accessT = useTranslations('CatalogAccess');
   const t = useTranslations('AdminBanners');
@@ -92,7 +93,7 @@ export default function AdminBannersPage() {
   };
 
   const resetForm = () => {
-    setEditingBannerId(null);
+    setEditingBanner(null);
     setTitle('');
     setImage('');
     clearSelectedImage();
@@ -107,7 +108,7 @@ export default function AdminBannersPage() {
   };
 
   const handleEdit = (banner: AdminBanner) => {
-    setEditingBannerId(banner.id);
+    setEditingBanner(banner);
     setTitle(banner.title);
     setImage(banner.image);
     clearSelectedImage();
@@ -184,8 +185,6 @@ export default function AdminBannersPage() {
 
       const payload = {
         title,
-        alt: alt || undefined,
-        link: link || undefined,
         isActive,
         sortOrder,
 
@@ -195,13 +194,34 @@ export default function AdminBannersPage() {
       };
 
       const wasEditing = editingBannerId !== null;
+      const trimmedAlt = alt.trim();
+      const trimmedLink = link.trim();
 
-      if (editingBannerId) {
-        await updateAdminBanner(editingBannerId, payload, imageFile);
+      if (editingBanner) {
+        await updateAdminBanner(
+          editingBanner.id,
+          {
+            ...payload,
+            ...(alt !== (editingBanner.alt ?? '')
+              ? { alt: trimmedAlt || null }
+              : {}),
+            ...(link !== (editingBanner.link ?? '')
+              ? { link: trimmedLink || null }
+              : {}),
+          },
+          imageFile,
+        );
       } else {
         if (!imageFile) return;
 
-        await createAdminBanner(payload, imageFile);
+        await createAdminBanner(
+          {
+            ...payload,
+            ...(trimmedAlt ? { alt: trimmedAlt } : {}),
+            ...(trimmedLink ? { link: trimmedLink } : {}),
+          },
+          imageFile,
+        );
       }
 
       const updatedBanners = await getAdminBanners();

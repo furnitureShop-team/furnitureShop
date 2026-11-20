@@ -109,7 +109,9 @@ export const updateAdminBanner = async (
   const formData = new FormData();
 
   Object.entries(payload).forEach(([key, value]) => {
-    if (value !== undefined) {
+    if (key === 'alt' && value === 'null') {
+      formData.append(key, ' null ');
+    } else if (value !== undefined) {
       formData.append(key, value === null ? 'null' : String(value));
     }
   });
