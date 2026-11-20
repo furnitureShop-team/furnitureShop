@@ -1,17 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import { id } from './helpers.ts';
 
-export async function seedReviews(
-  db: Prisma.TransactionClient,
-): Promise<void> {
+export async function seedReviews(db: Prisma.TransactionClient): Promise<void> {
   const reviews = [
-    [
-      'user',
-      'chair',
-      5,
-      'Удобное кресло с хорошей поддержкой спины.',
-      true,
-    ],
+    ['user', 'chair', 5, 'Удобное кресло с хорошей поддержкой спины.', true],
     [
       'company',
       'table',

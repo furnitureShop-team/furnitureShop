@@ -86,12 +86,9 @@ export async function seedOrders(
         deliveryMethod,
         paymentMethod,
         customerName: user === 'company' ? 'Demo Company' : 'Demo Customer',
-        customerPhone:
-          user === 'company' ? '+996000000002' : '+996000000001',
+        customerPhone: user === 'company' ? '+996000000002' : '+996000000001',
         customerEmail:
-          user === 'company'
-            ? 'company@example.test'
-            : 'buyer@example.test',
+          user === 'company' ? 'company@example.test' : 'buyer@example.test',
         userType: user === 'company' ? 'COMPANY' : 'INDIVIDUAL',
         companyName: user === 'company' ? 'Demo Furniture Company' : null,
         inn: user === 'company' ? '00000000000000' : null,
