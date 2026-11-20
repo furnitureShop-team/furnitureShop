@@ -156,7 +156,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                 fill
                 unoptimized
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-contain p-4 sm:p-8"
+                className="object-cover"
                 onError={() => handleImageError(selectedImage.id)}
               />
             ) : (
