@@ -104,6 +104,8 @@ export interface AdminProductPayload {
   categoryId: string;
 }
 
+export type AdminProductUpdatePayload = Partial<AdminProductPayload>;
+
 export const getAdminProduct = async (productId: string) => {
   const response = await axiosApi.get<AdminProduct>(
     `/products/admin/${productId}`,
@@ -120,7 +122,7 @@ export const createAdminProduct = async (payload: AdminProductPayload) => {
 
 export const updateAdminProduct = async (
   productId: string,
-  payload: AdminProductPayload,
+  payload: AdminProductUpdatePayload,
 ) => {
   const response = await axiosApi.patch<AdminProduct>(
     `/products/${productId}`,
@@ -129,7 +131,6 @@ export const updateAdminProduct = async (
 
   return response.data;
 };
-
 export interface UpdateProductImagePayload {
   alt?: string;
   isMain?: boolean;
