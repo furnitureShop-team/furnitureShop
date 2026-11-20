@@ -1,17 +1,1 @@
-api/src/**/*.ts text eol=lf
-
-api/test/**/*.ts text eol=lf
-
-api/prisma/**/*.ts text eol=lf
-
-frontend/src/**/*.ts text eol=lf
-frontend/src/**/*.tsx text eol=lf
-frontend/src/**/*.js text eol=lf
-frontend/src/**/*.jsx text eol=lf
-frontend/src/**/*.css text eol=lf
-frontend/src/**/*.json text eol=lf
-
-frontend/test/**/*.js text eol=lf
-frontend/test/**/*.mjs text eol=lf
-frontend/test/**/*.ts text eol=lf
-frontend/test/**/*.tsx text eol=lf
+* text=auto eol=lf

@@ -133,7 +133,10 @@ test(
     });
 
     const nextUrl = `http://127.0.0.1:${nextPort}`;
-    await waitForNext(`${nextUrl}/ru`, nextProcess, () => nextLogs.join(''));
+    // The storefront home page fetches catalog data from the upstream API.
+    await waitForNext(`${nextUrl}/ru/about`, nextProcess, () =>
+      nextLogs.join(''),
+    );
 
     const directResponse = await fetch(`${nextUrl}/api/client-ip`, {
       headers: {

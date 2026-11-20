@@ -10,10 +10,15 @@ jobs:
   lint:
     name: Frontend lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     defaults:
       run:
         working-directory: frontend
+
+    env:
+      API_URL_SERVER: http://127.0.0.1:3001
+      NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
       - name: Check out repository
@@ -34,3 +39,12 @@ jobs:
 
       - name: Run lint
         run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check TypeScript
+        run: npx tsc --noEmit --incremental false
+
+      - name: Build frontend
+        run: npm run build
