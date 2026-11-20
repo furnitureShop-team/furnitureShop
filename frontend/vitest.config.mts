@@ -12,6 +12,7 @@ export default defineConfig({
     include: [
       'test/admin-user-role.test.tsx',
       'test/warehouse-dashboard.test.tsx',
+      'test/storefront-landmarks.test.tsx',
     ],
   },
 });
