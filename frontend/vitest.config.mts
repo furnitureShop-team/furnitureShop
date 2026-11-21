@@ -13,6 +13,7 @@ export default defineConfig({
       'test/admin-banners.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/warehouse-dashboard.test.tsx',
+      'test/storefront-landmarks.test.tsx',
     ],
   },
 });

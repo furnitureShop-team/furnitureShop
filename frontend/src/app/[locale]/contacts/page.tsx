@@ -4,7 +4,7 @@ export default async function ContactsPage() {
   const t = await getTranslations('Contacts');
 
   return (
-    <main className="mx-auto min-h-[60vh] max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+    <div className="mx-auto min-h-[60vh] max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="rounded-3xl bg-white p-8 shadow-sm sm:p-12">
         <h1 className="text-3xl font-bold tracking-tight text-charcoal sm:text-4xl">
           {t('title')}
@@ -46,6 +46,6 @@ export default async function ContactsPage() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
