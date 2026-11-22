@@ -198,4 +198,63 @@ describe('CreateOrderDto', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it.each(['deliveryAddress', 'comment'])(
+    'rejects whitespace-only optional field: %s',
+    async (field) => {
+      await expect(
+        validate({
+          ...validOrder,
+          [field]: ' \t\n ',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it('rejects a blank customer email', async () => {
+    await expect(
+      validate({
+        ...validOrder,
+        customerEmail: '   ',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('trims optional order text fields', async () => {
+    const result = await validate({
+      ...validOrder,
+      deliveryAddress: '  Bishkek  ',
+      comment: '  Call before delivery  ',
+    });
+
+    expect(result.deliveryAddress).toBe('Bishkek');
+    expect(result.comment).toBe('Call before delivery');
+  });
+
+  it('accepts product ID at maximum DTO length', async () => {
+    await expect(
+      validate({
+        ...validOrder,
+        items: [{ productId: 'p'.repeat(255), quantity: 1 }],
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects product ID exceeding maximum DTO length', async () => {
+    await expect(
+      validate({
+        ...validOrder,
+        items: [{ productId: 'p'.repeat(256), quantity: 1 }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a caller-supplied currency', async () => {
+    await expect(
+      validate({
+        ...validOrder,
+        currency: 'USD',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
 });
