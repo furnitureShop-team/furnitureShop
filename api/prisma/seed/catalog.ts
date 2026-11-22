@@ -15,6 +15,16 @@ export async function seedCatalog(
     ['sale', 'Распродажа', 'COMMON', null],
   ] as const;
 
+  const legacyCategorySlugNames: Record<string, string> = {
+    home: 'Home Furniture',
+    sofas: 'Sofas',
+    beds: 'Beds',
+    office: 'Office Furniture',
+    chairs: 'Office Chairs',
+    tables: 'Tables',
+    sale: 'On Sale',
+  };
+
   const existingCategories = await db.category.findMany({
     select: {
       id: true,
@@ -25,7 +35,7 @@ export async function seedCatalog(
   const categorySlugs = createFixtureSlugMap(
     categories.map(([name, title]) => ({
       id: id(name),
-      name: title,
+      name: legacyCategorySlugNames[name] ?? title,
     })),
     existingCategories,
   );
@@ -646,6 +656,17 @@ export async function seedCatalog(
     ],
   ] as const;
 
+  const legacyProductSlugNames: Record<string, string> = {
+    sofa: 'Warmth Sofa',
+    bed: 'Quiet Morning Bed',
+    table: 'Oak Dining Table',
+    chair: 'Workday Office Chair',
+    desk: 'Focus Desk',
+    wardrobe: 'Classic Wardrobe',
+    'luxury-bed': 'Luxury King Bed',
+    'office-sofa': 'Executive Office Sofa',
+  };
+
   const existingProducts = await db.product.findMany({
     select: {
       id: true,
@@ -656,7 +677,7 @@ export async function seedCatalog(
   const productSlugs = createFixtureSlugMap(
     products.map(([name, title]) => ({
       id: id(name),
-      name: title,
+      name: legacyProductSlugNames[name] ?? title,
     })),
     existingProducts,
   );
