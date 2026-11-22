@@ -27,7 +27,7 @@ export class InventoryService {
   findProducts() {
     return this.prisma.product.findMany({
       where: { isActive: true },
-      select: { id: true, name: true },
+      select: { id: true, name: true, isActive: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
   }

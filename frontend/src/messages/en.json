@@ -305,8 +305,8 @@
     "loadError": "Failed to load warehouse data",
     "operationError": "The operation failed. Check the details and try again.",
     "invalidQuantity": "Enter a whole quantity from 1 to 5000.",
-    "refresh": "Refresh",
-    "unitsTotal": "Total tracked units",
+    "writeOffRefreshError": "{product} (barcode {barcode}) was written off, but the list could not be refreshed. Reload the page in your browser.",
+    "productsTotal": "Available products",
     "confirmDelete": "Confirm",
     "cancel": "Cancel",
     "search": "Search",
@@ -372,7 +372,7 @@
     "writeOffUnitConfirm": "Write off one unit of “{product}”? This action will be recorded in history.",
     "writeOffNote": "Written off by warehouse staff",
     "unitWrittenOff": "The product unit was written off.",
-    "writeOffError": "Could not write off this product unit."
+    "writeOffError": "Could not write off {product} (barcode {barcode})."
   },
   "AdminProducts": {
     "allStatuses": "All statuses",

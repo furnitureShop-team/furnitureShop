@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 const logger = new Logger('BannerImageStorage');
 
@@ -37,13 +37,7 @@ export async function deleteStoredBannerImage(
 
   if (!filename) return;
 
-  const filePath = join(
-    process.cwd(),
-    'public',
-    'uploads',
-    'banners',
-    filename,
-  );
+  const filePath = resolvePublicAssetPath('uploads', 'banners', filename);
 
   try {
     await unlink(filePath);

@@ -24,7 +24,7 @@ describe('Warehouse product list HTTP API', () => {
   let app: INestApplication;
   let jwt: JwtService;
 
-  const products = [{ id: 'product-1', name: 'Office chair' }];
+  const products = [{ id: 'product-1', name: 'Office chair', isActive: true }];
   const findMany = vi.fn().mockResolvedValue(products);
 
   beforeAll(async () => {
@@ -97,7 +97,7 @@ describe('Warehouse product list HTTP API', () => {
       expect(response.body).toEqual(products);
       expect(findMany).toHaveBeenCalledExactlyOnceWith({
         where: { isActive: true },
-        select: { id: true, name: true },
+        select: { id: true, name: true, isActive: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       });
     },

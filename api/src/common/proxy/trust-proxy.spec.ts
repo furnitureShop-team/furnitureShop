@@ -46,9 +46,9 @@ describe('parseTrustProxy', () => {
     expect(parseTrustProxy('FALSE')).toBe(false);
   });
 
-  it('parses hop count numbers and proxy subnets/keywords', () => {
-    expect(parseTrustProxy('1')).toBe(1);
-    expect(parseTrustProxy('2')).toBe(2);
+  it('rejects hop counts and parses proxy subnets/keywords', () => {
+    expect(() => parseTrustProxy('1')).toThrow(/numeric hop counts are unsafe/);
+    expect(() => parseTrustProxy('2')).toThrow(/numeric hop counts are unsafe/);
     expect(parseTrustProxy('loopback')).toBe('loopback');
     expect(parseTrustProxy('10.0.0.0/8')).toBe('10.0.0.0/8');
   });
@@ -106,7 +106,7 @@ describe('Direct requests with default trust proxy (false)', () => {
   });
 });
 
-describe('Proxied requests with explicit trust proxy (TRUST_PROXY=1)', () => {
+describe('Proxied requests with explicit trust proxy (TRUST_PROXY=loopback)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -120,7 +120,7 @@ describe('Proxied requests with explicit trust proxy (TRUST_PROXY=1)', () => {
     }).compile();
 
     const nestApp = moduleRef.createNestApplication<NestExpressApplication>();
-    nestApp.set('trust proxy', parseTrustProxy('1'));
+    nestApp.set('trust proxy', parseTrustProxy('loopback'));
     await nestApp.init();
     app = nestApp;
   });

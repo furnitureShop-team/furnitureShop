@@ -12,6 +12,10 @@ import {
   BadRequestException,
   UploadedFile,
   UseInterceptors,
+  InternalServerErrorException,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { BannersService } from './banners.service.js';
@@ -26,11 +30,36 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 
+
+
 interface UploadedImageFile {
   originalname: string;
   mimetype: string;
   size: number;
   buffer: Buffer;
+}
+
+class BannerOptionalTextInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler) {
+    const request = context
+      .switchToHttp()
+      .getRequest<Request<unknown, unknown, Record<string, unknown>>>();
+    const isCreate = request.method === 'POST';
+    const isMultipartPatch =
+      request.method === 'PATCH' && request.is('multipart/form-data');
+
+    for (const field of ['alt', 'link'] as const) {
+      const value = request.body?.[field];
+      if (
+        (isCreate && typeof value === 'string' && value.trim() === '') ||
+        (isMultipartPatch && value === 'null')
+      ) {
+        request.body[field] = null;
+      }
+    }
+
+    return next.handle();
+  }
 }
 
 @Controller('banners')
@@ -61,6 +90,7 @@ export class BannersController {
         fileSize: 5 * 1024 * 1024,
       },
     }),
+    BannerOptionalTextInterceptor,
   )
   async create(
     @Body() dto: CreateBannerDto,
@@ -93,12 +123,7 @@ export class BannersController {
 
     const baseUrl = this.getPublicApiUrl();
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'banners',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
     await mkdir(uploadsDirectory, {
       recursive: true,
@@ -158,12 +183,7 @@ export class BannersController {
 
     const baseUrl = this.getPublicApiUrl();
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'banners',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
     await mkdir(uploadsDirectory, {
       recursive: true,
@@ -200,6 +220,7 @@ export class BannersController {
         fileSize: 5 * 1024 * 1024,
       },
     }),
+    BannerOptionalTextInterceptor,
   )
   async update(
     @Param('id') id: string,
@@ -235,12 +256,7 @@ export class BannersController {
 
     const baseUrl = this.getPublicApiUrl();
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'banners',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
 
     await mkdir(uploadsDirectory, {
       recursive: true,

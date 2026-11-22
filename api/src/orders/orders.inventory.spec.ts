@@ -361,6 +361,7 @@ describe('OrdersService warehouse inventory integration', () => {
       createMany: createUnits,
     };
     tx.stockMovement = {
+      findFirst: vi.fn().mockResolvedValue(null),
       createMany: vi.fn().mockResolvedValue({ count: 2 }),
     };
 
