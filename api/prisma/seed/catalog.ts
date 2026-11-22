@@ -752,7 +752,7 @@ export async function seedCatalog(
     await db.productImage.upsert(
       fixture(`${name}-image`, {
         productId: id(name),
-        url: `${assetBase}/${imageFile}.png?v=2`,
+        url: `${assetBase}/${imageFile}.webp?v=3`,
         alt: title,
         type: 'IMAGE',
         isMain: true,
