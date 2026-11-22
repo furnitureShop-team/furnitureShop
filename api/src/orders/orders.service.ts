@@ -54,6 +54,7 @@ export class OrdersService {
           id: {
             in: productIds,
           },
+          isActive: true,
         },
       });
 
@@ -62,14 +63,8 @@ export class OrdersService {
       );
 
       for (const item of dto.items) {
-        const product = productsMap.get(item.productId);
-        if (!product) {
+        if (!productsMap.has(item.productId)) {
           throw new ResourceNotFoundException('Product', item.productId);
-        }
-        if (!product.isActive) {
-          throw new BadRequestException(
-            `Product "${product.name}" is inactive or removed and cannot be ordered`,
-          );
         }
       }
 
@@ -117,8 +112,14 @@ export class OrdersService {
       for (const item of dto.items) {
         const product = productsMap.get(item.productId)!;
         const updateResult = await tx.product.updateMany({
-          where: { id: item.productId, stock: { gte: item.quantity } },
-          data: { stock: { decrement: item.quantity } },
+          where: {
+            id: item.productId,
+            isActive: true,
+            stock: { gte: item.quantity },
+          },
+          data: {
+            stock: { decrement: item.quantity },
+          },
         });
         if (updateResult.count === 0) {
           throw new BadRequestException(

@@ -132,6 +132,7 @@ describe('OrdersService.create business rules', () => {
       where: {
         id: 'product-a',
         stock: { gte: 2 },
+        isActive: true,
       },
       data: {
         stock: { decrement: 2 },
@@ -142,6 +143,7 @@ describe('OrdersService.create business rules', () => {
       where: {
         id: 'product-b',
         stock: { gte: 1 },
+        isActive: true,
       },
       data: {
         stock: { decrement: 1 },
@@ -164,6 +166,7 @@ describe('OrdersService.create business rules', () => {
       where: {
         id: 'product-a',
         stock: { gte: 6 },
+        isActive: true,
       },
       data: {
         stock: { decrement: 6 },
