@@ -137,7 +137,8 @@
     "submitting": "Processing...",
     "validationError": "Please provide your name and phone number",
     "addressRequired": "Enter a delivery address for courier delivery.",
-    "submitError": "Failed to place order. Please try again or contact support."
+    "submitError": "Failed to place order. Please try again or contact support.",
+    "mergeError": "We couldn't merge your carts. Please try again."
   },
   "OrderConfirmation": {
     "title": "Thank you for your order!",

@@ -14,6 +14,9 @@ export default defineConfig({
       'test/admin-user-role.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
+      'test/cart-merge-retry.test.ts',
+      'test/auth-cart-test.ts',
+      'test/safe-auth-redirect.test.ts',
     ],
   },
 });
