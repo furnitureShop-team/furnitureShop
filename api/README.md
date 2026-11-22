@@ -32,6 +32,15 @@
 
 - `PORT` — Порт сервера (по умолчанию `3001`).
 - `DATABASE_URL` — Строка подключения PostgreSQL.
+- `FRONTEND_BASE_URL` — публичный origin фронтенда для ссылок сброса пароля.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` и
+  `SMTP_FROM` — настройки доставки писем восстановления. В разработке используйте
+  Mailpit: `docker compose -f docker-compose.mailpit.yml up -d`; письма доступны на
+  `http://localhost:8025`, SMTP работает на `localhost:1025`. В production задайте
+  реальные SMTP credentials через secret manager.
+- `AUTH_FORGOT_PASSWORD_LIMIT` / `AUTH_FORGOT_PASSWORD_TTL_MS` и
+  `AUTH_RESET_PASSWORD_LIMIT` / `AUTH_RESET_PASSWORD_TTL_MS` — лимиты запросов
+  восстановления по IP.
 - `DEMO_ASSET_BASE_URL` — Базовый URL для картинок фикстур.
 - `JWT_SECRET` и `JWT_REFRESH_SECRET` — отдельные случайные секреты для подписи
   access- и refresh-токенов. Нужны в каждом окружении; должны отличаться и быть
@@ -141,6 +150,12 @@
 **Banners:**
 - `GET /banners` — Активные баннеры.
 
+**Authentication recovery:**
+
+- `POST /auth/forgot-password` — запросить письмо сброса пароля; ответ не раскрывает,
+  существует ли аккаунт.
+- `POST /auth/reset-password` — установить новый пароль по одноразовому токену.
+
 ## Формат ошибок
 
 - `HttpExceptionFilter` возвращает единый JSON:
@@ -160,7 +175,7 @@
 - `npm run build`
 - `npm run lint`
 - `npm test`
-- 
+
 ## TASK-16
 
 Для ресурса выберите REST API. Сгенерированный класс entity не создаёт таблицу: источником структуры базы остаётся Prisma-схема.

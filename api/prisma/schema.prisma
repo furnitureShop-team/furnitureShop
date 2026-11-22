@@ -13,6 +13,8 @@ model User {
   username    String   @unique
   displayName String?
   password    String
+  passwordResetTokenHash      String?   @unique
+  passwordResetTokenExpiresAt DateTime?
   phone       String?
   role        Role     @default(USER)
   userType    UserType @default(INDIVIDUAL)

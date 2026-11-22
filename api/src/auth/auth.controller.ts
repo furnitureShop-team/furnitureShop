@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Post,
@@ -15,8 +16,10 @@ import type { CookieOptions, Request, Response } from 'express';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { authThrottle } from './auth-rate-limit.config.js';
 import { AuthService } from './auth.service.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import type { AuthRequest } from './types/auth-request.type.js';
 
 export const REFRESH_COOKIE = 'refresh_token';
@@ -35,6 +38,23 @@ export const getRefreshCookieOptions = (
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Throttle(authThrottle('forgotPassword'))
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  requestPasswordReset(
+    @Body() dto: ForgotPasswordDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.authService.requestPasswordReset(dto.email, acceptLanguage);
+  }
+
+  @Throttle(authThrottle('resetPassword'))
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.token, dto.password);
+  }
 
   @Throttle(authThrottle('register'))
   @Post('register')

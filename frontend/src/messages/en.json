@@ -489,7 +489,31 @@
       "submit": "Login",
       "submitting": "Logging in...",
       "noAccount": "Don't have an account?",
-      "registerLink": "Register"
+      "registerLink": "Register",
+      "forgotPasswordLink": "Forgot password?"
+    },
+    "forgotPassword": {
+      "title": "Reset your password",
+      "description": "Enter your account email and we’ll send reset instructions if an account exists.",
+      "email": "Email",
+      "emailPlaceholder": "example@mail.com",
+      "submit": "Send reset link",
+      "submitting": "Sending...",
+      "sent": "If an account exists for this email address, we’ve sent reset instructions.",
+      "error": "We couldn’t process the request. Please try again.",
+      "backToLogin": "Back to login"
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "description": "Enter and confirm your new password.",
+      "password": "New password",
+      "confirmPassword": "Confirm new password",
+      "submit": "Save new password",
+      "submitting": "Saving...",
+      "success": "Your password has been changed. You can now sign in with it.",
+      "invalidLink": "This reset link is invalid, expired, or already used. Request a new one.",
+      "requestNewLink": "Request a new reset link",
+      "backToLogin": "Back to login"
     },
     "validation": {
       "email": "Enter a valid email",

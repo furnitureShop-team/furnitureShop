@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,9 +11,14 @@ import { createHash, randomBytes } from 'crypto';
 import type { RegisterDto } from './dto/register.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PasswordResetEmailService } from './password-reset-email.service.js';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private static readonly PASSWORD_RESET_TTL_MS = 10 * 60 * 1000;
+  private static readonly PASSWORD_RESET_MESSAGE =
+    'If an account exists for this email address, we’ve sent reset instructions.';
   private readonly refreshSecret: string;
   private readonly refreshExpiresIn: string;
   private readonly saltRounds: number;
@@ -21,6 +27,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
     private readonly prisma: PrismaService,
+    private readonly passwordResetEmailService: PasswordResetEmailService,
   ) {
     const refreshSecret = process.env.JWT_REFRESH_SECRET;
     if (!refreshSecret?.trim()) {
@@ -83,6 +90,91 @@ export class AuthService {
     }
 
     return this.generateTokenPair(user.id, user.role);
+  }
+
+  async requestPasswordReset(email: string, acceptLanguage?: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, email: true },
+    });
+
+    if (user) {
+      const token = randomBytes(32).toString('hex');
+      const tokenHash = this.hashToken(token);
+      const expiresAt = new Date(
+        Date.now() + AuthService.PASSWORD_RESET_TTL_MS,
+      );
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordResetTokenHash: tokenHash,
+          passwordResetTokenExpiresAt: expiresAt,
+        },
+      });
+
+      try {
+        const locale = this.getResetLocale(acceptLanguage);
+        const resetUrl = this.buildPasswordResetUrl(token, locale);
+        await this.passwordResetEmailService.sendPasswordResetEmail(
+          user.email,
+          resetUrl,
+          locale,
+        );
+      } catch {
+        this.logger.error('Password reset email delivery failed');
+      }
+    }
+
+    return { message: AuthService.PASSWORD_RESET_MESSAGE };
+  }
+
+  async resetPassword(token: string, password: string) {
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new BadRequestException('Password must be at most 72 bytes');
+    }
+
+    const tokenHash = this.hashToken(token);
+    const now = new Date();
+    const user = await this.prisma.user.findFirst({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetTokenExpiresAt: { gt: now },
+      },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new BadRequestException('Invalid or expired password reset link');
+    }
+
+    const hashedPassword = await bcrypt.hash(password, this.saltRounds);
+    await this.prisma.$transaction(async (transaction) => {
+      const result = await transaction.user.updateMany({
+        where: {
+          id: user.id,
+          passwordResetTokenHash: tokenHash,
+          passwordResetTokenExpiresAt: { gt: new Date() },
+        },
+        data: {
+          password: hashedPassword,
+          passwordResetTokenHash: null,
+          passwordResetTokenExpiresAt: null,
+        },
+      });
+
+      if (result.count !== 1) {
+        throw new BadRequestException('Invalid or expired password reset link');
+      }
+
+      await transaction.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
+
+    return { message: 'Password has been reset successfully' };
   }
 
   async refresh(rawRefreshToken: string | undefined) {
@@ -188,6 +280,53 @@ export class AuthService {
 
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
+  }
+
+  private getResetLocale(acceptLanguage?: string): 'ru' | 'ky' | 'en' {
+    const requestedLocale = acceptLanguage
+      ?.split(',')[0]
+      ?.split('-')[0]
+      ?.trim()
+      .toLowerCase();
+    return requestedLocale === 'ru' ||
+      requestedLocale === 'ky' ||
+      requestedLocale === 'en'
+      ? requestedLocale
+      : 'ru';
+  }
+
+  private buildPasswordResetUrl(token: string, locale: string): string {
+    const configuredBaseUrl = process.env.FRONTEND_BASE_URL;
+    const baseUrl =
+      configuredBaseUrl ||
+      (process.env.NODE_ENV === 'production'
+        ? undefined
+        : 'http://localhost:3000');
+
+    if (!baseUrl) {
+      throw new Error('FRONTEND_BASE_URL must be configured');
+    }
+
+    let url: URL;
+    try {
+      url = new URL(baseUrl);
+    } catch {
+      throw new Error('FRONTEND_BASE_URL must be a valid HTTP(S) URL');
+    }
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash ||
+      url.username ||
+      url.password
+    ) {
+      throw new Error('FRONTEND_BASE_URL must be an HTTP(S) origin');
+    }
+
+    url.pathname = `/${locale}/reset-password`;
+    url.searchParams.set('token', token);
+    return url.toString();
   }
 
   private issueAccessToken(userId: string, role: Role) {
