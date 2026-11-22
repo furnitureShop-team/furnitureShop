@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
-import { createFixtureSlugMap } from './seed-utils.js';
+import { createFixtureSlugMap } from './seed-utils.ts';
 
 if (process.env.NODE_ENV === 'production') {
   throw new Error('Demo fixtures cannot be populated in production mode!');
@@ -416,8 +416,7 @@ try {
             status,
             deliveryMethod,
             paymentMethod,
-            customerName:
-              user === 'company' ? 'Demo Company' : 'Demo Customer',
+            customerName: user === 'company' ? 'Demo Company' : 'Demo Customer',
             customerPhone:
               user === 'company' ? '+996000000002' : '+996000000001',
             customerEmail:
@@ -425,8 +424,7 @@ try {
                 ? 'company@example.test'
                 : 'buyer@example.test',
             userType: user === 'company' ? 'COMPANY' : 'INDIVIDUAL',
-            companyName:
-              user === 'company' ? 'Demo Furniture Company' : null,
+            companyName: user === 'company' ? 'Demo Furniture Company' : null,
             inn: user === 'company' ? '00000000000000' : null,
             okpo: user === 'company' ? '00000000' : null,
             deliveryAddress:
@@ -460,13 +458,7 @@ try {
           'A comfortable chair with good back support.',
           true,
         ],
-        [
-          'company',
-          'table',
-          4,
-          'Good table, but assembly took time.',
-          true,
-        ],
+        ['company', 'table', 4, 'Good table, but assembly took time.', true],
         [
           'manager',
           'sofa',
@@ -476,13 +468,7 @@ try {
         ],
       ] as const;
 
-      for (const [
-        userId,
-        productId,
-        rating,
-        comment,
-        isPublished,
-      ] of reviews) {
+      for (const [userId, productId, rating, comment, isPublished] of reviews) {
         await db.review.upsert({
           where: {
             userId_productId: {
@@ -530,9 +516,7 @@ try {
       const now = new Date();
 
       function plusDays(days: number, hours = 0): Date {
-        return new Date(
-          now.getTime() + (days * 24 + hours) * 60 * 60 * 1000,
-        );
+        return new Date(now.getTime() + (days * 24 + hours) * 60 * 60 * 1000);
       }
 
       const banners = [
