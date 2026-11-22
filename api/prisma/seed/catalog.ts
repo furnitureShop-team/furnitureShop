@@ -711,7 +711,8 @@ export async function seedCatalog(
     isSale,
     imageFile,
   ] of products) {
-    const slug = productSlugs.get(id(name))!;
+    const productId = id(name);
+    const slug = productSlugs.get(productId)!;
 
     const materials = materialsByCategory[category] ?? ['ЛДСП и дерево'];
     const materialIndex =
@@ -719,27 +720,34 @@ export async function seedCatalog(
       materials.length;
     const material = materials[materialIndex] ?? 'ЛДСП и дерево';
 
-    await db.product.upsert(
-      fixture(name, {
-        name: title,
-        slug,
-        categoryId: id(category),
-        price,
-        oldPrice,
-        stock,
-        currency: 'KGS',
-        isNew,
-        isHit,
-        isSale,
+    const productData = {
+      name: title,
+      slug,
+      categoryId: id(category),
+      price,
+      oldPrice,
+      stock,
+      currency: 'KGS',
+      isNew,
+      isHit,
+      isSale,
+      description:
+        'Демонстрационный товар для проверки магазина. Не предназначен для продажи.',
+      characteristics: {
+        material,
+        assemblyRequired: true,
+      },
+    };
+
+    await db.product.upsert({
+      where: { id: productId },
+      create: {
+        id: productId,
+        ...productData,
         isActive: !inactiveProductNames.has(name),
-        description:
-          'Демонстрационный товар для проверки магазина. Не предназначен для продажи.',
-        characteristics: {
-          material,
-          assemblyRequired: true,
-        },
-      }),
-    );
+      },
+      update: productData,
+    });
 
     await db.productImage.upsert(
       fixture(`${name}-image`, {
