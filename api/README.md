@@ -8,19 +8,17 @@
 - `npm ci`
 - `cp .env.example .env`
 - Проверить `DATABASE_URL`, `PUBLIC_API_URL` и `CORS_ORIGINS` в `.env`.
-- Сгенерировать и добавить в `.env` два отдельных JWT-секрета командами
-  `openssl rand -base64 48` (запустите команду отдельно для `JWT_SECRET` и
-  `JWT_REFRESH_SECRET`). Для каждого окружения используйте собственные
-  случайные значения и храните их только в локальном `.env` или secret manager.
-  Не коммитьте реальные секреты. Для запуска нужны два разных значения длиной
-  не менее 32 байт каждое.
+- Запустить `openssl rand -base64 48` отдельно для `JWT_SECRET` и
+  `JWT_REFRESH_SECRET`. Сохранить значения в локальном `.env` или secret manager
+  и использовать отдельные значения для каждого окружения.
+- Подготовить пустую базу PostgreSQL, указанную в `DATABASE_URL`, если она ещё не создана.
 - `npm run db:deploy`
 - `npm run db:generate`
 - `npm run db:seed` — при необходимости заполнить локальную базу демоданными.
 - `npm run start:dev`
 
 - API: `http://localhost:3001`
-- Статика: `http://localhost:3001/static/demo/sofa.png`
+- Статика: `http://localhost:3001/static/demo/02_sofa.webp`
 
 ## Требования
 
@@ -45,16 +43,29 @@
   отсутствии пароля предупреждает и использует `12345678`. В остальных
   непродовых режимах seed требует явное значение. В `production` seed
   запрещён независимо от пароля.
-- `JWT_SECRET` подписывает access JWT с алгоритмом `HS256`.
-  `JWT_REFRESH_SECRET` обязателен при запуске, но текущие refresh-токены
-  представляют собой случайные строки и этим секретом не подписываются.
-  Секреты должны отличаться, содержать не менее 32 байт каждый и не иметь
-  пробелов в начале или конце. Храните реальные значения вне репозитория.
+- `JWT_SECRET` — обязательный секрет для подписи и проверки access JWT
+  с алгоритмом `HS256`.
+- `JWT_REFRESH_SECRET` — обязательная переменная конфигурации, которую
+  приложение проверяет при запуске. Её значение требуется только при
+  проверке конфигурации.
+- Оба значения должны отличаться, занимать не менее 32 байт в UTF-8 каждое
+  и не содержать пробельных символов по краям. Храните реальные значения вне репозитория.
 - `JWT_ACCESS_EXPIRES_IN` — срок действия access JWT, по умолчанию `15m`.
 - `JWT_REFRESH_EXPIRES_IN` — срок действия refresh-токена и его cookie, по
   умолчанию `7d`. Для обоих сроков укажите положительное целое число с
   единицей `s`, `m`, `h` или `d`, например `30m`.
-- `.env` читается при запуске через `loadEnvFile` в `main.ts`. После изменения — перезапустить сервер.
+- `BCRYPT_SALT_ROUNDS` — стоимость хеширования паролей при регистрации и
+  создании учётных записей. Целое число от 10 до 15, по умолчанию `12`.
+- `CORS_ORIGINS` и настройки лимитов описаны в разделах
+  [«Разрешённые origins»](#разрешённые-origins-cors_origins) и
+  [«Ограничения запросов авторизации»](#ограничения-запросов-авторизации).
+- `TRUST_PROXY` — настройка доверенных прокси Express, по умолчанию `false`.
+  При работе через доверенный прокси задайте его адрес или CIDR.
+  Число прокси-переходов в качестве значения отклоняется.
+
+При запуске из `api/` Backend загружает `.env`, если файл существует. В окружении
+развёртывания переменные также можно задать до запуска процесса. После изменения
+настроек перезапустите Backend.
 
 ## Работа с базой данных
 
@@ -62,24 +73,23 @@
 
 - `npm run db:deploy` — применить все миграции.
 - `npm run db:generate` — сгенерировать Prisma Client.
-- `npm run db:seed` — заполнить тестовыми данными.
+- `npm run db:seed` — при необходимости заполнить локальную базу демоданными.
 
 **Изменение схемы (новая миграция):**
 
-- 1. Откройте `prisma/schema.prisma`.
-- 2. Внесите изменения.
-- 3. Создайте и примените миграцию: `npm run db:migrate -- --name describe_your_change`
-- `db:migrate` — создаёт новую папку миграции в `prisma/migrations/` и применяет её. Обновляет Prisma Client.
-- 4. Проверьте SQL в `prisma/migrations/.../migration.sql`. Убедитесь, что нет потери данных (`DROP COLUMN`, `DROP TABLE`).
-- 5. Перезапустите сервер: `npm run start:dev`
-
-**Посмотреть SQL без применения:**
-
-- `npx prisma migrate dev --create-only --name describe_your_change`
+1. Внесите изменения в `prisma/schema.prisma`.
+2. Создайте файл миграции, отложив её применение:
+   `npm run db:migrate -- --create-only --name describe_your_change`.
+3. Проверьте SQL в `prisma/migrations/.../migration.sql`, особенно операции
+   с потерей данных, например `DROP COLUMN` и `DROP TABLE`.
+4. Примените миграцию к локальной базе командой `npm run db:migrate`.
+   Эта команда также обновляет Prisma Client.
+5. Перезапустите сервер командой `npm run start:dev`.
 
 **Применение существующих миграций:**
 
-- `npm run db:deploy` — Применяет только уже существующие миграции. Безопасно для продакшена.
+- `npm run db:deploy` — применяет ожидающие миграции из `prisma/migrations/`.
+  Используйте эту команду при развёртывании с предварительно проверенным SQL.
 
 **Проверка состояния миграций:**
 
@@ -87,26 +97,38 @@
 
 **Reset базы (только для разработки):**
 
-- `npx prisma migrate reset` — Удаляет всю БД, создаёт заново, применяет все миграции, запускает seed. ВНИМАНИЕ: Все данные теряются.
+- `npx prisma migrate reset` — сбрасывает схему PostgreSQL и все её данные,
+  заново применяет миграции и запускает seed.
 
 **Prisma Studio (визуальный редактор БД):**
 
 - `npm run db:studio` — Открывает веб-интерфейс на `http://localhost:5555`. Можно просматривать и редактировать данные.
 
-**Фикстуры (seed) создают:**
+**Демозаписи, которые seed добавляет на пустую базу:**
 
-- `Users` — 4
-- `Categories` — 7
-- `Products` — 8
-- `ProductImages` — 10
-- `Orders` — 4
-- `OrderItems` — 4
-- `Reviews` — 3
+- `User` — 4 (два `USER`, один `MANAGER` и один `WAREHOUSE`)
+- `Category` — 7
+- `Product` — 50 (45 активных и 5 неактивных)
+- `ProductImage` — 52 (50 изображений, 1 видео и 1 PDF)
+- `Order` — 4
+- `OrderItem` — 4
+- `Review` — 3
 - `Wishlist` — 3
-- `Banners` — 3
-- Повторный `npm run db:seed` использует `upsert` по стабильным ID фикстур.
-  Для существующих демозаписей он может обновить переданные поля, в том числе
-  хеши паролей демоаккаунтов.
+- `Banner` — 3 (`banner-living`, `banner-dining`, `banner-bedroom`).
+  Они используют `banner.webp`, `banner2.webp` и `banner3.webp` из `public/demo/`.
+
+Повторный `npm run db:seed` выполняет `upsert` по стабильным ID фикстур. Для
+`Review` и `Wishlist` ключом служит пара `userId` и `productId`. Seed может
+перезаписать поля демозаписей, включая хеши паролей. У существующих товаров
+сохраняется `isActive`, у существующих демобаннеров — `endsAt`.
+Эти значения задаются при создании записи.
+Фотографии товаров используют WebP из `public/demo/`.
+Записи видео и PDF ссылаются на `sofa.mp4` и `sofa-spec.pdf`. Эти файлы нужно
+предоставить отдельно, если требуется открыть вложения.
+
+Демоаккаунта `ADMIN` нет. Для создания первого администратора задайте
+`ADMIN_EMAIL` и `ADMIN_USERNAME`, затем запустите `npm run admin:create`.
+Команда запрашивает пароль интерактивно.
 
 **Правила работы с миграциями:**
 
@@ -118,29 +140,38 @@
 ## Скрипты
 
 - `npm run start:dev` — Запуск в dev-режиме (watch).
-- `npm run start:prod` — Запуск прод-сборки (`dist/main`).
+- `npm run start:prod` — запуск `dist/main` после сборки.
 - `npm run build` — Сборка NestJS в `dist/`.
-- `npm run format` — Форматирование Prettier.
+- `npm run format` — форматирование файлов TypeScript в `src/`, `test/` и `prisma/`.
+- `npm run format:check` — проверка форматирования тех же файлов через Prettier.
 - `npm run lint` — Проверка oxlint.
 - `npm test` — Запуск vitest.
 - `npm run db:generate` — Сгенерировать Prisma Client.
-- `npm run db:migrate -- --name ...` — Создать новую миграцию.
-- `npm run db:deploy` — Применить все миграции.
+- `npm run db:migrate -- --name ...` — создать и применить миграцию в локальной базе.
+- `npm run db:deploy` — применить ожидающие миграции.
 - `npm run db:seed` — Заполнить БД фикстурами.
 - `npm run db:studio` — Открыть Prisma Studio.
 
 ## Модели
 
+Источником структуры базы служит `prisma/schema.prisma`. Генерация REST-ресурса
+или класса entity в NestJS сама по себе таблицу не создаёт.
+
 - `User` — физлицо или компания. Роли `USER`, `MANAGER`, `WAREHOUSE`, `ADMIN`.
   `password` хранится в виде хеша.
-- `Category` — Дерево категорий. `slug` уникален. `parentId` — подкатегории.
-- `Product` — Каталог. Цены в KGS. Флаги `isNew`, `isHit`, `isSale`.
+- `Category` — дерево категорий. `slug` уникален. `parentId` указывает на родительскую категорию.
+- `Product` — товар каталога. Валюта по умолчанию — `KGS`. Флаги `isNew`, `isHit`, `isSale`.
 - `ProductImage` — Медиа (IMAGE / VIDEO / PDF). `isMain` — главное фото.
 - `Order` — Заказ. Статус, оплата, доставка. Гостевой — `userId = null`.
 - `OrderItem` — Позиция. Снимок `productName`, `productSlug`, `unitPrice`.
 - `Review` — Отзыв. `@@unique([userId, productId])`.
 - `Banner` — Баннер с расписанием показа.
 - `Wishlist` — Избранное. `@@unique([userId, productId])`.
+- `CartItem` — позиция корзины пользователя. `@@unique([userId, productId])`.
+- `RefreshToken` — хеш refresh-токена, срок действия и данные об отзыве и замене.
+- `Warehouse`, `ProductUnit`, `StockMovement` — склады, штрихкодированные единицы
+  товара и история их движений.
+- `RoleAssignmentAudit` — журнал назначения ролей.
 
 ## API Endpoints
 
@@ -169,7 +200,7 @@ email длиной до 320 символов, `username` имеет длину 3
 `400`. Если пароль прошёл валидацию DTO, `AuthService` проверяет его размер
 в UTF-8 и возвращает `401` при превышении 72 байт.
 
-Профиль читается через `/auth/me`. Отдельного API обновления профиля сейчас нет.
+Профиль читается через `GET /auth/me`. Отдельного маршрута обновления профиля нет.
 
 Регистрация, вход и refresh возвращают одну и ту же форму ответа сессии.
 В ответе ниже `<accessToken>` обозначает выданный сервером JWT.
@@ -195,19 +226,21 @@ email длиной до 320 символов, `username` имеет длину 3
 }
 ```
 
-Refresh-токен передаётся только в cookie `refresh_token`. Это случайная строка,
-в БД хранится её SHA-256-хеш. Cookie имеет `Path=/api/auth`, `HttpOnly`,
-`SameSite=Lax` и `Secure` в production. При refresh сервер заменяет токен.
-Повторное использование уже заменённого токена отзывает все действующие
-refresh-токены его пользователя. Logout также очищает старую cookie с `Path=/`.
+Refresh-токен — непрозрачная hex-строка из 32 случайных байт. Он передаётся
+только в cookie `refresh_token`. Сервер хранит в БД SHA-256-хеш строки и ищет
+запись по нему при проверке. Cookie имеет `Path=/api/auth`,
+`HttpOnly`, `SameSite=Lax` и `Secure` в production. При refresh сервер заменяет
+токен. Повторное использование заменённого токена отзывает все действующие
+refresh-токены пользователя. При регистрации, входе, refresh и выходе сервер
+также очищает старую cookie с `Path=/`.
 
 Для браузерного refresh используйте `/api/auth/refresh` через frontend.
 Путь cookie не совпадает с прямым `/auth/refresh` на Backend, поэтому клиент
 с cookie jar не отправит её на прямой путь автоматически.
 
-Примеры через локальный frontend. Первая команда создаёт аккаунт и сохраняет
-cookie, вторая обновляет сессию. Для входа в существующий аккаунт отправьте
-`{"username":"docs_buyer","password":"<password>"}` на `/api/auth/login`.
+Команды через локальный frontend создают аккаунт, обновляют сессию и завершают её.
+Для входа в существующий аккаунт отправьте
+`{"username":"docs_buyer","password":"<password>"}` с методом `POST` на `/api/auth/login`.
 
 ```bash
 curl -i -c cookies.txt --json \
@@ -232,7 +265,8 @@ curl -i -b cookies.txt -c cookies.txt -X POST http://localhost:3000/api/auth/log
 | `new`          | Флаг `isNew`. Допустимы те же значения.                                                                                                                                  |
 | `hit`          | Флаг `isHit`. Допустимы те же значения.                                                                                                                                  |
 
-Пример запроса к категории с фильтром распродажи.
+Запрос `GET /products?categorySlug=sofas` выбирает товары категории `sofas`.
+Чтобы дополнительно оставить только товары на распродаже, используйте `sale=true`.
 
 ```bash
 curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=25'
@@ -253,17 +287,29 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 ```
 
 - `GET /products/:id` — один активный товар по ID или slug, `404` при отсутствии.
+
+Маршруты для `ADMIN`:
+
+- `GET /products/admin/list` — страница товаров. Принимает `page` и `limit`
+  с теми же ограничениями, а также `status=active` или `status=inactive`.
+  При отсутствии `status` возвращает и активные, и неактивные товары.
+- `GET /products/admin/:id` — товар по ID, включая неактивный, `404` при отсутствии.
 - `POST /products` — создать товар.
 - `PATCH /products/:id` — обновить товар.
 - `DELETE /products/:id` — деактивировать товар, `204`.
+- `PATCH /products/:id/restore` — снова активировать товар.
+- `POST /products/:id/images` — загрузить файл в поле `image` формы
+  `multipart/form-data`. Допустимы JPEG, PNG, WebP и AVIF до 5 МиБ.
+- `PATCH /products/:id/images/:imageId` — обновить данные медиафайла.
+- `DELETE /products/:id/images/:imageId` — удалить медиафайл, `204`.
 
 ### Категории
 
-- `GET /categories` — Все категории.
-- `GET /categories/:id` — Одна.
-- `POST /categories` — Создать.
-- `PATCH /categories/:id` — Обновить.
-- `DELETE /categories/:id` — Удалить (204).
+- `GET /categories` — публичный список категорий.
+- `GET /categories/:id` — публичное чтение категории по ID.
+- `POST /categories` — создать категорию, Bearer `ADMIN`.
+- `PATCH /categories/:id` — обновить категорию, Bearer `ADMIN`.
+- `DELETE /categories/:id` — удалить категорию, Bearer `ADMIN`, `204`.
 
 ### Корзина
 
@@ -386,6 +432,8 @@ curl -H 'Authorization: Bearer <accessToken>' \
 - `POST /orders` — создать заказ с необязательным Bearer.
 - `GET /orders` — Bearer `MANAGER` или `ADMIN`. Возвращает страницу заказов.
   Фильтры `search`, `status`, `startDate`, `endDate`, `page`, `limit`.
+  Даты передаются в формате `YYYY-MM-DD`. Обе границы включаются целиком
+  в часовом поясе `Asia/Bishkek`. Если `endDate` раньше `startDate`, API возвращает `400`.
 - `GET /orders/my` — Bearer любой роли. Без query и тела. Возвращает `200`
   и массив заказов текущего пользователя, новые первыми. При отсутствии
   заказов возвращается `[]`. `totalAmount` и `unitPrice` — строки.
@@ -395,6 +443,9 @@ curl -H 'Authorization: Bearer <accessToken>' \
   публичный DTO со своими данными без маскирования. Гость и другой
   пользователь получают публичный DTO с маскированными данными клиента,
   `comment: null` и `userId: null`. Неизвестный заказ возвращает `404`.
+- `GET /orders/:id/confirmation` — публичное подтверждение заказа.
+  Возвращает `id`, `status`, `createdAt`, `totalAmount` и `items` без данных
+  клиента. Неизвестный заказ возвращает `404`.
 - `PATCH /orders/:id` — изменить статус, Bearer `MANAGER` или `ADMIN`.
 
 Пример `200` для `GET /orders/my` с одним заказом.
@@ -411,7 +462,7 @@ curl -H 'Authorization: Bearer <accessToken>' \
     "createdAt": "2026-10-03T10:00:00.000Z",
     "items": [
       {
-        "productName": "Warmth Sofa",
+        "productName": "Уютный диван",
         "productSlug": "warmth-sofa",
         "unitPrice": "32000",
         "quantity": 1
@@ -430,6 +481,21 @@ curl -H 'Authorization: Bearer <accessToken>' \
   `sortOrder`, `startsAt`, `endsAt`, `createdAt`, `updatedAt`. `alt`, `link`,
   `startsAt` и `endsAt` могут быть `null`. Сортировка по `sortOrder`
   по возрастанию, при равенстве — новые баннеры первыми.
+- Для `ADMIN` также доступны `POST /banners` для создания, `PATCH /banners/:id`
+  для обновления, `POST /banners/:id/image` для замены изображения файлом и
+  `DELETE /banners/:id` для удаления с ответом `204`.
+
+### Управление пользователями
+
+Все маршруты требуют Bearer `ADMIN`.
+
+- `GET /users` — список учётных записей для управления ролями.
+  `search` до 100 символов фильтрует список.
+- `GET /users/role-audit` — журнал назначения ролей.
+  Оба списка используют `page` и `limit` с теми же ограничениями, что и товары.
+- `POST /users` — создать учётную запись. Принимает поля регистрации
+  и обязательную роль `USER`, `MANAGER` или `WAREHOUSE`.
+- `PATCH /users/:id/role` — назначить одну из тех же ролей, тело `{role}`.
 
 ### Аналитика
 
@@ -437,6 +503,8 @@ curl -H 'Authorization: Bearer <accessToken>' \
 возвращает объект сводки. `totalOrders` считает все заказы, `totalUsers` —
 только пользователей с ролью `USER`, `totalProducts` — активные товары.
 `totalRevenue` — строковая сумма `totalAmount` доставленных заказов.
+
+Пример сводки после seed на пустой базе.
 
 ```json
 {
@@ -447,7 +515,7 @@ curl -H 'Authorization: Bearer <accessToken>' \
   "deliveredOrders": 1,
   "canceledOrders": 1,
   "totalUsers": 2,
-  "totalProducts": 8
+  "totalProducts": 45
 }
 ```
 
@@ -470,33 +538,26 @@ curl -H 'Authorization: Bearer <accessToken>' \
 
 - `git switch -c feature/task-name`
 - `cd api`
-- После изменения `schema.prisma`:
-- `npm run db:migrate -- --name describe_change`
-- `npm run db:generate`
+- При изменении `schema.prisma` следуйте шагам из раздела
+  [«Работа с базой данных»](#работа-с-базой-данных).
 - `npm run build`
 - `npm run lint`
 - `npm test`
 
-## TASK-16
-
-Для ресурса выберите REST API. Сгенерированный класс entity не создаёт таблицу: источником структуры базы остаётся Prisma-схема.
-
 ## Проверка доступа по ролям
 
-Для запуска нужны отдельные `JWT_SECRET` и `JWT_REFRESH_SECRET` в локальном
-`.env`. Приложение проверяет, что они заданы, отличаются друг от друга и имеют
-длину не менее 32 байт.
-
-- Публичные маршруты включают чтение товаров, категорий и опубликованных
-  баннеров, регистрацию и вход. `POST /orders` и `GET /orders/:id` используют
-  необязательный Bearer. Refresh и logout используют cookie.
+- Публичные маршруты включают чтение каталога, категорий, опубликованных
+  баннеров и подтверждения заказа, регистрацию и вход.
+  `POST /orders` и `GET /orders/:id` используют необязательный Bearer.
+  Refresh и logout используют cookie.
 - Любая роль с Bearer может читать профиль, работать со своей корзиной и
   просматривать `/orders/my`.
 - `MANAGER` и `ADMIN` могут получать `GET /orders` и менять статус через
   `PATCH /orders/:id`.
 - `WAREHOUSE` и `ADMIN` могут выполнять складские операции.
 - Только `ADMIN` создаёт и изменяет склады, читает `/banners/admin` и
-  `/analytics/summary`, создаёт, меняет и удаляет товары, категории и баннеры.
+  `/analytics/summary`, использует административные маршруты товаров и
+  пользователей и управляет товарами, категориями и баннерами.
 
 Защищённые Bearer-маршруты возвращают `401` без действительного access-токена.
 При недостаточных правах возвращается `403`. Роль читается из БД по `sub`
@@ -507,7 +568,7 @@ curl -H 'Authorization: Bearer <accessToken>' \
 - `POST /auth/login`: по умолчанию 5 запросов за 60 секунд на IP.
 - `POST /auth/register`: по умолчанию 3 запроса за 60 секунд на IP.
 - Счётчики login и register независимы.
-- Учитываются успешные, неуспешные и невалидные запросы.
+- Счётчик увеличивается до проверки DTO и учётных данных.
 - Смена email, username или пароля не сбрасывает счётчик.
 
 Настройки окружения:
@@ -528,16 +589,11 @@ curl -H 'Authorization: Bearer <accessToken>' \
 Длительность блокировки совпадает с TTL соответствующего маршрута
 и отсчитывается от запроса, превысившего лимит.
 
-Существующие ограничения остальных маршрутов сохраняются.
-После изменения настроек окружения приложение необходимо перезапустить.
+Общий лимит по умолчанию составляет 60 запросов за 60 секунд на маршрут и IP.
+Для `POST /orders` действует лимит 5 запросов за 60 секунд на IP.
 
 Счётчики хранятся в памяти отдельного процесса и сбрасываются при перезапуске.
 Для нескольких экземпляров API требуется общий storage.
-
-- Переменные окружения должны быть заданы до запуска приложения.
-- Для запуска собранного API с локальным `.env`:
-  `node --env-file=.env dist/main.js`.
-- После изменения переменных окружения приложение необходимо перезапустить.
 
 ## Разрешённые origins (`CORS_ORIGINS`)
 
@@ -560,8 +616,6 @@ CORS_ORIGINS=https://shop.example.com
 Credentials включены. Значение `*` не поддерживается.
 Если переменная отсутствует, пуста или содержит некорректный origin,
 приложение завершает запуск с ошибкой конфигурации.
-
-После изменения переменной перезапустите API.
 
 ## Завершение работы приложения
 
