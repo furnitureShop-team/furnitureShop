@@ -12,6 +12,8 @@ export default defineConfig({
     include: [
       'test/admin-banners.test.tsx',
       'test/admin-user-role.test.tsx',
+      'test/admin-user-create.test.tsx',
+      'test/custom-select.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
     ],

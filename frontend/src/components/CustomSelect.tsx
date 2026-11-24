@@ -54,7 +54,7 @@ export function CustomSelect({
   useEffect(() => {
     if (!isOpen) return;
 
-    const closeOnOutsidePointer = (event: PointerEvent) => {
+    const closeOnOutsideFocusOrPointer = (event: PointerEvent | FocusEvent) => {
       const target = event.target as Node;
 
       if (
@@ -94,13 +94,15 @@ export function CustomSelect({
       });
     };
 
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('pointerdown', closeOnOutsideFocusOrPointer);
+    document.addEventListener('focusin', closeOnOutsideFocusOrPointer);
     window.addEventListener('resize', updateMenuPosition);
     window.addEventListener('scroll', updateMenuPosition, true);
     updateMenuPosition();
 
     return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('pointerdown', closeOnOutsideFocusOrPointer);
+      document.removeEventListener('focusin', closeOnOutsideFocusOrPointer);
       window.removeEventListener('resize', updateMenuPosition);
       window.removeEventListener('scroll', updateMenuPosition, true);
     };
@@ -147,6 +149,8 @@ export function CustomSelect({
       event.preventDefault();
       const option = options[focusedIndex];
       if (option) selectOption(option);
+    } else if (event.key === 'Tab') {
+      setIsOpen(false);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       setIsOpen(false);
