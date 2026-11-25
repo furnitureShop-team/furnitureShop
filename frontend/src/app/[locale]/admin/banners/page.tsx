@@ -10,6 +10,7 @@ import {
 } from '@/lib/adminBannersApi';
 import { useTranslations } from 'next-intl';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
+import { getAdminBannerMutationErrorMessage } from '@/lib/adminBannerMutationError';
 
 const toDateTimeLocal = (value: string | null): string => {
   if (!value) return '';
@@ -47,6 +48,12 @@ export default function AdminBannersPage() {
 
   const accessT = useTranslations('CatalogAccess');
   const t = useTranslations('AdminBanners');
+  const getBannerMutationError = (error: unknown, fallback: string) =>
+    getCatalogMutationErrorMessage(
+      error,
+      accessT,
+      getAdminBannerMutationErrorMessage(error, fallback, (key) => t(key)),
+    );
 
   useEffect(() => {
     let isCancelled = false;
@@ -235,9 +242,7 @@ export default function AdminBannersPage() {
       console.error('Failed to save banner:', requestError);
 
       setSuccess('');
-      setError(
-        getCatalogMutationErrorMessage(requestError, accessT, t('saveError')),
-      );
+      setError(getBannerMutationError(requestError, t('saveError')));
     } finally {
       setIsSubmitting(false);
     }
@@ -274,13 +279,7 @@ export default function AdminBannersPage() {
       console.error('Failed to update banner status:', requestError);
       setSuccess('');
 
-      setError(
-        getCatalogMutationErrorMessage(
-          requestError,
-          accessT,
-          t('statusUpdateError'),
-        ),
-      );
+      setError(getBannerMutationError(requestError, t('statusUpdateError')));
     } finally {
       setUpdatingBannerId(null);
     }

@@ -79,6 +79,7 @@ const getApiError = (error: unknown) => {
 
 export default function AdminProductForm({ product }: AdminProductFormProps) {
   const t = useTranslations('AdminProducts');
+  const productT = useTranslations('ProductDetails');
   const accessT = useTranslations('CatalogAccess');
 
   const router = useRouter();
@@ -401,9 +402,9 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       <section className="flex flex-wrap gap-6 rounded-2xl border border-gray-200 bg-white p-6">
         {(
           [
-            ['isNew', 'NEW'],
-            ['isHit', 'HIT'],
-            ['isSale', 'SALE'],
+            ['isNew', productT('new')],
+            ['isHit', productT('hit')],
+            ['isSale', productT('sale')],
           ] as const
         ).map(([field, label]) => (
           <label key={field} className="flex items-center gap-2">
