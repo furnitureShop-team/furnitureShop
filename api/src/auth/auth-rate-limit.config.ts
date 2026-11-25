@@ -1,4 +1,4 @@
-type AuthEndpoint = 'login' | 'register';
+type AuthEndpoint = 'login' | 'register' | 'forgotPassword' | 'resetPassword';
 
 type AuthRateLimit = {
   limit: number;
@@ -40,6 +40,14 @@ export function getAuthRateLimits(
     register: {
       limit: readPositiveInteger(env, 'AUTH_REGISTER_LIMIT', 3),
       ttl: readPositiveInteger(env, 'AUTH_REGISTER_TTL_MS', 60_000),
+    },
+    forgotPassword: {
+      limit: readPositiveInteger(env, 'AUTH_FORGOT_PASSWORD_LIMIT', 3),
+      ttl: readPositiveInteger(env, 'AUTH_FORGOT_PASSWORD_TTL_MS', 60_000),
+    },
+    resetPassword: {
+      limit: readPositiveInteger(env, 'AUTH_RESET_PASSWORD_LIMIT', 10),
+      ttl: readPositiveInteger(env, 'AUTH_RESET_PASSWORD_TTL_MS', 60_000),
     },
   };
 }
