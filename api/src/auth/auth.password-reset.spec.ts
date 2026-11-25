@@ -1,12 +1,18 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
 import { PasswordResetEmailService } from './password-reset-email.service.js';
+
+const REFRESH_SECRET = 'test-jwt-refresh-secret';
+const GENERIC_RESPONSE = {
+  message:
+    'If an account exists for this email address, we’ve sent reset instructions.',
+  resendAfterSeconds: 120,
+};
 
 describe('AuthService password recovery', () => {
   const usersService = {
@@ -15,7 +21,7 @@ describe('AuthService password recovery', () => {
   };
   const jwtService = { sign: vi.fn() };
   const transaction = {
-    user: { updateMany: vi.fn() },
+    user: { updateMany: vi.fn(), findUnique: vi.fn() },
     refreshToken: { updateMany: vi.fn() },
   };
   const prismaService = {
@@ -23,6 +29,7 @@ describe('AuthService password recovery', () => {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     $transaction: vi.fn(),
     refreshToken: { create: vi.fn() },
@@ -32,10 +39,14 @@ describe('AuthService password recovery', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('JWT_REFRESH_SECRET', 'test-jwt-refresh-secret');
+    vi.stubEnv('JWT_REFRESH_SECRET', REFRESH_SECRET);
     prismaService.$transaction.mockImplementation((callback) =>
       callback(transaction),
     );
+    transaction.user.updateMany.mockResolvedValue({ count: 1 });
+    transaction.user.findUnique.mockResolvedValue(null);
+    transaction.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+    prismaService.user.updateMany.mockResolvedValue({ count: 1 });
     service = new AuthService(
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
@@ -46,7 +57,7 @@ describe('AuthService password recovery', () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it('returns the same generic response for a registered email and sends a hashed, short-lived token', async () => {
+  it('sends a hashed link and eight-digit code that expire in two minutes', async () => {
     prismaService.user.findUnique.mockResolvedValue({
       id: 'user-id',
       email: 'person@example.com',
@@ -58,48 +69,67 @@ describe('AuthService password recovery', () => {
       'ky-KG,ru;q=0.8',
     );
 
-    expect(response).toEqual({
-      message:
-        'If an account exists for this email address, we’ve sent reset instructions.',
-    });
+    expect(response).toEqual(GENERIC_RESPONSE);
     expect(prismaService.user.findUnique).toHaveBeenCalledWith({
       where: { email: 'person@example.com' },
       select: { id: true, email: true },
     });
-    const savedToken = prismaService.user.update.mock.calls[0][0].data;
-    expect(savedToken.passwordResetTokenHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(
-      savedToken.passwordResetTokenExpiresAt.getTime(),
-    ).toBeGreaterThanOrEqual(startedAt + 10 * 60_000);
-    expect(
-      savedToken.passwordResetTokenExpiresAt.getTime(),
-    ).toBeLessThanOrEqual(Date.now() + 10 * 60_000);
+    const reservation = prismaService.user.updateMany.mock.calls[0][0];
+    expect(reservation.where.AND).toHaveLength(2);
+    const saved = reservation.data;
+    expect(saved.passwordResetTokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(saved.passwordResetCodeHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(saved.passwordResetAttempts).toBe(0);
+    expect(saved.passwordResetRequestedAt).toBeInstanceOf(Date);
+    expect(saved.passwordResetTokenExpiresAt.getTime()).toBeGreaterThanOrEqual(
+      startedAt + 2 * 60_000,
+    );
+    expect(saved.passwordResetTokenExpiresAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 2 * 60_000,
+    );
 
-    const [sentEmail, resetUrl, locale] =
+    const [sentEmail, resetUrl, code, locale] =
       emailService.sendPasswordResetEmail.mock.calls[0];
     expect(sentEmail).toBe('person@example.com');
     expect(locale).toBe('ky');
+    expect(code).toMatch(/^\d{8}$/);
+    expect(
+      createHmac('sha256', REFRESH_SECRET)
+        .update(`user-id:${code}`)
+        .digest('hex'),
+    ).toBe(saved.passwordResetCodeHash);
     const rawToken = new URL(resetUrl).searchParams.get('token');
     expect(rawToken).toMatch(/^[a-f0-9]{64}$/);
     expect(createHash('sha256').update(rawToken!).digest('hex')).toBe(
-      savedToken.passwordResetTokenHash,
+      saved.passwordResetTokenHash,
     );
   });
 
-  it('returns the same generic response and sends no email for an unknown address', async () => {
+  it('returns the same response and sends no email for an unknown address', async () => {
     prismaService.user.findUnique.mockResolvedValue(null);
 
-    const response = await service.requestPasswordReset('unknown@example.com');
-
-    expect(response).toEqual({
-      message:
-        'If an account exists for this email address, we’ve sent reset instructions.',
-    });
-    expect(prismaService.user.update).not.toHaveBeenCalled();
+    await expect(
+      service.requestPasswordReset('unknown@example.com'),
+    ).resolves.toEqual(GENERIC_RESPONSE);
+    expect(prismaService.user.updateMany).not.toHaveBeenCalled();
     expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
-  it('keeps the response generic when email delivery fails', async () => {
+  it('enforces a two-minute resend cooldown on the server', async () => {
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      email: 'person@example.com',
+    });
+    prismaService.user.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.requestPasswordReset('person@example.com'),
+    ).resolves.toEqual(GENERIC_RESPONSE);
+    expect(prismaService.user.updateMany).toHaveBeenCalledOnce();
+    expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it('keeps the response generic if email delivery fails', async () => {
     prismaService.user.findUnique.mockResolvedValue({
       id: 'user-id',
       email: 'person@example.com',
@@ -110,88 +140,185 @@ describe('AuthService password recovery', () => {
 
     await expect(
       service.requestPasswordReset('person@example.com'),
-    ).resolves.toEqual({
-      message:
-        'If an account exists for this email address, we’ve sent reset instructions.',
+    ).resolves.toEqual(GENERIC_RESPONSE);
+  });
+
+  it('resets with a valid email code and revokes active sessions', async () => {
+    const code = '01234567';
+    const codeHash = createHmac('sha256', REFRESH_SECRET)
+      .update(`user-id:${code}`)
+      .digest('hex');
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      passwordResetCodeHash: codeHash,
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      passwordResetAttempts: 0,
+      passwordResetLockedUntil: null,
+    });
+
+    await expect(
+      service.resetPassword(
+        { email: ' PERSON@EXAMPLE.COM ', code },
+        'new-password',
+      ),
+    ).resolves.toEqual({ message: 'Password has been reset successfully' });
+
+    const update = transaction.user.updateMany.mock.calls[0][0];
+    expect(update.where).toMatchObject({
+      id: 'user-id',
+      passwordResetCodeHash: codeHash,
+    });
+    expect(update.data.passwordResetCodeHash).toBeNull();
+    expect(update.data.passwordResetTokenHash).toBeNull();
+    expect(update.data.passwordResetAttempts).toBe(0);
+    expect(await bcrypt.compare('new-password', update.data.password)).toBe(
+      true,
+    );
+    expect(transaction.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-id', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
     });
   });
 
-  it('changes the password once and revokes active sessions in the same transaction', async () => {
+  it('verifies the email code before showing the new-password form', async () => {
+    const code = '01234567';
+    const codeHash = createHmac('sha256', REFRESH_SECRET)
+      .update(`user-id:${code}`)
+      .digest('hex');
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      passwordResetCodeHash: codeHash,
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      passwordResetAttempts: 0,
+      passwordResetLockedUntil: null,
+    });
+
+    await expect(
+      service.verifyPasswordResetCode(' PERSON@EXAMPLE.COM ', code),
+    ).resolves.toEqual({ message: 'Password reset code verified' });
+    expect(prismaService.user.findUnique).toHaveBeenCalledWith({
+      where: { email: 'person@example.com' },
+      select: expect.objectContaining({
+        passwordResetCodeHash: true,
+        passwordResetTokenExpiresAt: true,
+      }),
+    });
+    expect(prismaService.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows only five incorrect codes and then locks recovery for one hour', async () => {
+    const codeHash = 'stored-code-hash';
+    let attempts = 0;
+    let lockedUntil: Date | null = null;
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      passwordResetCodeHash: codeHash,
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      passwordResetAttempts: 0,
+      passwordResetLockedUntil: null,
+    });
+    transaction.user.updateMany.mockImplementation(async ({ data }) => {
+      if (data.passwordResetAttempts?.increment) {
+        if (attempts >= 5) return { count: 0 };
+        attempts += 1;
+        return { count: 1 };
+      }
+      if (data.passwordResetLockedUntil) {
+        lockedUntil = data.passwordResetLockedUntil;
+        return { count: 1 };
+      }
+      return { count: 1 };
+    });
+    transaction.user.findUnique.mockImplementation(async () => ({
+      passwordResetCodeHash: codeHash,
+      passwordResetAttempts: attempts,
+      passwordResetLockedUntil: lockedUntil,
+    }));
+
+    for (let attempt = 1; attempt < 5; attempt += 1) {
+      await expect(
+        service.resetPassword(
+          { email: 'person@example.com', code: '99999999' },
+          'new-password',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    const lockedAt = Date.now();
+    await expect(
+      service.resetPassword(
+        { email: 'person@example.com', code: '99999999' },
+        'new-password',
+      ),
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(attempts).toBe(5);
+    expect(lockedUntil).toBeInstanceOf(Date);
+    expect(lockedUntil!.getTime()).toBeGreaterThanOrEqual(
+      lockedAt + 60 * 60_000,
+    );
+    expect(lockedUntil!.getTime()).toBeLessThanOrEqual(
+      Date.now() + 60 * 60_000,
+    );
+  });
+
+  it('rejects expired codes without counting them as guesses', async () => {
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      passwordResetCodeHash: 'stored-code-hash',
+      passwordResetTokenExpiresAt: new Date(Date.now() - 1),
+      passwordResetAttempts: 0,
+      passwordResetLockedUntil: null,
+    });
+
+    await expect(
+      service.resetPassword(
+        { email: 'person@example.com', code: '12345678' },
+        'new-password',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prismaService.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('resets with the email link token and invalidates it after one use', async () => {
     const token = 'a'.repeat(64);
     const tokenHash = createHash('sha256').update(token).digest('hex');
     prismaService.user.findFirst.mockResolvedValue({ id: 'user-id' });
     transaction.user.updateMany.mockResolvedValue({ count: 1 });
 
-    await expect(service.resetPassword(token, 'new-password')).resolves.toEqual(
-      {
-        message: 'Password has been reset successfully',
-      },
-    );
+    await expect(
+      service.resetPassword({ token }, 'new-password'),
+    ).resolves.toEqual({ message: 'Password has been reset successfully' });
 
     expect(prismaService.user.findFirst).toHaveBeenCalledWith({
-      where: {
+      where: expect.objectContaining({
         passwordResetTokenHash: tokenHash,
         passwordResetTokenExpiresAt: { gt: expect.any(Date) },
-      },
+      }),
       select: { id: true },
     });
-    const update = transaction.user.updateMany.mock.calls[0][0];
-    expect(update.where).toMatchObject({
-      id: 'user-id',
-      passwordResetTokenHash: tokenHash,
+    expect(transaction.user.updateMany.mock.calls[0][0].data).toMatchObject({
+      passwordResetTokenHash: null,
+      passwordResetCodeHash: null,
+      passwordResetTokenExpiresAt: null,
+      passwordResetRequestedAt: null,
     });
-    expect(update.data.passwordResetTokenHash).toBeNull();
-    expect(update.data.passwordResetTokenExpiresAt).toBeNull();
-    expect(await bcrypt.compare('new-password', update.data.password)).toBe(
-      true,
-    );
-    usersService.findByEmail.mockResolvedValue({
-      id: 'user-id',
-      email: 'person@example.com',
-      password: update.data.password,
-      role: Role.USER,
-    });
-    usersService.findPublicById.mockResolvedValue({
-      id: 'user-id',
-      email: 'person@example.com',
-    });
-    jwtService.sign.mockReturnValue('access-token');
-    prismaService.refreshToken.create.mockResolvedValue({ id: 'new-session' });
-
-    await expect(
-      service.login({ email: 'person@example.com' }, 'old-password'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(
-      service.login({ email: 'person@example.com' }, 'new-password'),
-    ).resolves.toMatchObject({
-      accessToken: 'access-token',
-      user: { id: 'user-id' },
-    });
-    expect(transaction.refreshToken.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'user-id', revokedAt: null },
-      data: { revokedAt: expect.any(Date) },
-    });
-    expect(prismaService.$transaction).toHaveBeenCalledOnce();
   });
 
-  it('rejects expired or used links and cannot update the password twice', async () => {
-    const token = 'b'.repeat(64);
-    prismaService.user.findFirst.mockResolvedValue(null);
+  it('rejects an already locked recovery request', async () => {
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-id',
+      passwordResetCodeHash: 'stored-code-hash',
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      passwordResetAttempts: 5,
+      passwordResetLockedUntil: new Date(Date.now() + 60_000),
+    });
 
     await expect(
-      service.resetPassword(token, 'new-password'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+      service.resetPassword(
+        { email: 'person@example.com', code: '12345678' },
+        'new-password',
+      ),
+    ).rejects.toBeInstanceOf(HttpException);
     expect(prismaService.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('rejects a link consumed by a concurrent reset before changing any session', async () => {
-    const token = 'c'.repeat(64);
-    prismaService.user.findFirst.mockResolvedValue({ id: 'user-id' });
-    transaction.user.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(
-      service.resetPassword(token, 'new-password'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(transaction.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });

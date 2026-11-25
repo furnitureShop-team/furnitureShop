@@ -20,6 +20,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { VerifyPasswordResetCodeDto } from './dto/verify-password-reset-code.dto.js';
 import type { AuthRequest } from './types/auth-request.type.js';
 
 export const REFRESH_COOKIE = 'refresh_token';
@@ -50,10 +51,20 @@ export class AuthController {
   }
 
   @Throttle(authThrottle('resetPassword'))
+  @Post('verify-reset-code')
+  @HttpCode(HttpStatus.OK)
+  verifyPasswordResetCode(@Body() dto: VerifyPasswordResetCodeDto) {
+    return this.authService.verifyPasswordResetCode(dto.email, dto.code);
+  }
+
+  @Throttle(authThrottle('resetPassword'))
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto.token, dto.password);
+    return this.authService.resetPassword(
+      { token: dto.token, email: dto.email, code: dto.code },
+      dto.password,
+    );
   }
 
   @Throttle(authThrottle('register'))

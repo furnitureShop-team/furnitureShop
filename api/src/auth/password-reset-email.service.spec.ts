@@ -33,8 +33,14 @@ describe('PasswordResetEmailService', () => {
   it('sends a localized reset link with its 10-minute expiry through the configured sandbox', async () => {
     const resetUrl =
       'http://localhost:3000/ky/reset-password?token=secure-token';
+    const code = '00123456';
 
-    await service.sendPasswordResetEmail('person@example.com', resetUrl, 'ky');
+    await service.sendPasswordResetEmail(
+      'person@example.com',
+      resetUrl,
+      code,
+      'ky',
+    );
 
     expect(mailerMocks.createTransport).toHaveBeenCalledWith({
       host: 'localhost',
@@ -45,9 +51,14 @@ describe('PasswordResetEmailService', () => {
       from: 'Furniture Shop <no-reply@example.test>',
       to: 'person@example.com',
       subject: 'Furniture Shop сырсөзүн калыбына келтирүү',
-      text: expect.stringContaining(resetUrl),
+      text: expect.stringContaining(code),
+      html: expect.stringContaining(resetUrl),
     });
-    expect(mailerMocks.sendMail.mock.calls[0][0].text).toContain('10 мүнөткө');
+    expect(mailerMocks.sendMail.mock.calls[0][0].text).toContain('2 мүнөт');
+    expect(mailerMocks.sendMail.mock.calls[0][0].html).toContain(code);
+    expect(mailerMocks.sendMail.mock.calls[0][0].html).toContain(
+      'Жаңы сырсөз түзүү',
+    );
   });
 
   it('enables SMTP authentication only when both credentials are set', async () => {
@@ -57,6 +68,7 @@ describe('PasswordResetEmailService', () => {
     await service.sendPasswordResetEmail(
       'person@example.com',
       'https://shop.example/ru/reset-password?token=secure-token',
+      '12345678',
       'ru',
     );
 
