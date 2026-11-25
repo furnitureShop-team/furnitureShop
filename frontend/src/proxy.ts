@@ -25,6 +25,17 @@ function hasValidIngressSecret(request: NextRequest): boolean {
 }
 
 export default function proxy(request: NextRequest) {
+  const warehouseMatch = request.nextUrl.pathname.match(
+    /^\/(ru|ky|en)\/warehouse\/?$/,
+  );
+
+  if (warehouseMatch) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = `/${warehouseMatch[1]}/admin/warehouse`;
+
+    return NextResponse.redirect(redirectUrl, 308);
+  }
+
   if (apiPathPattern.test(request.nextUrl.pathname)) {
     if (!canonicalApiPathPattern.test(request.nextUrl.pathname)) {
       return new NextResponse(null, { status: 404 });
