@@ -107,6 +107,15 @@ function LoginForm() {
             />
           </Field>
 
+          <div className="-mt-2 text-right">
+            <Link
+              href="/forgot-password"
+              className="text-sm font-semibold text-charcoal hover:underline"
+            >
+              {t('forgotPasswordLink')}
+            </Link>
+          </div>
+
           {apiError && (
             <div
               role="alert"

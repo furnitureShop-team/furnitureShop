@@ -17,7 +17,9 @@
 
 ## Требования
 
-- Node.js `24.22.2` по корневому `.nvmrc` и `package.json`. При `npm ci` версия проверяется строго.
+- Поддерживаемая версия Node.js для установки: `>=24.22.2 <25`.
+- Рекомендуемая версия для разработки и CI: `24.22.2`, закреплённая в корневом `.nvmrc`.
+- `engine-strict=true` применяет указанный диапазон при `npm ci`.
 - npm
 
 ## Стек
@@ -107,6 +109,9 @@ Next.js должен видеть у origin `API_URL_SERVER` публичные 
 - `src/app/[locale]/catalog/page.tsx` — Каталог.
 - `src/app/[locale]/catalog/[id]/page.tsx` — Карточка.
 - `src/app/[locale]/cart/page.tsx` — Корзина.
+- `src/app/[locale]/checkout/page.tsx` — Оформление заказа (`/checkout`).
+- `src/app/[locale]/forgot-password/page.tsx` — Запрос письма и проверка кода восстановления.
+- `src/app/[locale]/reset-password/page.tsx` — Установка нового пароля.
 
 **Локализация:**
 - Тексты — в `src/messages/ru.json`, `ky.json`, `en.json`.
