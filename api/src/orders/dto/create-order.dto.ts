@@ -8,8 +8,9 @@ import {
   IsOptional,
   IsPhoneNumber,
   IsString,
-  MaxLength,
+  IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -19,9 +20,7 @@ import { trimString } from '../../common/utils/trim-string.transform.js';
 
 export class CreateOrderItemDto {
   @Transform(trimString)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
+  @IsUUID('4', { message: 'Invalid product ID format' })
   productId: string;
 
   @IsInt()

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CreateOrderDto, CreateOrderItemDto } from './create-order.dto.js';
 
 describe('CreateOrderDto', () => {
+  const validProductId = '550e8400-e29b-41d4-a716-446655440000';
+
   const pipe = new ValidationPipe({
     whitelist: true,
     transform: true,
@@ -16,7 +18,7 @@ describe('CreateOrderDto', () => {
     deliveryMethod: 'PICKUP',
     items: [
       {
-        productId: 'product-id',
+        productId: validProductId,
         quantity: 1,
       },
     ],
@@ -61,11 +63,11 @@ describe('CreateOrderDto', () => {
     const result = await validate({
       ...validOrder,
       customerName: '  Customer  ',
-      items: [{ productId: '  product-id  ', quantity: 1 }],
+      items: [{ productId: `  ${validProductId}  `, quantity: 1 }],
     });
 
     expect(result.customerName).toBe('Customer');
-    expect(result.items[0].productId).toBe('product-id');
+    expect(result.items[0].productId).toBe(validProductId);
   });
 
   it.each([
@@ -95,7 +97,7 @@ describe('CreateOrderDto', () => {
       await expect(
         validate({
           ...validOrder,
-          items: [{ productId: 'product-id', quantity }],
+          items: [{ productId: validProductId, quantity }],
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
     },
@@ -107,7 +109,7 @@ describe('CreateOrderDto', () => {
       await expect(
         validate({
           ...validOrder,
-          items: [{ productId: 'product-id', quantity }],
+          items: [{ productId: validProductId, quantity }],
         }),
       ).resolves.toBeDefined();
     },
@@ -117,7 +119,7 @@ describe('CreateOrderDto', () => {
     await expect(
       validate({
         ...validOrder,
-        items: [{ productId: 'product-id' }],
+        items: [{ productId: validProductId }],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -140,13 +142,32 @@ describe('CreateOrderDto', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it.each([
+    'invalid-id',
+    '550e8400-e29b-11d4-a716-446655440000',
+    '550e8400-e29b-41d4-a716-44665544000',
+    '550e8400-e29b-41d4-a716-44665544000g',
+    '550E8400-E29B-41D4-A716-446655440000-extra',
+    '',
+  ])('rejects an invalid product ID: %j', async (productId) => {
+    await expect(
+      validate({
+        ...validOrder,
+        items: [{ productId, quantity: 1 }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('checks every order item', async () => {
     await expect(
       validate({
         ...validOrder,
         items: [
-          { productId: 'first-product', quantity: 1 },
-          { productId: 'second-product', quantity: 0 },
+          { productId: validProductId, quantity: 1 },
+          {
+            productId: '550e8400-e29b-41d4-a716-446655440001',
+            quantity: 0,
+          },
         ],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
@@ -162,7 +183,7 @@ describe('CreateOrderDto', () => {
     await expect(
       validate({
         ...validOrder,
-        items: { productId: 'product-id', quantity: 1 },
+        items: { productId: validProductId, quantity: 1 },
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -190,7 +211,7 @@ describe('CreateOrderDto', () => {
         ...validOrder,
         items: [
           {
-            productId: 'product-id',
+            productId: validProductId,
             quantity: 1,
             unitPrice: 1,
           },
@@ -231,30 +252,9 @@ describe('CreateOrderDto', () => {
     expect(result.comment).toBe('Call before delivery');
   });
 
-  it('accepts product ID at maximum DTO length', async () => {
-    await expect(
-      validate({
-        ...validOrder,
-        items: [{ productId: 'p'.repeat(255), quantity: 1 }],
-      }),
-    ).resolves.toBeDefined();
-  });
-
-  it('rejects product ID exceeding maximum DTO length', async () => {
-    await expect(
-      validate({
-        ...validOrder,
-        items: [{ productId: 'p'.repeat(256), quantity: 1 }],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
   it('rejects a caller-supplied currency', async () => {
     await expect(
-      validate({
-        ...validOrder,
-        currency: 'USD',
-      }),
+      validate({ ...validOrder, currency: 'USD' }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
