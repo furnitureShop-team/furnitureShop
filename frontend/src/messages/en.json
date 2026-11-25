@@ -137,7 +137,9 @@
     "submitting": "Processing...",
     "validationError": "Please provide your name and phone number",
     "addressRequired": "Enter a delivery address for courier delivery.",
-    "submitError": "Failed to place order. Please try again or contact support."
+    "submitError": "Failed to place order. Please try again or contact support.",
+    "nameRequired": "Enter your name.",
+    "phoneRequired": "Enter your phone number."
   },
   "OrderConfirmation": {
     "title": "Thank you for your order!",
