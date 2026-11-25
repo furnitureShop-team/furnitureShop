@@ -397,6 +397,7 @@
     "category": "Category",
     "price": "Price",
     "stock": "Stock",
+    "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it",
     "labels": "Labels",
     "actions": "Actions",
     "delete": "Delete",
