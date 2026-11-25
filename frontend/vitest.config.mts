@@ -10,8 +10,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: [
+      'test/admin-banners.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/warehouse-dashboard.test.tsx',
+      'test/storefront-landmarks.test.tsx',
     ],
   },
 });

@@ -35,6 +35,44 @@ describe('ProductsService inventory managed stock', () => {
   });
 });
 
+describe('ProductsService wholesale price updates', () => {
+  const existingProduct = {
+    id: 'product-1',
+    name: 'Original chair',
+    slug: 'original-chair',
+    stock: 4,
+    inventoryManaged: false,
+    wholesalePrice: '25.00',
+  };
+
+  const findUnique = vi.fn();
+  const update = vi.fn();
+  const service = new ProductsService({
+    product: { findUnique, update },
+  } as unknown as PrismaService);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    findUnique.mockResolvedValue(existingProduct);
+    update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...existingProduct,
+        ...data,
+      }),
+    );
+  });
+
+  it('preserves the stored wholesale price when an unrelated field changes', async () => {
+    const result = await service.update('product-1', {
+      name: 'Updated chair',
+    } as any);
+
+    expect(result.wholesalePrice).toBe('25.00');
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0][0].data).not.toHaveProperty('wholesalePrice');
+  });
+});
+
 describe('ProductsService public boolean filters', () => {
   const pipe = new ValidationPipe({
     whitelist: true,

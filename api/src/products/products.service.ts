@@ -230,7 +230,9 @@ export class ProductsService {
         description: dto.description,
         price: dto.price,
         oldPrice: dto.oldPrice,
-        wholesalePrice: dto.wholesalePrice,
+        ...(dto.wholesalePrice !== undefined && {
+          wholesalePrice: dto.wholesalePrice,
+        }),
         currency: dto.currency,
         stock: dto.stock,
         characteristics: dto.characteristics,
