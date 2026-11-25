@@ -7,16 +7,17 @@
 
 - `cd frontend`
 - `npm ci`
-- Создать `.env.local`:
-- `NEXT_PUBLIC_API_URL=http://localhost:3001`
+- `cp .env.example .env.local` — пример задаёт `API_URL_SERVER=http://localhost:3001`.
 - `npm run dev`
 
 - Сайт: `http://localhost:3000` (открыть `/ru`, `/ky` или `/en`).
-- API должен быть запущен на `http://localhost:3001`.
+- API должен быть доступен по адресу `API_URL_SERVER`.
+
+Если политика выполнения PowerShell блокирует `npm.ps1`, используйте `npm.cmd`.
 
 ## Требования
 
-- Node.js >= 22.18
+- Node.js `24.22.2` по корневому `.nvmrc` и `package.json`. При `npm ci` версия проверяется строго.
 - npm
 
 ## Стек
@@ -25,8 +26,17 @@
 
 ## Переменные окружения (.env.local)
 
-- `NEXT_PUBLIC_API_URL` — URL бэкенда (по умолчанию `http://localhost:3001`).
-- `.env.local` не коммитится (в `.gitignore`). После изменения — перезапустить сервер.
+- `API_URL_SERVER` — серверный HTTP(S) origin backend. Если переменная пуста
+  или отсутствует, используется `http://localhost:3001`. Укажите origin без
+  пути и завершающего `/`.
+- `src/lib/serverApi.ts` обращается к backend напрямую. Браузерный клиент
+  использует относительный `/api`, а rewrite Next.js передаёт запрос на
+  `API_URL_SERVER`, снимая префикс. `remotePatterns` для Next Image разрешает
+  `/static/**` на том же протоколе, хосте и порту, а также `https://images.unsplash.com`.
+- `INGRESS_SHARED_SECRET` — приватное значение для проверки входящих `/api`
+  запросов. В development его можно оставить пустым. При заданном значении
+  dev-прокси требует совпадающий заголовок, иначе возвращает `404`.
+- `.env.local` не коммитится. После изменения переменных перезапустите dev-сервер.
 
 ## Скрипты
 
@@ -34,6 +44,43 @@
 - `npm run build` — Сборка для production.
 - `npm run start` — Запуск прод-сборки (после build).
 - `npm run lint` — Проверка кода ESLint.
+
+## Production-запуск
+
+1. Выполните `npm ci`. Задайте `API_URL_SERVER` и выполните `npm run build`.
+   API должен быть доступен сборщику для запросов при предрендеринге. Сборке
+   также нужен доступ к Google Fonts для получения Inter.
+2. Запустите `npm run start` с тем же `API_URL_SERVER` и заданным
+   `INGRESS_SHARED_SECRET`. Серверные запросы читают адрес при загрузке модуля
+   в запущенном процессе. Rewrite записывается при сборке, настройки изображений
+   используются при сборке и при работе оптимизатора. При смене `API_URL_SERVER`
+   выполните повторную production-сборку и запустите её с новым значением.
+3. Пропускайте браузерные запросы через доверенный HTTPS ingress. На входе
+   обязательно удаляйте клиентские `X-Forwarded-*` (включая `X-Forwarded-Host`,
+   `X-Forwarded-Proto`, `X-Forwarded-For`), `X-Real-IP`, `Forwarded` и
+   `X-Ingress-Proxy-Secret`. Затем ingress сам устанавливает нужные заголовки
+   из проверенной конфигурации и наблюдаемого IP клиента. `X-Forwarded-Host`
+   задаёт доверенный публичный хост сайта, `X-Forwarded-Proto` — фактическую
+   схему внешнего запроса на доверенной точке завершения TLS, `X-Real-IP` —
+   наблюдаемый IP клиента. `X-Ingress-Proxy-Secret` должен совпадать со значением
+   `INGRESS_SHARED_SECRET` у Next.js.
+
+Ограничьте прямой сетевой доступ к origin Next.js доверенным ingress, а к
+backend — необходимыми сервисами и доверенными прокси. Next.js формирует
+`X-Forwarded-For` только из валидного `X-Real-IP`, удаляет недоверенное значение
+и снимает оба служебных заголовка перед обращением к backend. Без правильного
+секрета браузерный `/api` получает `503`. При смене секрета обновите ingress и
+перезапустите Next.js с новым значением. Пересборка для смены секрета не нужна.
+В `TRUST_PROXY` backend укажите только доверенные адреса или CIDR на пути к API.
+
+В production Next Image блокирует загрузку с локальных и приватных IP, даже
+если URL совпадает с `remotePatterns`. Чтобы оптимизировать изображения backend,
+Next.js должен видеть у origin `API_URL_SERVER` публичные IP-адреса и иметь
+доступ к `/static/**` на этом origin. URL медиа, в том числе из
+`PUBLIC_API_URL` и `DEMO_ASSET_BASE_URL`, должны совпадать с этим протоколом,
+хостом и портом. Доверенный ingress должен обеспечить доступность API и статики
+и ограничить прямой доступ к сервисам. Конкретные адреса и сетевые правила
+зависят от инфраструктуры.
 
 ## Структура
 
@@ -50,7 +97,7 @@
 - `src/lib/format.ts` — usePriceFormatter.
 - `src/types/` — product, category, banner.
 - `src/axios.ts` — HTTP-клиент.
-- `src/proxy.ts` — Middleware локализации.
+- `src/proxy.ts` — проверка `/api` и middleware локализации.
 - `public/` — Логотип и статика.
 
 ## Работа с фронтендом
@@ -68,7 +115,9 @@
 - Для навигации — `Link` из `@/i18n/navigation` (сохраняет язык).
 
 **API (`src/lib/serverApi.ts`):**
-- `getProducts(filters?)` — принимает `sale`, `new`, `hit`, `category`.
+- `getProductsPage(filters?)` — возвращает `{data, total, page, limit, totalPages}`.
+  Поддерживает `sale`, `new`, `hit`, `categoryId`, `categorySlug`, `page`, `limit`.
+- `getProducts(filters?)` — принимает те же фильтры и возвращает массив `data`.
 - `getProductById(id)`.
 - `getCategories()`.
 - `getActiveBanners()`.

@@ -28,18 +28,20 @@ node --version
 - `cd api`
 - `npm ci`
 - `cp .env.example .env`
-- Заполнить `DATABASE_URL` в `.env`.
-- Сгенерировать отдельные `JWT_SECRET` и `JWT_REFRESH_SECRET` командами
-  `openssl rand -base64 48` и сохранить их только в локальном `.env`.
+- Запустить PostgreSQL, создать пустую базу для магазина и указать её в `DATABASE_URL`.
+- Проверить `PUBLIC_API_URL` и `CORS_ORIGINS` в `.env`.
+- Сгенерировать два разных значения для `JWT_SECRET` и `JWT_REFRESH_SECRET`
+  по [инструкции для backend](api/README.md#генерация-jwt-секретов) и сохранить
+  их в локальном `.env`.
 - `npm run db:deploy`
 - `npm run db:generate`
-- `npm run db:seed`
+- `npm run db:seed` — по желанию, для локальных демоданных.
 - `npm run start:dev`
 
 **Frontend:**
 - `cd frontend`
 - `npm ci`
-- Создать `.env.local` с `NEXT_PUBLIC_API_URL=http://localhost:3001`
+- `cp .env.example .env.local` — пример задаёт `API_URL_SERVER=http://localhost:3001`.
 - `npm run dev`
 
 ## Требования
@@ -79,18 +81,29 @@ node --version
 - `npm ci` — чистая установка зависимостей строго по `package-lock.json`.
 - `cp .env.example .env` — копирует пример `.env`. Заполните `DATABASE_URL` и
   добавьте два разных случайных JWT-секрета, сгенерированных отдельно для этого
-  окружения. `.env` не коммитится; не храните реальные секреты в репозитории.
+  окружения. Проверьте `PUBLIC_API_URL` и `CORS_ORIGINS`. `.env` не коммитится.
+- Запустите PostgreSQL и подготовьте пустую базу из `DATABASE_URL`. Роли из строки
+  подключения нужны права на применение миграций.
 - `npm run db:deploy` — применяет все существующие миграции к базе.
 - `npm run db:generate` — генерирует Prisma Client из схемы.
-- `npm run db:seed` — заполняет БД тестовыми данными (фикстуры).
+- `npm run db:seed` — по желанию заполняет локальную БД тестовыми данными (фикстуры).
 - `npm run start:dev` — запускает NestJS в dev-режиме. API: `http://localhost:3001`.
 
 **3. Настройка Frontend (второй терминал)**
 - `cd frontend`
 - `npm ci` — чистая установка зависимостей фронтенда.
-- Создайте файл `.env.local` в папке `frontend`:
-- `NEXT_PUBLIC_API_URL=http://localhost:3001` — URL бэкенда. Переменные с `NEXT_PUBLIC_` доступны в браузере. Не коммитится.
+- `cp .env.example .env.local` — укажите серверный адрес backend в `API_URL_SERVER`.
+  По умолчанию используется `http://localhost:3001`. Браузер обращается к `/api`
+  на origin frontend. `.env.local` не коммитится.
 - `npm run dev` — запускает Next.js. Сайт: `http://localhost:3000`.
+
+В PowerShell для копирования env-файлов используйте `Copy-Item .env.example .env`
+в `api/` и `Copy-Item .env.example .env.local` в `frontend/`. Если политика
+выполнения блокирует `npm.ps1`, используйте `npm.cmd` во всех командах npm.
+
+Для production используйте инструкции [backend](api/README.md#production-запуск)
+и [frontend](frontend/README.md#production-запуск). Перед запуском frontend
+настройте доверенный ingress. При смене `API_URL_SERVER` пересоберите frontend.
 
 ## Полезные команды
 
@@ -99,7 +112,7 @@ node --version
 - `npm run lint` — проверка кода линтером.
 - `npm run build` — сборка для production.
 - `npm test` — запуск тестов.
-- `npm run format` — форматирование Prettier (только api).
+- `npm run format` — форматирование Prettier.
 
 ## Безопасность и управление аккаунтами
 
@@ -107,13 +120,14 @@ node --version
 
 - При запуске `npm run db:seed` создаются демо-пользователи: `demo_buyer`, `demo_company`, `demo_manager`, `demo_warehouse`.
 - Пароль для всех аккаунтов задаётся через переменную `DEMO_PASSWORD` (минимум 8 символов).
-- В `development` её можно не задавать — будет использован дефолт `12345678`.
-- Вне `development` (CI, staging) переменная **обязательна**, иначе сид завершится с ошибкой.
+- В `development` или при незаданном `NODE_ENV` используется дефолт `12345678`, если переменная пуста или отсутствует.
+- В других непродовых режимах нужен явный пароль. В `production` демо-seed запрещён.
 - **Демо-администратор намеренно не создаётся**, чтобы можно было проверить ограничения ролей (`demo_manager` → `MANAGER`, `demo_warehouse` → `WAREHOUSE`).
 
 ### Создание администратора
 
-Для создания администратора используйте интерактивную команду:
+Для создания администратора задайте `ADMIN_EMAIL` и `ADMIN_USERNAME`
+и выполните интерактивную команду из `api/`.
 
 ```bash
 npm run admin:create
