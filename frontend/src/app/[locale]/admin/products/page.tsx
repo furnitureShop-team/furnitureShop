@@ -1,5 +1,7 @@
 'use client';
 
+import { AdminEditLink, AdminIconButton } from '@/components/AdminIconAction';
+
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -413,59 +415,22 @@ function AdminProductsList() {
 
                     <td className="whitespace-nowrap px-5 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Link
+                        <AdminEditLink
                           href={`/admin/products/${product.id}/edit`}
-                          aria-label={t('edit')}
-                          title={t('edit')}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
-                        >
-                          <svg
-                            aria-hidden="true"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="h-5 w-5"
-                          >
-                            <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                          </svg>
-                        </Link>
+                          label={t('edit')}
+                        />
                         {product.isActive ? (
-                          <button
-                            type="button"
+                          <AdminIconButton
+                            action="delete"
+                            label={
+                              processingId === product.id
+                                ? t('deleting')
+                                : t('delete')
+                            }
                             disabled={processingId !== null}
+                            aria-busy={processingId === product.id}
                             onClick={() => void handleDelete(product)}
-                            aria-label={
-                              processingId === product.id
-                                ? t('deleting')
-                                : t('delete')
-                            }
-                            title={
-                              processingId === product.id
-                                ? t('deleting')
-                                : t('delete')
-                            }
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-50"
-                          >
-                            <svg
-                              aria-hidden="true"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="h-5 w-5"
-                            >
-                              <path d="M3 6h18" />
-                              <path d="M8 6V4h8v2" />
-                              <path d="m19 6-1 14H6L5 6" />
-                              <path d="M10 11v5M14 11v5" />
-                            </svg>
-                          </button>
+                          />
                         ) : (
                           <button
                             type="button"

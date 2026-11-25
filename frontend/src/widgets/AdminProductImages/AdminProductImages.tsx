@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { AdminIconButton } from '@/components/AdminIconAction';
 import { ChangeEvent, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -279,14 +280,13 @@ export default function AdminProductImages({
                   </button>
                 )}
 
-                <button
-                  type="button"
+                <AdminIconButton
+                  action="delete"
+                  label={deletingId === image.id ? t('deleting') : t('delete')}
                   disabled={deletingId === image.id}
+                  aria-busy={deletingId === image.id}
                   onClick={() => void handleDelete(image)}
-                  className="w-full rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                >
-                  {deletingId === image.id ? t('deleting') : t('delete')}
-                </button>
+                />
               </div>
             </div>
           ))}
