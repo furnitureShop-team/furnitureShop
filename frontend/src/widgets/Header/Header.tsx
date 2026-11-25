@@ -2,10 +2,9 @@
 
 import { routing } from '@/i18n/routing';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useCartStore } from '@/store/useCartStore';
+import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { AuthButtons } from '@/components/AuthButtons';
 import Image from 'next/image';
-import { useCartHydrated } from '@/store/useCartHydrated';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle.tsx';
