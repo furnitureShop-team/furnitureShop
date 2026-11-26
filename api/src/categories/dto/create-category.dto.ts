@@ -39,7 +39,7 @@ export class CreateCategoryDto {
   })
   image?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(trimString)
   @IsEnum(CategorySegment, {
     message: 'Category segment must be HOME, OFFICE or COMMON',
