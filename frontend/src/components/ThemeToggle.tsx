@@ -3,7 +3,11 @@
 import { useTranslations } from 'next-intl';
 import { useStorefrontTheme } from '@/providers/StorefrontThemeProvider';
 
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  showLabel?: boolean;
+}
+
+export function ThemeToggle({ showLabel = false }: ThemeToggleProps) {
   const t = useTranslations('Nav');
   const { theme, toggleTheme } = useStorefrontTheme();
   const label = theme === 'dark' ? t('switchToLight') : t('switchToDark');
@@ -15,7 +19,7 @@ export function ThemeToggle() {
       aria-label={label}
       aria-pressed={theme === 'dark'}
       title={label}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-gray-700 transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${showLabel ? 'w-full min-w-0 px-3 text-xs font-semibold' : 'w-10'}`}
     >
       <svg aria-hidden="true" className="size-[22px]" viewBox="0 0 24 24">
         {theme === 'dark' ? (
@@ -44,6 +48,9 @@ export function ThemeToggle() {
           </>
         )}
       </svg>
+      {showLabel && (
+        <span>{theme === 'dark' ? t('darkTheme') : t('lightTheme')}</span>
+      )}
     </button>
   );
 }
