@@ -14,6 +14,7 @@ export default defineConfig({
       'test/admin-user-role.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
+      'test/storefront-header.test.tsx',
     ],
   },
 });
