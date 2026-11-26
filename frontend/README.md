@@ -42,8 +42,7 @@
 - `src/components/` — UI-компоненты.
 - `src/widgets/` — Крупные блоки.
 - `src/store/` — Zustand.
-- `useCartStore.ts` — Корзина (localStorage).
-- `useCartHydrated.ts` — Хук гидратации.
+- `useCartStore.ts` — Корзина (localStorage) и единственный хук `useCartHydrated`.
 - `src/i18n/` — Языки.
 - `routing.ts`, `request.ts`, `navigation.ts`.
 - `src/messages/` — ru.json, ky.json, en.json.
@@ -81,4 +80,4 @@
 
 **Корзина:**
 - `useCartStore.ts` — Zustand + `localStorage`.
-- `useCartHydrated.ts` — хук гидратации (без сдвига макета).
+- `useCartHydrated` из `@/store/useCartStore` — общий хук состояния гидратации для Header и страницы корзины. При серверном рендеринге возвращает `false`, на клиенте отслеживает начало и завершение гидратации.
