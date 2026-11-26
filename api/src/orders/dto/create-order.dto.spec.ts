@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { CreateOrderDto, CreateOrderItemDto } from './create-order.dto.js';
@@ -91,7 +92,7 @@ describe('CreateOrderDto', () => {
     ).resolves.toBeDefined();
   });
 
-  it.each([-1, 0, 1.5, 100_000_000, '2', null])(
+  it.each([-1, 0, 1.5, 1001, 99_999_999, 100_000_000, '2', null])(
     'rejects an invalid nested quantity: %j',
     async (quantity) => {
       await expect(
@@ -103,7 +104,7 @@ describe('CreateOrderDto', () => {
     },
   );
 
-  it.each([1, 99_999_999])(
+  it.each([1, 1000])(
     'accepts a quantity boundary at the DTO level: %s',
     async (quantity) => {
       await expect(
@@ -186,6 +187,26 @@ describe('CreateOrderDto', () => {
         items: { productId: validProductId, quantity: 1 },
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects an array where an individual item object is expected', async () => {
+    await expect(
+      validate({ ...validOrder, items: [validOrder.items] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accepts 50 items and rejects 51 items', async () => {
+    const items = Array.from({ length: 51 }, () => ({
+      productId: randomUUID(),
+      quantity: 1,
+    }));
+
+    await expect(
+      validate({ ...validOrder, items: items.slice(0, 50) }),
+    ).resolves.toMatchObject({ items: items.slice(0, 50) });
+    await expect(validate({ ...validOrder, items })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it.each([
