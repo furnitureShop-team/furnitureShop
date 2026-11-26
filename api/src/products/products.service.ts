@@ -297,7 +297,7 @@ export class ProductsService {
 
     const images = await this.prisma.productImage.findMany({
       where: { productId },
-      orderBy: { sortOrder: 'asc' },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
 
     const maxSortOrder = images.reduce(
@@ -305,11 +305,15 @@ export class ProductsService {
       -1,
     );
 
+    const hasMainImage = images.some(
+      (image) => image.type === 'IMAGE' && image.isMain,
+    );
+
     return this.prisma.productImage.create({
       data: {
         productId,
         url,
-        isMain: images.length === 0,
+        isMain: !hasMainImage,
         sortOrder: maxSortOrder + 1,
         type: 'IMAGE',
       },
@@ -332,18 +336,21 @@ export class ProductsService {
       throw new ResourceNotFoundException('Product image', imageId);
     }
 
+    if (dto.isMain === true && image.type !== 'IMAGE') {
+      throw new BadRequestException(
+        'Only product images can be marked as main',
+      );
+    }
+
     if (dto.isMain === true) {
       return this.prisma.$transaction(async (db) => {
         await db.productImage.updateMany({
           where: {
             productId,
-            id: {
-              not: imageId,
-            },
+            isMain: true,
+            id: { not: imageId },
           },
-          data: {
-            isMain: false,
-          },
+          data: { isMain: false },
         });
 
         return db.productImage.update({
@@ -354,6 +361,41 @@ export class ProductsService {
             sortOrder: dto.sortOrder,
           },
         });
+      });
+    }
+
+    if (dto.isMain === false && image.isMain) {
+      return this.prisma.$transaction(async (db) => {
+        const nextImage = await db.productImage.findFirst({
+          where: {
+            productId,
+            type: 'IMAGE',
+            id: { not: imageId },
+          },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        });
+
+        if (!nextImage) {
+          throw new BadRequestException(
+            'A product must have at least one main image',
+          );
+        }
+
+        const updatedImage = await db.productImage.update({
+          where: { id: imageId },
+          data: {
+            alt: dto.alt,
+            isMain: false,
+            sortOrder: dto.sortOrder,
+          },
+        });
+
+        await db.productImage.update({
+          where: { id: nextImage.id },
+          data: { isMain: true },
+        });
+
+        return updatedImage;
       });
     }
 
@@ -386,23 +428,17 @@ export class ProductsService {
 
       if (image.isMain) {
         const nextImage = await db.productImage.findFirst({
-          where: { productId },
-          orderBy: [
-            {
-              sortOrder: 'asc',
-            },
-            {
-              createdAt: 'asc',
-            },
-          ],
+          where: {
+            productId,
+            type: 'IMAGE',
+          },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
         });
 
         if (nextImage) {
           await db.productImage.update({
             where: { id: nextImage.id },
-            data: {
-              isMain: true,
-            },
+            data: { isMain: true },
           });
         }
       }

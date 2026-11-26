@@ -20,6 +20,7 @@ import { RolesGuard } from '../common/guards/roles.guard.js';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard.js';
 import type { AuthRequest } from '../auth/types/auth-request.type.js';
 import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
+import { UpdateDeliveryFeeDto } from './dto/update-delivery-fee.dto.ts';
 
 @Controller('orders')
 export class OrdersController {
@@ -65,5 +66,15 @@ export class OrdersController {
     @Req() req: AuthRequest,
   ) {
     return this.ordersService.updateStatus(id, dto, req.user?.id);
+  }
+
+  @Patch(':id/delivery-fee')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.ADMIN)
+  updateDeliveryFee(
+    @Param('id') id: string,
+    @Body() dto: UpdateDeliveryFeeDto,
+  ) {
+    return this.ordersService.updateDeliveryFee(id, dto);
   }
 }

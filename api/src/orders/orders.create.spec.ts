@@ -82,6 +82,48 @@ describe('OrdersService.create business rules', () => {
     dependencies = createDependencies();
   });
 
+  it('stores the courier delivery method and address', async () => {
+    const { service, tx } = dependencies;
+
+    await service.create({
+      ...createOrderDto(),
+      deliveryMethod: 'COURIER',
+      deliveryAddress: 'Bishkek, 10 Kievskaya',
+    });
+
+    const [query] = tx.order.create.mock.calls[0]!;
+
+    expect(query.data.deliveryMethod).toBe('COURIER');
+    expect(query.data.deliveryAddress).toBe('Bishkek, 10 Kievskaya');
+  });
+
+  it('rejects courier delivery when the address is missing', async () => {
+    const { service, prisma } = dependencies;
+
+    await expect(
+      service.create({
+        ...createOrderDto(),
+        deliveryMethod: 'COURIER',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a delivery address for pickup', async () => {
+    const { service, prisma } = dependencies;
+
+    await expect(
+      service.create({
+        ...createOrderDto(),
+        deliveryMethod: 'PICKUP',
+        deliveryAddress: 'Bishkek, 10 Kievskaya',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('calculates the exact total with Prisma.Decimal', async () => {
     const { service, tx } = dependencies;
 

@@ -5,6 +5,8 @@ export type PaymentMethod =
 
 export type DeliveryMethod = 'COURIER' | 'PICKUP';
 
+export type DeliveryFeeStatus = 'PENDING' | 'CONFIRMED' | 'LEGACY_UNKNOWN';
+
 export type OrderUserType = 'INDIVIDUAL' | 'COMPANY';
 
 export interface OrderItem {
@@ -21,6 +23,7 @@ export interface AdminOrder {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
+  deliveryFeeStatus: DeliveryFeeStatus;
 
   userId: string | null;
 
@@ -61,6 +64,8 @@ export interface CustomerOrder {
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
   totalAmount: string | number;
+  deliveryFee: string | number;
+  deliveryFeeStatus: DeliveryFeeStatus;
   currency: string;
   createdAt: string;
   items: Array<{

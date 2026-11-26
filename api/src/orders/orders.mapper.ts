@@ -26,6 +26,7 @@ export function toPublicOrderResponse(
     status: order.status,
     paymentMethod: order.paymentMethod,
     deliveryMethod: order.deliveryMethod,
+    deliveryFeeStatus: order.deliveryFeeStatus,
     totalAmount: order.totalAmount.toString(),
     deliveryFee: order.deliveryFee.toString(),
     currency: order.currency,
@@ -78,6 +79,7 @@ export function toAdminOrderResponse(
     status: order.status,
     paymentMethod: order.paymentMethod,
     deliveryMethod: order.deliveryMethod,
+    deliveryFeeStatus: order.deliveryFeeStatus,
     userId: order.userId,
     customerName: order.customerName,
     customerPhone: order.customerPhone,
@@ -101,7 +103,6 @@ export function toAdminOrderResponse(
       unitPrice: item.unitPrice.toString(),
       quantity: item.quantity,
     })),
-
     availableTransitions: ORDER_STATUS_TRANSITIONS[order.status] ?? [],
   };
 }

@@ -293,7 +293,18 @@
     "email": "Email",
     "deliveryAddress": "Delivery address",
     "comment": "Comment",
-    "items": "Items in the order"
+    "items": "Items in the order",
+    "deliveryFeeTitle": "Delivery fee",
+    "deliveryFee": "Agreed delivery fee",
+    "deliveryFeeInputLabel": "Enter the delivery fee",
+    "saveDeliveryFee": "Save fee",
+    "savingDeliveryFee": "Saving...",
+    "deliveryFeeUpdateError": "Could not save the delivery fee",
+    "deliveryFeeStatuses": {
+      "PENDING": "Fee is not agreed yet",
+      "CONFIRMED": "Fee is agreed",
+      "LEGACY_UNKNOWN": "Status of this old order is unknown"
+    }
   },
   "Warehouse": {
     "eyebrow": "Warehouse module",
