@@ -1,10 +1,12 @@
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsEmail,
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsPhoneNumber,
   IsString,
@@ -25,8 +27,8 @@ export class CreateOrderItemDto {
 
   @IsInt()
   @Min(1, { message: 'Quantity must be greater than or equal to 1' })
-  @Max(99_999_999, {
-    message: 'Quantity must not exceed 99999999',
+  @Max(1000, {
+    message: 'Quantity must not exceed 1000',
   })
   quantity: number;
 }
@@ -73,6 +75,8 @@ export class CreateOrderDto {
 
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];

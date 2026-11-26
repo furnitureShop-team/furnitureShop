@@ -28,6 +28,8 @@ import { GetOrdersQueryDto } from './dto/get-orders-query.dto.js';
 import { AdminOrderResponseDto } from './dto/admin-order-response.dto.js';
 import { getBusinessDateRange } from './order-date-range.js';
 
+const MAX_ORDER_TOTAL = new Prisma.Decimal('9999999999.99');
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -90,6 +92,15 @@ export class OrdersService {
         }
       }
 
+      for (const item of dto.items) {
+        const product = productsMap.get(item.productId)!;
+        if (item.quantity > product.stock) {
+          throw new BadRequestException(
+            `Not enough stock for product "${product.name}"`,
+          );
+        }
+      }
+
       const orderItems = dto.items.map((item) => {
         const product = productsMap.get(item.productId)!;
 
@@ -109,6 +120,11 @@ export class OrdersService {
           : DeliveryFeeStatus.PENDING;
 
       const { totalAmount } = calculateOrderTotals(orderItems, deliveryFee);
+      if (!totalAmount.isFinite() || totalAmount.gt(MAX_ORDER_TOTAL)) {
+        throw new BadRequestException(
+          `Order total must not exceed ${MAX_ORDER_TOTAL.toFixed(2)}`,
+        );
+      }
 
       const order = await tx.order.create({
         data: {

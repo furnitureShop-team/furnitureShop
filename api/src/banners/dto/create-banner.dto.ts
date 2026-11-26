@@ -6,8 +6,10 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { trimString } from '../../common/utils/trim-string.transform.js';
@@ -23,7 +25,7 @@ export class CreateBannerDto {
   @MaxLength(255)
   title: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
@@ -47,7 +49,7 @@ export class CreateBannerDto {
   @IsHttpsUrlOrInternalPath()
   link?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }) => {
     if (value === 'true') return true;
     if (value === 'false') return false;
@@ -56,10 +58,11 @@ export class CreateBannerDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   sortOrder?: number;
 
   @IsOptional()
