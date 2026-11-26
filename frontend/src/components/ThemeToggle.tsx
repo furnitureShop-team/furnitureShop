@@ -19,9 +19,13 @@ export function ThemeToggle({ showLabel = false }: ThemeToggleProps) {
       aria-label={label}
       aria-pressed={theme === 'dark'}
       title={label}
-      className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-gray-700 transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${showLabel ? 'w-full min-w-0 px-3 text-xs font-semibold' : 'w-10'}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-gray-700 transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${showLabel ? 'min-h-10 w-full min-w-0 px-2 py-2 text-xs font-semibold' : 'h-10 w-10'}`}
     >
-      <svg aria-hidden="true" className="size-[22px]" viewBox="0 0 24 24">
+      <svg
+        aria-hidden="true"
+        className="size-[22px] shrink-0"
+        viewBox="0 0 24 24"
+      >
         {theme === 'dark' ? (
           <path
             fill="currentColor"
@@ -48,9 +52,7 @@ export function ThemeToggle({ showLabel = false }: ThemeToggleProps) {
           </>
         )}
       </svg>
-      {showLabel && (
-        <span>{theme === 'dark' ? t('darkTheme') : t('lightTheme')}</span>
-      )}
+      {showLabel && <span className="min-w-0">{label}</span>}
     </button>
   );
 }

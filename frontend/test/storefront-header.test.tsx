@@ -1,5 +1,12 @@
 import type { AnchorHTMLAttributes } from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -95,7 +102,11 @@ function account(role: UserRole): AuthUser {
 function setup(locale = 'en', messages = en) {
   const result = render(
     <NextIntlClientProvider locale={locale} messages={messages}>
+      <a href="#before-header">Before header</a>
       <Header />
+      <footer>
+        <a href="#footer">Footer link</a>
+      </footer>
     </NextIntlClientProvider>,
   );
   const menu =
@@ -135,7 +146,7 @@ it.each([
     expect(
       within(menu).getByRole('button', { name: messages.Nav.switchToDark })
         .textContent,
-    ).toContain(messages.Nav.lightTheme);
+    ).toBe(messages.Nav.switchToDark);
     await user.keyboard('{Escape}');
     expect(menu.classList.contains('hidden')).toBe(true);
     expect(document.activeElement).toBe(trigger);
@@ -208,17 +219,101 @@ it('keeps catalog filters in the navigation destination and closes on navigation
   expect(menu.classList.contains('hidden')).toBe(true);
 });
 
-it('shows the current dark theme and invokes the existing theme action', async () => {
-  state.theme = 'dark';
+it.each([
+  { locale: 'en', messages: en },
+  { locale: 'ru', messages: ru },
+  { locale: 'ky', messages: ky },
+])(
+  'matches the visible dark-theme action to its accessible name in $locale',
+  async ({ locale, messages }) => {
+    state.theme = 'dark';
+    const { menu, user } = setup(locale, messages);
+    await user.click(
+      screen.getByRole('button', { name: messages.Nav.openMenu }),
+    );
+    const toggle = within(menu).getByRole('button', {
+      name: messages.Nav.switchToLight,
+    });
+    expect(toggle.textContent).toBe(messages.Nav.switchToLight);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    await user.click(toggle);
+    expect(state.toggleTheme).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('closes on Tab out of the menu without taking focus from the footer', async () => {
+  const { menu, user } = setup();
+  const trigger = screen.getByRole('button', { name: en.Nav.openMenu });
+  await user.click(trigger);
+  const register = within(menu).getByRole('link', { name: en.Auth.register });
+  act(() => register.focus());
+  expect(menu.classList.contains('hidden')).toBe(false);
+
+  await user.tab();
+
+  const footerLink = screen.getByRole('link', { name: 'Footer link' });
+  expect(document.activeElement).toBe(footerLink);
+  expect(menu.classList.contains('hidden')).toBe(true);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  await user.keyboard('{Escape}');
+  expect(document.activeElement).toBe(footerLink);
+});
+
+it('closes when keyboard focus leaves the start of the header', async () => {
+  const { container, menu, user } = setup();
+  await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
+  act(() => container.querySelector<HTMLAnchorElement>('header a')!.focus());
+  expect(menu.classList.contains('hidden')).toBe(false);
+
+  await user.tab({ shift: true });
+
+  expect(document.activeElement).toBe(
+    screen.getByRole('link', { name: 'Before header' }),
+  );
+  expect(menu.classList.contains('hidden')).toBe(true);
+});
+
+it('keeps the menu open while tabbing between its controls', async () => {
   const { menu, user } = setup();
   await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-  const toggle = within(menu).getByRole('button', {
-    name: en.Nav.switchToLight,
+  act(() => within(menu).getByRole('link', { name: en.Auth.login }).focus());
+  await user.tab();
+  expect(document.activeElement).toBe(
+    within(menu).getByRole('link', { name: en.Auth.register }),
+  );
+  expect(menu.classList.contains('hidden')).toBe(false);
+});
+
+it('handles Escape at document level and restores focus to the menu button', async () => {
+  const { menu, user } = setup();
+  const trigger = screen.getByRole('button', { name: en.Nav.openMenu });
+  await user.click(trigger);
+  act(() => within(menu).getByRole('link', { name: en.Auth.register }).focus());
+
+  fireEvent.keyDown(document, { key: 'Escape' });
+
+  expect(menu.classList.contains('hidden')).toBe(true);
+  expect(document.activeElement).toBe(trigger);
+});
+
+it('removes its document keyboard handler when unmounted', async () => {
+  const { unmount, user } = setup();
+  await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
+  unmount();
+  const escape = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    cancelable: true,
   });
-  expect(toggle.textContent).toContain(en.Nav.darkTheme);
-  expect(toggle.getAttribute('aria-pressed')).toBe('true');
-  await user.click(toggle);
-  expect(state.toggleTheme).toHaveBeenCalledTimes(1);
+  document.dispatchEvent(escape);
+  expect(escape.defaultPrevented).toBe(false);
+});
+
+it('exposes only one favorites control when the mobile menu is expanded', async () => {
+  const { user } = setup();
+  await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
+  expect(
+    screen.getAllByRole('button', { name: en.Nav.favorites }),
+  ).toHaveLength(1);
 });
 
 it('renders a full-width loading placeholder while account initialization is pending', async () => {

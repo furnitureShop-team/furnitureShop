@@ -8,7 +8,7 @@ import Image from 'next/image';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle.tsx';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export const Header = () => {
   const t = useTranslations('Nav');
@@ -23,6 +23,21 @@ export const Header = () => {
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const isMobileMenuOpen = openMenuPath === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+
+      event.preventDefault();
+      setOpenMenuPath(null);
+      menuButtonRef.current?.focus();
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileMenuOpen]);
 
   const focusClass =
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-sm';
@@ -44,11 +59,9 @@ export const Header = () => {
   return (
     <header
       className="sticky top-0 z-40 w-full border-b border-gray-100 bg-white"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && isMobileMenuOpen) {
-          event.preventDefault();
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
           closeMobileMenu();
-          menuButtonRef.current?.focus();
         }
       }}
     >
@@ -76,7 +89,7 @@ export const Header = () => {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-8 text-sm font-semibold text-gray-900 xl:flex">
+        <nav className="hidden shrink-0 items-center gap-4 text-sm font-semibold text-gray-900 xl:flex">
           <Link
             href="/catalog"
             className={`transition hover:text-brand ${focusClass}`}
@@ -115,7 +128,7 @@ export const Header = () => {
           )}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1 text-gray-700 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1 text-gray-700 sm:gap-3 xl:min-w-0 xl:shrink xl:gap-2 2xl:gap-3">
           <div className="hidden xl:block">
             <select
               value={locale}
@@ -177,7 +190,7 @@ export const Header = () => {
             </svg>
           </button>
 
-          <div className="hidden xl:block">
+          <div className="hidden min-w-0 xl:block">
             <AuthButtons />
           </div>
 
@@ -275,12 +288,6 @@ export const Header = () => {
               {t(label)}
             </Link>
           ))}
-          <button
-            type="button"
-            className={`flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-left hover:bg-gray-100 ${focusClass}`}
-          >
-            {t('favorites')}
-          </button>
           {(
             [
               ['/about', 'about'],

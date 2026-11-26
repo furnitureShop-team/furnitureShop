@@ -95,15 +95,15 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
 
   if (user) {
     return (
-      <div className="flex items-center gap-4">
-        <span className="max-w-32 truncate text-sm font-medium hidden 2xl:block text-charcoal">
+      <div className="flex min-w-0 items-center gap-2 2xl:gap-4">
+        <span className="min-w-0 max-w-32 truncate text-sm font-medium hidden lg:block text-charcoal">
           {user.displayName || user.username}
         </span>
 
         {(user.role === 'ADMIN' || user.role === 'MANAGER') && (
           <Link
             href="/admin"
-            className={`hidden md:inline-flex items-center justify-center px-4 py-2 text-sm font-bold text-charcoal bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 transition-all duration-200 ${focusClass}`}
+            className={`hidden shrink-0 md:inline-flex items-center justify-center px-4 py-2 text-sm font-bold text-charcoal bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 transition-all duration-200 ${focusClass}`}
           >
             {t('admin')}
           </Link>
@@ -121,7 +121,7 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
         <button
           type="button"
           onClick={() => logout()}
-          className={`px-4 py-2 text-sm font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 hover:text-red-700 transition-all duration-200 ${focusClass}`}
+          className={`shrink-0 px-4 py-2 text-sm font-semibold text-red-500 border border-red-200 rounded-lg hover:bg-red-50 hover:text-red-700 transition-all duration-200 ${focusClass}`}
         >
           {t('logout')}
         </button>
