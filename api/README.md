@@ -695,11 +695,19 @@ curl -H 'Authorization: Bearer <accessToken>' \
 `201` возвращает созданную запись со статусом `NEW`. Поля ответа включают `id`, `status`,
 `paymentMethod`, `deliveryMethod`, `userId` (`null` для гостя), `customerName`,
 `customerPhone`, `customerEmail`, `userType`, `companyName`, `inn`, `okpo`,
-`deliveryAddress`, `comment`, `totalAmount`, `deliveryFee`, `currency`,
+`deliveryAddress`, `comment`, `totalAmount`, `deliveryFee`,
+`deliveryFeeStatus`, `currency`,
 `createdAt`, `updatedAt`, `items`. Позиция содержит `id`, `orderId`, `productId`,
 `productName`, `productSlug`, `unitPrice`, `quantity`, `createdAt` и публичный
-объект `product`. `totalAmount` вычисляется по текущей цене товара и количеству,
-`deliveryFee` при создании имеет дефолт `0`. Денежные поля в ответах — строки.
+объект `product`.
+`unitPrice` сохраняется в позиции заказа при его создании. `totalAmount` рассчитывается по формуле:
+`totalAmount = сумма(unitPrice × quantity) + deliveryFee`.
+
+Для курьерского заказа до согласования `deliveryFeeStatus` равен `PENDING`,
+а сумма предварительная. Менеджер может согласовать стоимость через
+`PATCH /orders/:id/delivery-fee`. После сохранения API пересчитывает
+`totalAmount` по сохранённым ценам позиций. Для самовывоза `deliveryFee`
+равен `0`, а `deliveryFeeStatus` равен `CONFIRMED`.
 
 Отсутствующий товар даёт `404`. Ошибка валидации DTO, повтор позиции,
 отсутствие адреса для `COURIER` и неактивный товар дают `400`. Сервис также
@@ -732,13 +740,23 @@ curl -H 'Authorization: Bearer <accessToken>' \
   получают публичный DTO с маскированными данными клиента, `comment: null`
   и `userId: null`. Неизвестный заказ возвращает `404`.
 - `GET /orders/:id/confirmation` — публичное подтверждение заказа.
-  `200` возвращает `id`, `status`, `createdAt`, строковый `totalAmount`
-  и `items` с полями `productName`, `productSlug`, строковым `unitPrice` и
-  числовым `quantity`. Неизвестный заказ возвращает `404`.
+  `200` возвращает `id`, `status`, `deliveryMethod`, `deliveryFeeStatus`,
+  `deliveryFee`, `currency`, `createdAt`, `totalAmount` и `items`.
+  Позиция содержит `productName`, `productSlug`, `unitPrice` и `quantity`.
+  Отсутствующий заказ возвращает `404`.
 - `PATCH /orders/:id` — Bearer `MANAGER` или `ADMIN`. Принимает ID и тело
   `{status}`. Возвращает `200` с административным объектом. Неверное тело
   или несогласованность складских остатков дают `400`, неизвестный ID — `404`,
   запрещённый переход или конкурентное изменение статуса — `409`.
+- `PATCH /orders/:id/delivery-fee` — Bearer `MANAGER` или `ADMIN`.
+  Принимает стоимость доставки в теле запроса:
+  `{"deliveryFee": "250.00"}`. Стоимость должна быть неотрицательной
+  и содержать не более двух знаков после запятой.
+  Для курьерского заказа API сохраняет согласованную стоимость,
+  устанавливает `deliveryFeeStatus: "CONFIRMED"` и пересчитывает
+  `totalAmount` по сохранённым ценам позиций заказа.
+  Невалидная стоимость или заказ самовывоза возвращают `400`,
+  отсутствующий заказ — `404`, завершённый или отменённый заказ — `409`.
 
 **Формы ответа.** У обоих DTO чтения есть `id`, `status`, `paymentMethod`,
 `deliveryMethod`, `totalAmount`, `deliveryFee`, `currency`, `createdAt`,
@@ -917,7 +935,7 @@ JSON `null` в `isActive` или `sortOrder` проходит текущую в�
 | Cookie | `POST /auth/refresh` с `refresh_token`, `POST /auth/logout` с необязательной cookie. |
 | Необязательный Bearer | `POST /orders` и `GET /orders/:id`. |
 | Bearer `USER`, `MANAGER`, `WAREHOUSE` или `ADMIN` | `GET /auth/me`, своя корзина и `GET /orders/my`. |
-| Bearer `MANAGER` или `ADMIN` | `GET /orders`, `PATCH /orders/:id` и административный ответ `GET /orders/:id`. |
+| Bearer `MANAGER` или `ADMIN` | `GET /orders`, `PATCH /orders/:id`, `PATCH /orders/:id/delivery-fee` и административный ответ `GET /orders/:id`. |
 | Bearer `WAREHOUSE` или `ADMIN` | Все складские маршруты, кроме создания и изменения склада. |
 | Только Bearer `ADMIN` | Создание и изменение склада, административное чтение товаров и баннеров, мутации товаров, категорий и баннеров, все маршруты пользователей и аналитика. |
 

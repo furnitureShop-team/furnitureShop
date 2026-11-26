@@ -293,7 +293,18 @@
     "email": "Электрондук почта",
     "deliveryAddress": "Жеткирүү дареги",
     "comment": "Комментарий",
-    "items": "Буйрутмадагы товарлар"
+    "items": "Буйрутмадагы товарлар",
+    "deliveryFeeTitle": "Жеткирүү акысы",
+    "deliveryFee": "Макулдашылган жеткирүү акысы",
+    "deliveryFeeInputLabel": "Жеткирүү акысын киргизиңиз",
+    "saveDeliveryFee": "Бааны сактоо",
+    "savingDeliveryFee": "Сакталууда...",
+    "deliveryFeeUpdateError": "Жеткирүү акысын сактоо мүмкүн болгон жок",
+    "deliveryFeeStatuses": {
+      "PENDING": "Баасы азырынча макулдашыла элек",
+      "CONFIRMED": "Баасы макулдашылды",
+      "LEGACY_UNKNOWN": "Эски буйрутманын абалы белгисиз"
+    }
   },
   "Warehouse": {
     "eyebrow": "Кампа модулу",

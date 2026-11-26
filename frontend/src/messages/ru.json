@@ -293,7 +293,18 @@
     "email": "Электронная почта",
     "deliveryAddress": "Адрес доставки",
     "comment": "Комментарий",
-    "items": "Товары в заказе"
+    "items": "Товары в заказе",
+    "deliveryFeeTitle": "Стоимость доставки",
+    "deliveryFee": "Согласованная стоимость",
+    "deliveryFeeInputLabel": "Введите стоимость доставки",
+    "saveDeliveryFee": "Сохранить стоимость",
+    "savingDeliveryFee": "Сохраняем...",
+    "deliveryFeeUpdateError": "Не удалось сохранить стоимость доставки",
+    "deliveryFeeStatuses": {
+      "PENDING": "Стоимость ещё не согласована",
+      "CONFIRMED": "Стоимость согласована",
+      "LEGACY_UNKNOWN": "Статус старого заказа неизвестен"
+    }
   },
   "Warehouse": {
     "eyebrow": "Складской модуль",
