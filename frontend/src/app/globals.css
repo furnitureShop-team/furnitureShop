@@ -278,8 +278,9 @@ html[data-storefront-theme='dark'] .storefront .bg-gray-950 {
   outline-offset: 3px;
 }
 
-html[data-storefront-theme='dark'] .storefront
-:is(.shadow-sm, .shadow-lg, .shadow-xl, .shadow-2xl) {
+html[data-storefront-theme='dark']
+  .storefront
+  :is(.shadow-sm, .shadow-lg, .shadow-xl, .shadow-2xl) {
   box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
 }
 

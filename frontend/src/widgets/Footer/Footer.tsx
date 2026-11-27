@@ -9,9 +9,9 @@ export const Footer = () => {
   return (
     <footer
       id="footer"
-      className="bg-charcoal text-gray-400 pt-16 pb-8 border-t border-gray-800"
+      className="border-t border-gray-800 bg-charcoal pt-10 pb-6 text-gray-400 sm:pt-16 sm:pb-8"
     >
-      <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-10">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:grid-cols-2 sm:gap-10 sm:px-6 lg:grid-cols-4">
         <div>
           <Link href="/" className="flex items-center gap-3">
             <Image
@@ -21,8 +21,9 @@ export const Footer = () => {
               height={56}
               className="h-14 w-14 rounded-full object-cover"
             />
+
             <div className="flex flex-col leading-tight">
-              <span className="text-xl font-extrabold text-white tracking-tight">
+              <span className="text-xl font-extrabold tracking-tight text-white">
                 {tNav('brandName')}
               </span>
               <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
@@ -31,30 +32,30 @@ export const Footer = () => {
             </div>
           </Link>
 
-          <p className="mt-4 text-sm text-gray-400 leading-relaxed">
+          <p className="mt-4 text-sm leading-relaxed text-gray-400">
             {t('tagline')}
           </p>
         </div>
 
         <div>
-          <h4 className="text-brand font-semibold mb-4 text-sm">
+          <h4 className="mb-4 text-sm font-semibold text-brand">
             {t('forCustomers')}
           </h4>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/catalog" className="hover:text-white transition">
+              <Link href="/catalog" className="transition hover:text-white">
                 {t('catalog')}
               </Link>
             </li>
             <li>
-              <Link href="/catalog" className="hover:text-white transition">
+              <Link href="/catalog" className="transition hover:text-white">
                 {t('categories')}
               </Link>
             </li>
             <li>
               <Link
                 href="/catalog?sale=true"
-                className="hover:text-white transition"
+                className="transition hover:text-white"
               >
                 {t('promotions')}
               </Link>
@@ -63,17 +64,17 @@ export const Footer = () => {
         </div>
 
         <div>
-          <h4 className="text-brand font-semibold mb-4 text-sm">
+          <h4 className="mb-4 text-sm font-semibold text-brand">
             {t('company')}
           </h4>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/about" className="hover:text-white transition">
+              <Link href="/about" className="transition hover:text-white">
                 {t('about')}
               </Link>
             </li>
             <li>
-              <Link href="/contacts" className="hover:text-white transition">
+              <Link href="/contacts" className="transition hover:text-white">
                 {t('contacts')}
               </Link>
             </li>
@@ -81,17 +82,17 @@ export const Footer = () => {
         </div>
 
         <div>
-          <h4 className="text-brand font-semibold mb-4 text-sm">
+          <h4 className="mb-4 text-sm font-semibold text-brand">
             {t('contactsTitle')}
           </h4>
           <div className="space-y-2 text-sm">
-            <p className="text-white font-medium">+996 (555) 12-34-56</p>
-            <p>info@baha-furniture.kg</p>
+            <p className="font-medium text-white">+996 (555) 12-34-56</p>
+            <p className="break-words">info@baha-furniture.kg</p>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 mt-16 pt-6 border-t border-gray-800/60 text-center text-xs text-gray-500">
+      <div className="mx-auto mt-10 max-w-7xl border-t border-gray-800/60 px-4 pt-6 text-center text-xs text-gray-500 sm:mt-16 sm:px-6">
         {t('copyright')}
       </div>
     </footer>

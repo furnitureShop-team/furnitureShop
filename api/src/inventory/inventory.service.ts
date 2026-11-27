@@ -27,7 +27,7 @@ export class InventoryService {
   findProducts() {
     return this.prisma.product.findMany({
       where: { isActive: true },
-      select: { id: true, name: true },
+      select: { id: true, name: true, isActive: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
   }
@@ -451,6 +451,22 @@ export class InventoryService {
   ) {
     for (const item of items) {
       if (!item.productId) continue;
+
+      await tx.$queryRaw(Prisma.sql`
+        SELECT "id" FROM "Product" WHERE "id" = ${item.productId} FOR UPDATE
+      `);
+
+      const alreadyReleased = await tx.stockMovement.findFirst({
+        where: {
+          orderId,
+          type: StockMovementType.RELEASED,
+          productUnit: { productId: item.productId },
+        },
+        select: { id: true },
+      });
+      if (alreadyReleased) {
+        continue;
+      }
 
       const product = await tx.product.findUnique({
         where: { id: item.productId },

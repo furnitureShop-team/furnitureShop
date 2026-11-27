@@ -3,16 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": "24.22.2"
+    "node": ">=24.22.2 <25"
   },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts,tsx}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts,tsx}\"",
+    "test": "npm run test:node && npm run test:ui",
+    "test:node": "node --conditions=react-server --experimental-strip-types --test \"test/*.test.ts\" \"test/*.test.mjs\"",
     "test:checkout": "node --experimental-strip-types --test test/checkout-contract.test.mjs",
+    "test:api-proxy": "node --test test/api-proxy.integration.test.mjs",
     "test:ui": "vitest run"
   },
   "dependencies": {

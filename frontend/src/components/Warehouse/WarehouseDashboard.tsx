@@ -1,6 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CustomSelect } from '@/components/CustomSelect';
 import { Link } from '@/i18n/navigation';
@@ -25,6 +31,10 @@ export type WarehouseSection = 'receive' | 'units' | 'history';
 
 const fieldClassName =
   'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-gray-900 focus:ring-2 focus:ring-amber-200';
+const filterControlSizeClassName = 'h-11 min-h-11';
+const filterFieldClassName = `${fieldClassName} ${filterControlSizeClassName}`;
+const filterLabelClassName =
+  'grid min-w-0 grid-rows-[1rem_2.75rem] gap-1 text-xs leading-4 text-gray-500';
 const buttonClassName =
   'rounded-xl bg-gray-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -33,6 +43,21 @@ interface WarehouseDashboardProps {
 }
 
 type Confirmation = { kind: 'unit'; unit: InventoryUnit } | null;
+
+type WarehouseSectionData =
+  | {
+      section: 'receive';
+      warehouses: Warehouse[];
+      products: WarehouseProduct[];
+    }
+  | {
+      section: 'units';
+      units: Awaited<ReturnType<typeof getInventoryUnits>>;
+    }
+  | {
+      section: 'history';
+      movements: Awaited<ReturnType<typeof getStockMovements>>;
+    };
 
 export default function WarehouseDashboard({
   section,
@@ -57,9 +82,19 @@ export default function WarehouseDashboard({
   const [movementType, setMovementType] = useState('');
   const [movementDateFrom, setMovementDateFrom] = useState('');
   const [movementDateTo, setMovementDateTo] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadedSection, setLoadedSection] = useState<WarehouseSection | null>(
+    null,
+  );
   const [isSaving, setIsSaving] = useState(false);
-  const [removingUnitId, setRemovingUnitId] = useState<string | null>(null);
+
+  const unitsRequestInFlight = useRef(false);
+  const [isUpdatingUnits, setIsUpdatingUnits] = useState(false);
+  const [writeOffRefreshWarning, setWriteOffRefreshWarning] = useState<{
+    product: string;
+    barcode: string;
+  } | null>(null);
+  const [writtenOffUnitIds, setWrittenOffUnitIds] = useState<string[]>([]);
+
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
@@ -73,79 +108,194 @@ export default function WarehouseDashboard({
   const [destinationWarehouseId, setDestinationWarehouseId] = useState('');
   const [transferNote, setTransferNote] = useState('');
 
-  const refreshData = useCallback(
+  const selectedWarehouseId = warehouseId;
+  const selectedSourceWarehouseId = sourceWarehouseId;
+  const selectedDestinationWarehouseId = destinationWarehouseId;
+  const selectedProductId = productId;
+  const selectedTransferProductId = transferProductId;
+  const isLoading = loadedSection !== section;
+
+  const loadSectionData = useCallback(
     async (
-      requestedInventoryPage = inventoryPage,
-      requestedMovementPage = movementPage,
-      requestedUnitFilters = unitFilters,
-      requestedMovementFilters = movementFilters,
-    ) => {
-      const [unitResult, movementResult] = await Promise.all([
-        getInventoryUnits(
-          requestedInventoryPage,
-          WAREHOUSE_PAGE_SIZE,
-          requestedUnitFilters,
-        ),
-        getStockMovements(
+      requestedInventoryPage: number,
+      requestedMovementPage: number,
+      requestedUnitFilters: UnitFilters,
+      requestedMovementFilters: MovementFilters,
+    ): Promise<WarehouseSectionData> => {
+      if (section === 'receive') {
+        const [warehouseData, productData] = await Promise.all([
+          getWarehouses(),
+          getWarehouseProducts(),
+        ]);
+        return {
+          section,
+          warehouses: warehouseData,
+          products: productData,
+        };
+      }
+
+      if (section === 'units') {
+        return {
+          section,
+          units: await getInventoryUnits(
+            requestedInventoryPage,
+            WAREHOUSE_PAGE_SIZE,
+            requestedUnitFilters,
+          ),
+        };
+      }
+
+      return {
+        section: 'history',
+        movements: await getStockMovements(
           requestedMovementPage,
           WAREHOUSE_PAGE_SIZE,
           requestedMovementFilters,
         ),
-      ]);
-      setUnits(unitResult.data);
-      setInventoryPage(unitResult.page);
-      setInventoryTotal(unitResult.total);
-      setMovements(movementResult.data);
-      setMovementPage(movementResult.page);
-      setMovementTotal(movementResult.total);
+      };
     },
-    [inventoryPage, movementPage, unitFilters, movementFilters],
+    [section],
   );
+
+  const applySectionData = useCallback((data: WarehouseSectionData) => {
+    if (data.section === 'receive') {
+      const primaryWarehouseId =
+        data.warehouses.find((warehouse) => warehouse.isPrimary)?.id ??
+        data.warehouses[0]?.id ??
+        '';
+      const firstProductId = data.products[0]?.id ?? '';
+
+      setWarehouses(data.warehouses);
+      setProducts(data.products);
+      setProductId((current) =>
+        data.products.some((product) => product.id === current)
+          ? current
+          : firstProductId,
+      );
+      setTransferProductId((current) =>
+        data.products.some((product) => product.id === current)
+          ? current
+          : firstProductId,
+      );
+      setWarehouseId((current) =>
+        data.warehouses.some((warehouse) => warehouse.id === current)
+          ? current
+          : primaryWarehouseId,
+      );
+      setSourceWarehouseId(primaryWarehouseId);
+      setDestinationWarehouseId((current) => {
+        const destinations = data.warehouses.filter(
+          (warehouse) => warehouse.id !== primaryWarehouseId,
+        );
+
+        return destinations.some((warehouse) => warehouse.id === current)
+          ? current
+          : (destinations[0]?.id ?? '');
+      });
+      return;
+    }
+
+    if (data.section === 'units') {
+      setUnits(data.units.data);
+      setInventoryPage(data.units.page);
+      setInventoryTotal(data.units.total);
+      setWrittenOffUnitIds([]);
+      setWriteOffRefreshWarning(null);
+      return;
+    }
+
+    setMovements(data.movements.data);
+    setMovementPage(data.movements.page);
+    setMovementTotal(data.movements.total);
+  }, []);
+
+  const runUnitsRequest = async (request: () => Promise<void>) => {
+    if (unitsRequestInFlight.current) return;
+
+    unitsRequestInFlight.current = true;
+    setIsUpdatingUnits(true);
+
+    try {
+      await request();
+    } finally {
+      unitsRequestInFlight.current = false;
+      setIsUpdatingUnits(false);
+    }
+  };
+
+  const loadUnitsPage = async (page: number, filters: UnitFilters) => {
+    let result = await getInventoryUnits(page, WAREHOUSE_PAGE_SIZE, filters);
+    const lastPage = Math.max(1, result.totalPages);
+
+    if (result.page > lastPage) {
+      result = await getInventoryUnits(lastPage, WAREHOUSE_PAGE_SIZE, filters);
+    }
+
+    applySectionData({ section: 'units', units: result });
+    setUnitFilters(filters);
+  };
+
+  const handleUnitPage = (page: number, filters = unitFilters) =>
+    runUnitsRequest(async () => {
+      setError(null);
+
+      try {
+        await loadUnitsPage(page, filters);
+      } catch {
+        setError(t('loadError'));
+      }
+    });
+
+  const refreshUnitsAfterWriteOff = async (unit: InventoryUnit) => {
+    try {
+      await loadUnitsPage(inventoryPage, unitFilters);
+    } catch {
+      setWriteOffRefreshWarning({
+        product: unit.product.name,
+        barcode: unit.barcode,
+      });
+    }
+  };
+
+  const handleMovementPage = async (
+    page: number,
+    filters = movementFilters,
+  ) => {
+    setError(null);
+
+    try {
+      const result = await getStockMovements(
+        page,
+        WAREHOUSE_PAGE_SIZE,
+        filters,
+      );
+      applySectionData({ section: 'history', movements: result });
+      setMovementFilters(filters);
+    } catch {
+      setError(t('loadError'));
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      getWarehouses(),
-      getWarehouseProducts(),
-      getInventoryUnits(1),
-      getStockMovements(1),
-    ])
-      .then(([warehouseData, productData, unitResult, movementResult]) => {
+
+    loadSectionData(1, 1, {}, {})
+      .then((data) => {
         if (cancelled) return;
-        setWarehouses(warehouseData);
-        setProducts(productData);
-        setUnits(unitResult.data);
-        setInventoryTotal(unitResult.total);
-        setMovements(movementResult.data);
-        setMovementTotal(movementResult.total);
-        const primaryWarehouseId =
-          warehouseData.find((item) => item.isPrimary)?.id ??
-          warehouseData[0]?.id ??
-          '';
-        setWarehouseId((current) =>
-          current && warehouseData.some((item) => item.id === current)
-            ? current
-            : primaryWarehouseId,
-        );
-        setSourceWarehouseId(primaryWarehouseId);
-        setDestinationWarehouseId(
-          warehouseData.find((item) => item.id !== primaryWarehouseId)?.id ??
-            '',
-        );
-        const firstProductId = productData[0]?.id ?? '';
-        setProductId(firstProductId);
-        setTransferProductId(firstProductId);
+        setError(null);
+        applySectionData(data);
       })
       .catch(() => {
         if (!cancelled) setError(t('loadError'));
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) setLoadedSection(section);
       });
+
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [applySectionData, loadSectionData, section, t]);
 
   const handleReceive = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -158,7 +308,7 @@ export default function WarehouseDashboard({
       setError(t('invalidQuantity'));
       return;
     }
-    if (!productId || !warehouseId) {
+    if (!selectedProductId || !selectedWarehouseId) {
       setError(t('operationError'));
       return;
     }
@@ -167,17 +317,21 @@ export default function WarehouseDashboard({
     setError(null);
     setNotice(null);
     try {
-      const result = await receiveInventory({
-        productId,
-        warehouseId,
-        quantity: parsedQuantity,
-        ...(receiveNote.trim() && { note: receiveNote.trim() }),
-      });
+      let result: Awaited<ReturnType<typeof receiveInventory>>;
+      try {
+        result = await receiveInventory({
+          productId: selectedProductId,
+          warehouseId: selectedWarehouseId,
+          quantity: parsedQuantity,
+          ...(receiveNote.trim() && { note: receiveNote.trim() }),
+        });
+      } catch {
+        setError(t('operationError'));
+        return;
+      }
+
       setNotice(t('received', { count: result.received }));
       setReceiveNote('');
-      await refreshData(1, 1);
-    } catch {
-      setError(t('operationError'));
     } finally {
       setIsSaving(false);
     }
@@ -194,11 +348,15 @@ export default function WarehouseDashboard({
       setError(t('transferQuantityError'));
       return;
     }
-    if (!transferProductId || !sourceWarehouseId || !destinationWarehouseId) {
+    if (
+      !selectedTransferProductId ||
+      !selectedSourceWarehouseId ||
+      !selectedDestinationWarehouseId
+    ) {
       setError(t('operationError'));
       return;
     }
-    if (sourceWarehouseId === destinationWarehouseId) {
+    if (selectedSourceWarehouseId === selectedDestinationWarehouseId) {
       setError(t('sameWarehouseError'));
       return;
     }
@@ -207,80 +365,88 @@ export default function WarehouseDashboard({
     setError(null);
     setNotice(null);
     try {
-      const result = await transferInventoryUnits({
-        productId: transferProductId,
-        sourceWarehouseId,
-        quantity: parsedQuantity,
-        destinationWarehouseId,
-        ...(transferNote.trim() && { note: transferNote.trim() }),
-      });
+      let result: Awaited<ReturnType<typeof transferInventoryUnits>>;
+      try {
+        result = await transferInventoryUnits({
+          productId: selectedTransferProductId,
+          sourceWarehouseId: selectedSourceWarehouseId,
+          quantity: parsedQuantity,
+          destinationWarehouseId: selectedDestinationWarehouseId,
+          ...(transferNote.trim() && { note: transferNote.trim() }),
+        });
+      } catch (cause) {
+        setError(
+          cause instanceof Error && cause.message === 'INSUFFICIENT_STOCK'
+            ? t('insufficientStock')
+            : t('operationError'),
+        );
+        return;
+      }
+
       setNotice(t('transferred', { count: result.transferred }));
       setTransferNote('');
-      await refreshData(1, 1);
-    } catch (cause) {
-      setError(
-        cause instanceof Error && cause.message === 'INSUFFICIENT_STOCK'
-          ? t('insufficientStock')
-          : t('operationError'),
-      );
     } finally {
       setIsSaving(false);
     }
   };
 
-  const confirmAction = async () => {
-    if (!confirmation) return;
-    const unit = confirmation.unit;
-    setRemovingUnitId(unit.id);
-    setError(null);
-    setNotice(null);
-    try {
-      await updateInventoryUnitStatus(unit.id, {
-        status: 'WRITTEN_OFF',
-        note: t('writeOffNote'),
-      });
+  const confirmAction = () => {
+    if (!confirmation || writtenOffUnitIds.includes(confirmation.unit.id))
+      return;
+
+    const { unit } = confirmation;
+
+    return runUnitsRequest(async () => {
+      setError(null);
+      setNotice(null);
+
+      try {
+        await updateInventoryUnitStatus(unit.id, {
+          status: 'WRITTEN_OFF',
+          note: t('writeOffNote'),
+        });
+      } catch {
+        setError(
+          t('writeOffError', {
+            product: unit.product.name,
+            barcode: unit.barcode,
+          }),
+        );
+        return;
+      } finally {
+        setConfirmation(null);
+      }
+
+      setWrittenOffUnitIds((current) => [...current, unit.id]);
       setNotice(t('unitWrittenOff'));
-      await refreshData(inventoryPage, movementPage);
-    } catch {
-      setError(t('writeOffError'));
-    } finally {
-      setRemovingUnitId(null);
-      setConfirmation(null);
-    }
+      await refreshUnitsAfterWriteOff(unit);
+    });
   };
 
-  const handleUnitSearch = async (event: FormEvent<HTMLFormElement>) => {
+  const handleUnitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next: UnitFilters = {
+
+    const filters: UnitFilters = {
       ...(unitSearch.trim() && { search: unitSearch.trim() }),
       ...(unitStatus && { status: unitStatus as UnitFilters['status'] }),
       ...(unitDateFrom && { dateFrom: unitDateFrom }),
       ...(unitDateTo && { dateTo: unitDateTo }),
     };
-    setUnitFilters(next);
-    setError(null);
-    try {
-      await refreshData(1, movementPage, next, movementFilters);
-    } catch {
-      setError(t('loadError'));
-    }
+
+    return handleUnitPage(1, filters);
   };
 
-  const handleMovementSearch = async (event: FormEvent<HTMLFormElement>) => {
+  const handleMovementSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next: MovementFilters = {
+
+    const filters: MovementFilters = {
       ...(movementSearch.trim() && { search: movementSearch.trim() }),
       ...(movementType && { type: movementType }),
       ...(movementDateFrom && { dateFrom: movementDateFrom }),
       ...(movementDateTo && { dateTo: movementDateTo }),
     };
-    setMovementFilters(next);
-    setError(null);
-    try {
-      await refreshData(inventoryPage, 1, unitFilters, next);
-    } catch {
-      setError(t('loadError'));
-    }
+
+    return handleMovementPage(1, filters);
   };
 
   const formatDate = (value: string) =>
@@ -345,15 +511,6 @@ export default function WarehouseDashboard({
           </h1>
           <p className="mt-1 text-sm text-gray-600">{t('description')}</p>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            void refreshData().catch(() => setError(t('loadError')))
-          }
-          className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto"
-        >
-          {t('refresh')}
-        </button>
       </header>
 
       <nav
@@ -393,10 +550,19 @@ export default function WarehouseDashboard({
         </p>
       )}
 
+      {section === 'units' && writeOffRefreshWarning && (
+        <p
+          role="alert"
+          className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {t('writeOffRefreshError', writeOffRefreshWarning)}
+        </p>
+      )}
+
       {section === 'receive' && (
         <>
           <section className="grid gap-3 sm:grid-cols-2">
-            <StatCard label={t('unitsTotal')} value={inventoryTotal} />
+            <StatCard label={t('productsTotal')} value={products.length} />
             <StatCard label={t('warehouses')} value={warehouses.length} />
           </section>
           <section className="grid gap-5 xl:grid-cols-2">
@@ -415,7 +581,7 @@ export default function WarehouseDashboard({
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('product')}
                 <CustomSelect
-                  value={productId}
+                  value={selectedProductId}
                   ariaLabel={t('product')}
                   options={products.map((item) => ({
                     value: item.id,
@@ -428,7 +594,7 @@ export default function WarehouseDashboard({
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('warehouse')}
                 <CustomSelect
-                  value={warehouseId}
+                  value={selectedWarehouseId}
                   ariaLabel={t('warehouse')}
                   options={warehouses.map((item) => ({
                     value: item.id,
@@ -460,7 +626,9 @@ export default function WarehouseDashboard({
                 />
               </label>
               <button
-                disabled={isSaving || !products.length || !warehouses.length}
+                disabled={
+                  isSaving || !selectedProductId || !selectedWarehouseId
+                }
                 className={`${buttonClassName} w-full sm:col-span-2 sm:w-auto sm:justify-self-end`}
               >
                 {isSaving ? t('saving') : t('receive')}
@@ -482,7 +650,7 @@ export default function WarehouseDashboard({
               <label className="block space-y-1.5 text-sm font-medium text-gray-700 sm:col-span-2">
                 {t('product')}
                 <CustomSelect
-                  value={transferProductId}
+                  value={selectedTransferProductId}
                   ariaLabel={t('product')}
                   options={products.map((item) => ({
                     value: item.id,
@@ -495,7 +663,7 @@ export default function WarehouseDashboard({
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('sourceWarehouse')}
                 <CustomSelect
-                  value={sourceWarehouseId}
+                  value={selectedSourceWarehouseId}
                   ariaLabel={t('sourceWarehouse')}
                   options={warehouses.map((item) => ({
                     value: item.id,
@@ -503,7 +671,7 @@ export default function WarehouseDashboard({
                   }))}
                   onChange={(nextWarehouseId) => {
                     setSourceWarehouseId(nextWarehouseId);
-                    if (destinationWarehouseId === nextWarehouseId) {
+                    if (selectedDestinationWarehouseId === nextWarehouseId) {
                       setDestinationWarehouseId(
                         warehouses.find((item) => item.id !== nextWarehouseId)
                           ?.id ?? '',
@@ -516,10 +684,10 @@ export default function WarehouseDashboard({
               <label className="block space-y-1.5 text-sm font-medium text-gray-700">
                 {t('destination')}
                 <CustomSelect
-                  value={destinationWarehouseId}
+                  value={selectedDestinationWarehouseId}
                   ariaLabel={t('destination')}
                   options={warehouses
-                    .filter((item) => item.id !== sourceWarehouseId)
+                    .filter((item) => item.id !== selectedSourceWarehouseId)
                     .map((item) => ({ value: item.id, label: item.name }))}
                   onChange={setDestinationWarehouseId}
                   buttonClassName={fieldClassName}
@@ -547,7 +715,13 @@ export default function WarehouseDashboard({
                 />
               </label>
               <button
-                disabled={isSaving || warehouses.length < 2 || !products.length}
+                disabled={
+                  isSaving ||
+                  !selectedTransferProductId ||
+                  !selectedSourceWarehouseId ||
+                  !selectedDestinationWarehouseId ||
+                  warehouses.length < 2
+                }
                 className={`${buttonClassName} w-full sm:col-span-2 sm:w-auto sm:justify-self-end`}
               >
                 {isSaving ? t('saving') : t('transfer')}
@@ -561,20 +735,20 @@ export default function WarehouseDashboard({
         <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">
           <form
             onSubmit={(event) => void handleUnitSearch(event)}
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+            className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-5"
           >
-            <label className="block space-y-1 text-xs text-gray-500">
-              {t('product')}
+            <label className={filterLabelClassName}>
+              <span>{t('product')}</span>
               <input
-                className={fieldClassName}
+                className={filterFieldClassName}
                 value={unitSearch}
                 onChange={(event) => setUnitSearch(event.target.value)}
                 placeholder={t('searchUnitsPlaceholder')}
                 aria-label={t('product')}
               />
             </label>
-            <div className="space-y-1">
-              <span className="block text-xs text-gray-500">{t('status')}</span>
+            <div className={filterLabelClassName}>
+              <span>{t('status')}</span>
               <CustomSelect
                 value={unitStatus}
                 ariaLabel={t('status')}
@@ -594,29 +768,32 @@ export default function WarehouseDashboard({
                   })),
                 ]}
                 onChange={setUnitStatus}
-                buttonClassName={fieldClassName}
+                buttonClassName={`${filterFieldClassName} !shadow-none`}
               />
             </div>
-            <label className="block space-y-1 text-xs text-gray-500">
-              {t('dateFrom')}
+            <label className={filterLabelClassName}>
+              <span>{t('dateFrom')}</span>
               <input
-                className={fieldClassName}
+                className={filterFieldClassName}
                 type="date"
                 value={unitDateFrom}
                 onChange={(event) => setUnitDateFrom(event.target.value)}
               />
             </label>
-            <label className="block space-y-1 text-xs text-gray-500">
-              {t('dateTo')}
+            <label className={filterLabelClassName}>
+              <span>{t('dateTo')}</span>
               <input
-                className={fieldClassName}
+                className={filterFieldClassName}
                 type="date"
                 min={unitDateFrom || undefined}
                 value={unitDateTo}
                 onChange={(event) => setUnitDateTo(event.target.value)}
               />
             </label>
-            <button className={`${buttonClassName} w-full self-end`}>
+            <button
+              disabled={isUpdatingUnits}
+              className={`${buttonClassName} ${filterControlSizeClassName} w-full self-end`}
+            >
               {t('search')}
             </button>
           </form>
@@ -648,18 +825,21 @@ export default function WarehouseDashboard({
                     <p className="text-xs text-gray-500">
                       {formatDate(unit.createdAt)}
                     </p>
-                    {unit.status === 'IN_STOCK' && (
-                      <button
-                        type="button"
-                        disabled={removingUnitId !== null}
-                        onClick={() => setConfirmation({ kind: 'unit', unit })}
-                        aria-label={t('writeOffUnit')}
-                        title={t('writeOffUnit')}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <WriteOffIcon />
-                      </button>
-                    )}
+                    {unit.status === 'IN_STOCK' &&
+                      !writtenOffUnitIds.includes(unit.id) && (
+                        <button
+                          type="button"
+                          disabled={isUpdatingUnits}
+                          onClick={() =>
+                            setConfirmation({ kind: 'unit', unit })
+                          }
+                          aria-label={t('writeOffUnit')}
+                          title={t('writeOffUnit')}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <WriteOffIcon />
+                        </button>
+                      )}
                   </article>
                 ))}
               </div>
@@ -691,20 +871,21 @@ export default function WarehouseDashboard({
                         </td>
                         <td className="px-3 py-3 text-right">
                           <div className="flex flex-wrap justify-end gap-2">
-                            {unit.status === 'IN_STOCK' && (
-                              <button
-                                type="button"
-                                disabled={removingUnitId !== null}
-                                onClick={() =>
-                                  setConfirmation({ kind: 'unit', unit })
-                                }
-                                aria-label={t('writeOffUnit')}
-                                title={t('writeOffUnit')}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <WriteOffIcon />
-                              </button>
-                            )}
+                            {unit.status === 'IN_STOCK' &&
+                              !writtenOffUnitIds.includes(unit.id) && (
+                                <button
+                                  type="button"
+                                  disabled={isUpdatingUnits}
+                                  onClick={() =>
+                                    setConfirmation({ kind: 'unit', unit })
+                                  }
+                                  aria-label={t('writeOffUnit')}
+                                  title={t('writeOffUnit')}
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <WriteOffIcon />
+                                </button>
+                              )}
                           </div>
                         </td>
                       </tr>
@@ -717,11 +898,8 @@ export default function WarehouseDashboard({
           <Pagination
             page={inventoryPage}
             pages={inventoryPages}
-            onChange={(page) =>
-              void refreshData(page, movementPage).catch(() =>
-                setError(t('loadError')),
-              )
-            }
+            disabled={isUpdatingUnits}
+            onChange={(page) => void handleUnitPage(page)}
             label={t('pageOf', {
               page: inventoryPage,
               totalPages: inventoryPages,
@@ -736,57 +914,65 @@ export default function WarehouseDashboard({
         <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">
           <form
             onSubmit={(event) => void handleMovementSearch(event)}
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+            className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-5"
           >
-            <input
-              className={fieldClassName}
-              value={movementSearch}
-              onChange={(event) => setMovementSearch(event.target.value)}
-              placeholder={t('searchHistoryPlaceholder')}
-              aria-label={t('search')}
-            />
-            <CustomSelect
-              value={movementType}
-              ariaLabel={t('operation')}
-              options={[
-                { value: '', label: t('allOperations') },
-                ...[
-                  'OPENING_BALANCE',
-                  'RECEIVED',
-                  'TRANSFERRED',
-                  'RESERVED',
-                  'RELEASED',
-                  'SOLD',
-                  'WRITTEN_OFF',
-                  'LOST',
-                ].map((type) => ({
-                  value: type,
-                  label: operationLabel(type),
-                })),
-              ]}
-              onChange={setMovementType}
-              buttonClassName={fieldClassName}
-            />
-            <label className="space-y-1 text-xs text-gray-500">
-              {t('dateFrom')}
+            <label className={filterLabelClassName}>
+              <span>{t('product')}</span>
               <input
-                className={fieldClassName}
+                className={filterFieldClassName}
+                value={movementSearch}
+                onChange={(event) => setMovementSearch(event.target.value)}
+                placeholder={t('searchHistoryPlaceholder')}
+                aria-label={t('product')}
+              />
+            </label>
+            <div className={filterLabelClassName}>
+              <span>{t('operation')}</span>
+              <CustomSelect
+                value={movementType}
+                ariaLabel={t('operation')}
+                options={[
+                  { value: '', label: t('allOperations') },
+                  ...[
+                    'OPENING_BALANCE',
+                    'RECEIVED',
+                    'TRANSFERRED',
+                    'RESERVED',
+                    'RELEASED',
+                    'SOLD',
+                    'WRITTEN_OFF',
+                    'LOST',
+                  ].map((type) => ({
+                    value: type,
+                    label: operationLabel(type),
+                  })),
+                ]}
+                onChange={setMovementType}
+                buttonClassName={`${filterFieldClassName} !shadow-none`}
+              />
+            </div>
+            <label className={filterLabelClassName}>
+              <span>{t('dateFrom')}</span>
+              <input
+                className={filterFieldClassName}
                 type="date"
                 value={movementDateFrom}
                 onChange={(event) => setMovementDateFrom(event.target.value)}
               />
             </label>
-            <label className="space-y-1 text-xs text-gray-500">
-              {t('dateTo')}
+            <label className={filterLabelClassName}>
+              <span>{t('dateTo')}</span>
               <input
-                className={fieldClassName}
+                className={filterFieldClassName}
                 type="date"
                 min={movementDateFrom || undefined}
                 value={movementDateTo}
                 onChange={(event) => setMovementDateTo(event.target.value)}
               />
             </label>
-            <button className={`${buttonClassName} self-end`}>
+            <button
+              className={`${buttonClassName} ${filterControlSizeClassName} w-full self-end`}
+            >
               {t('search')}
             </button>
           </form>
@@ -868,11 +1054,7 @@ export default function WarehouseDashboard({
           <Pagination
             page={movementPage}
             pages={movementPages}
-            onChange={(page) =>
-              void refreshData(inventoryPage, page).catch(() =>
-                setError(t('loadError')),
-              )
-            }
+            onChange={(page) => void handleMovementPage(page)}
             label={t('pageOf', {
               page: movementPage,
               totalPages: movementPages,
@@ -915,7 +1097,7 @@ export default function WarehouseDashboard({
               </button>
               <button
                 type="button"
-                disabled={isSaving || removingUnitId !== null}
+                disabled={isUpdatingUnits}
                 onClick={() => void confirmAction()}
                 className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
@@ -961,6 +1143,7 @@ function Pagination({
   label,
   previous,
   next,
+  disabled = false,
   onChange,
 }: {
   page: number;
@@ -968,6 +1151,7 @@ function Pagination({
   label: string;
   previous: string;
   next: string;
+  disabled?: boolean;
   onChange: (page: number) => void;
 }) {
   if (pages <= 1) return null;
@@ -975,7 +1159,7 @@ function Pagination({
     <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4">
       <button
         type="button"
-        disabled={page <= 1}
+        disabled={disabled || page <= 1}
         onClick={() => onChange(page - 1)}
         className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
       >
@@ -986,7 +1170,7 @@ function Pagination({
       </span>
       <button
         type="button"
-        disabled={page >= pages}
+        disabled={disabled || page >= pages}
         onClick={() => onChange(page + 1)}
         className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40"
       >

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { OrderStatus, Prisma, Role } from '@prisma/client';
+import { DeliveryFeeStatus, OrderStatus, Prisma, Role } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { InventoryService } from '../inventory/inventory.service.js';
@@ -31,6 +31,7 @@ describe('OrdersService', () => {
     status: OrderStatus.NEW,
     paymentMethod: 'CASH_ON_DELIVERY',
     deliveryMethod: 'COURIER',
+    deliveryFeeStatus: DeliveryFeeStatus.CONFIRMED,
     userType: 'INDIVIDUAL',
     totalAmount: '125.00',
     deliveryFee: '0.00',
@@ -53,6 +54,7 @@ describe('OrdersService', () => {
     vi.clearAllMocks();
 
     prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       $transaction: vi.fn(),
       order: {
         findUnique: vi.fn(),
@@ -86,6 +88,10 @@ describe('OrdersService', () => {
       const confirmation = {
         id: 'order-id',
         status: 'NEW',
+        deliveryMethod: 'COURIER',
+        deliveryFeeStatus: 'PENDING',
+        deliveryFee: '0.00',
+        currency: 'KGS',
         createdAt: new Date('2026-10-18T00:00:00.000Z'),
         totalAmount: '125.00',
         items: [
@@ -107,6 +113,10 @@ describe('OrdersService', () => {
         select: {
           id: true,
           status: true,
+          deliveryMethod: true,
+          deliveryFeeStatus: true,
+          deliveryFee: true,
+          currency: true,
           createdAt: true,
           totalAmount: true,
           items: {
@@ -119,6 +129,7 @@ describe('OrdersService', () => {
           },
         },
       });
+
       expect(result).toEqual(confirmation);
       expect(result).not.toHaveProperty('customerName');
     });
@@ -407,6 +418,28 @@ describe('OrdersService', () => {
       { from: OrderStatus.PROCESSING, to: OrderStatus.DELIVERED },
       { from: OrderStatus.PROCESSING, to: OrderStatus.CANCELED },
     ];
+
+    it('rejects delivery when the courier fee is not confirmed', async () => {
+      prisma.order.findUnique.mockResolvedValueOnce({
+        ...mockOrder,
+        status: OrderStatus.PROCESSING,
+        deliveryMethod: 'COURIER',
+        deliveryFeeStatus: DeliveryFeeStatus.PENDING,
+      });
+
+      await expect(
+        service.updateStatus(
+          mockOrder.id,
+          { status: OrderStatus.DELIVERED },
+          'actor-1',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(prisma.order.updateMany).not.toHaveBeenCalled();
+      expect(
+        mockInventoryService.sellReservedOrderUnits,
+      ).not.toHaveBeenCalled();
+    });
 
     const statuses = Object.values(OrderStatus);
     const forbiddenTransitions = statuses.flatMap((from) =>
