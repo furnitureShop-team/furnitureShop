@@ -1,6 +1,7 @@
 import axiosApi from '@/axios';
 import type {
   CustomerOrder,
+  DeliveryFeeStatus,
   DeliveryMethod,
   OrderStatus,
   PaymentMethod,
@@ -31,8 +32,12 @@ export interface PublicOrderConfirmationItem {
 export interface PublicOrderConfirmation {
   id: string;
   status: OrderStatus;
-  createdAt: string;
+  deliveryMethod: DeliveryMethod;
+  deliveryFeeStatus: DeliveryFeeStatus;
   totalAmount: string | number;
+  deliveryFee: string | number;
+  currency: string;
+  createdAt: string;
   items: PublicOrderConfirmationItem[];
 }
 

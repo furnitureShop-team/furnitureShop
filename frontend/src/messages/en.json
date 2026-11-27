@@ -139,6 +139,8 @@
     "addressRequired": "Enter a delivery address for courier delivery.",
     "submitError": "Failed to place order. Please try again or contact support.",
     "mergeError": "We couldn't merge your carts. Please try again."
+    "nameRequired": "Enter your name.",
+    "phoneRequired": "Enter your phone number."
   },
   "OrderConfirmation": {
     "title": "Thank you for your order!",
@@ -292,7 +294,18 @@
     "email": "Email",
     "deliveryAddress": "Delivery address",
     "comment": "Comment",
-    "items": "Items in the order"
+    "items": "Items in the order",
+    "deliveryFeeTitle": "Delivery fee",
+    "deliveryFee": "Agreed delivery fee",
+    "deliveryFeeInputLabel": "Enter the delivery fee",
+    "saveDeliveryFee": "Save fee",
+    "savingDeliveryFee": "Saving...",
+    "deliveryFeeUpdateError": "Could not save the delivery fee",
+    "deliveryFeeStatuses": {
+      "PENDING": "Fee is not agreed yet",
+      "CONFIRMED": "Fee is agreed",
+      "LEGACY_UNKNOWN": "Status of this old order is unknown"
+    }
   },
   "Warehouse": {
     "eyebrow": "Warehouse module",
@@ -398,6 +411,7 @@
     "category": "Category",
     "price": "Price",
     "stock": "Stock",
+    "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it",
     "labels": "Labels",
     "actions": "Actions",
     "delete": "Delete",
@@ -490,7 +504,45 @@
       "submit": "Login",
       "submitting": "Logging in...",
       "noAccount": "Don't have an account?",
-      "registerLink": "Register"
+      "registerLink": "Register",
+      "forgotPasswordLink": "Forgot password?"
+    },
+    "forgotPassword": {
+      "title": "Reset your password",
+      "description": "Enter your account email. We’ll send an eight-digit code and a secure reset link if an account exists.",
+      "email": "Email",
+      "emailPlaceholder": "example@mail.com",
+      "submit": "Send reset code",
+      "submitting": "Sending...",
+      "sent": "If an account exists for this email address, we’ve sent a reset code and link.",
+      "resendIn": "You can request another code in {time}.",
+      "resendReady": "You can request another code now.",
+      "resend": "Resend code and link",
+      "enterCode": "Enter the code from your email",
+      "code": "Enter the eight-digit code from your email",
+      "verifyCode": "Continue",
+      "checkingCode": "Checking code...",
+      "invalidCode": "That code is invalid or expired. Check it and try again.",
+      "locked": "Too many incorrect codes. Password recovery is locked for one hour.",
+      "error": "We couldn’t process the request. Please try again.",
+      "backToLogin": "Back to login"
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "description": "Choose a new password for your account.",
+      "email": "Email",
+      "code": "Eight-digit code",
+      "codeInvalid": "Enter all eight digits",
+      "password": "New password",
+      "confirmPassword": "Confirm new password",
+      "submit": "Save new password",
+      "submitting": "Saving...",
+      "success": "Your password has been changed. You can now sign in with it.",
+      "invalidLink": "This reset link is invalid, expired, or already used. Request a new code or link.",
+      "invalidCode": "The code is invalid or expired. Check it and try again, or request a new one.",
+      "locked": "Too many incorrect codes. Password recovery is locked for one hour.",
+      "requestNewLink": "Request a new code or link",
+      "backToLogin": "Back to login"
     },
     "validation": {
       "email": "Enter a valid email",

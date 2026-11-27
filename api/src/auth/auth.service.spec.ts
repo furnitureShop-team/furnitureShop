@@ -21,12 +21,21 @@ describe('AuthService', () => {
   };
 
   const prismaService = {
+    user: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
+    $transaction: vi.fn(),
     refreshToken: {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
     },
+  };
+  const passwordResetEmailService = {
+    sendPasswordResetEmail: vi.fn(),
   };
 
   let service: AuthService;
@@ -45,6 +54,7 @@ describe('AuthService', () => {
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
       prismaService as unknown as PrismaService,
+      passwordResetEmailService as never,
     );
   });
 

@@ -11,12 +11,14 @@ export default defineConfig({
     environment: 'jsdom',
     include: [
       'test/admin-banners.test.tsx',
+      'test/admin-icon-action.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
       'test/cart-merge-retry.vitest.ts',
       'test/auth-cart.vitest.ts',
       'test/safe-auth-redirect.vitest.ts',
+      'test/storefront-header.test.tsx',
     ],
   },
 });
