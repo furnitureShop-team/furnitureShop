@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -44,6 +45,7 @@ describe('Business request validation over HTTP', () => {
     },
   };
 
+  const productId = '123e4567-e89b-42d3-a456-426614174000';
   const validOrder = {
     customerName: 'Test customer',
     customerPhone: '+996700123456',
@@ -51,7 +53,7 @@ describe('Business request validation over HTTP', () => {
     deliveryMethod: 'PICKUP',
     items: [
       {
-        productId: 'product-1',
+        productId,
         quantity: 1,
       },
     ],
@@ -126,42 +128,64 @@ describe('Business request validation over HTTP', () => {
     {
       name: 'zero quantity',
       patch: {
-        items: [{ productId: 'product-1', quantity: 0 }],
+        items: [{ productId, quantity: 0 }],
       },
       field: 'Quantity must be greater than or equal to 1',
     },
     {
       name: 'fractional quantity',
       patch: {
-        items: [{ productId: 'product-1', quantity: 1.5 }],
+        items: [{ productId, quantity: 1.5 }],
       },
       field: 'quantity',
     },
     {
       name: 'string quantity',
       patch: {
-        items: [{ productId: 'product-1', quantity: '2' }],
+        items: [{ productId, quantity: '2' }],
       },
       field: 'quantity',
     },
+    ...[1001, 99_999_999, 100_000_000].map((quantity) => ({
+      name: `quantity ${quantity} exceeds the upper bound`,
+      patch: { items: [{ productId, quantity }] },
+      field: 'Quantity must not exceed 1000',
+    })),
     {
-      name: 'quantity exceeds the upper bound',
+      name: 'malformed UUID',
+      patch: { items: [{ productId: 'invalid-id', quantity: 1 }] },
+      field: 'Invalid product ID format',
+    },
+    {
+      name: 'UUID of another version',
       patch: {
         items: [
-          {
-            productId: 'product-1',
-            quantity: 100_000_000,
-          },
+          { productId: '123e4567-e89b-12d3-a456-426614174000', quantity: 1 },
         ],
       },
-      field: 'Quantity must not exceed 99999999',
+      field: 'Invalid product ID format',
+    },
+    {
+      name: 'an array in place of an item',
+      patch: { items: [validOrder.items] },
+      field: 'each value in items must be an object',
+    },
+    {
+      name: '51 items',
+      patch: {
+        items: Array.from({ length: 51 }, () => ({
+          productId: randomUUID(),
+          quantity: 1,
+        })),
+      },
+      field: 'items must contain no more than 50 elements',
     },
     {
       name: 'unknown nested property',
       patch: {
         items: [
           {
-            productId: 'product-1',
+            productId,
             quantity: 1,
             unexpectedField: true,
           },

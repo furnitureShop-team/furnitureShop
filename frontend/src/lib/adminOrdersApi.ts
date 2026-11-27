@@ -34,3 +34,15 @@ export const getAdminOrder = async (orderId: string): Promise<AdminOrder> => {
 
   return response.data;
 };
+
+export const updateAdminOrderDeliveryFee = async (
+  orderId: string,
+  deliveryFee: string,
+): Promise<AdminOrder> => {
+  const response = await axiosApi.patch<AdminOrder>(
+    `/orders/${encodeURIComponent(orderId)}/delivery-fee`,
+    { deliveryFee },
+  );
+
+  return response.data;
+};

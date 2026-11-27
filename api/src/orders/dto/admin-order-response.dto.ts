@@ -2,6 +2,7 @@ import {
   OrderStatus,
   PaymentMethod,
   DeliveryMethod,
+  DeliveryFeeStatus,
   UserType,
 } from '@prisma/client';
 
@@ -10,6 +11,7 @@ export class AdminOrderResponseDto {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
+  deliveryFeeStatus: DeliveryFeeStatus;
 
   userId: string | null;
 
