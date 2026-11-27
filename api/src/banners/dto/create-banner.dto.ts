@@ -5,14 +5,18 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUrl,
   Matches,
+  Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { trimString } from '../../common/utils/trim-string.transform.js';
-import { IsHttpUrlOrInternalPath } from './banner-link.validator.js';
+import {
+  IsHttpsUrlOrInternalPath,
+  IsPublicBannerImageUrl,
+} from './banner-link.validator.js';
 
 export class CreateBannerDto {
   @Transform(trimString)
@@ -21,24 +25,20 @@ export class CreateBannerDto {
   @MaxLength(255)
   title: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(2048)
-  @IsUrl(
-    {
-      protocols: ['http', 'https'],
-      require_protocol: true,
-      require_tld: false,
-    },
-    { message: 'Banner image must be an HTTP(S) URL' },
-  )
+  @IsPublicBannerImageUrl()
   image?: string;
 
   @IsOptional()
   @Transform(trimString)
   @IsString()
+  @IsNotEmpty({
+    message: 'Banner alt must not be blank',
+  })
   @MaxLength(255)
   alt?: string;
 
@@ -46,10 +46,10 @@ export class CreateBannerDto {
   @Transform(trimString)
   @IsString()
   @MaxLength(2048)
-  @IsHttpUrlOrInternalPath()
+  @IsHttpsUrlOrInternalPath()
   link?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }) => {
     if (value === 'true') return true;
     if (value === 'false') return false;
@@ -58,10 +58,11 @@ export class CreateBannerDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   sortOrder?: number;
 
   @IsOptional()

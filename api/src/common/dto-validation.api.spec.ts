@@ -55,7 +55,9 @@ describe('DTO validation HTTP API', () => {
         customerPhone: '+996700123456',
         paymentMethod: 'CASH_ON_DELIVERY',
         deliveryMethod: 'PICKUP',
-        items: [{ productId: 'product-id', quantity: 1 }],
+        items: [
+          { productId: '123e4567-e89b-42d3-a456-426614174000', quantity: 1 },
+        ],
       },
     ],
     [

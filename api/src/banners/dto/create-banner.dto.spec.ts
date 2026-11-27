@@ -11,7 +11,7 @@ describe('CreateBannerDto', () => {
 
   const validBanner = {
     title: 'Cozy living room',
-    image: 'http://localhost:3001/static/demo/banner.webp',
+    image: 'https://cdn.example.com/banner.webp',
     link: '/catalog/warmth-sofa',
   };
 
@@ -21,7 +21,7 @@ describe('CreateBannerDto', () => {
       metatype: CreateBannerDto,
     });
 
-  it('accepts current HTTP image URLs and root-relative catalog links', async () => {
+  it('accepts HTTPS image URLs and safe root-relative catalog links', async () => {
     await expect(validate(validBanner)).resolves.toBeInstanceOf(
       CreateBannerDto,
     );
@@ -113,6 +113,58 @@ describe('CreateBannerDto', () => {
     ).resolves.toBeDefined();
     await expect(
       validate({ ...validBanner, link: `/${'a'.repeat(2048)}` }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+  it.each([
+    'http://localhost:3001/banner.webp',
+    'http://example.com/banner.webp',
+    'https://localhost:3001/banner.webp',
+    'https://127.0.0.1/banner.webp',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+  ])('rejects unsupported banner image: %s', async (image) => {
+    await expect(validate({ ...validBanner, image })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it.each([
+    'http://example.com/catalog',
+    '//evil.com/catalog',
+    'javascript:alert(1)',
+    '/../admin',
+    '/%2e%2e/admin',
+    '/%2f%2fevil.com',
+  ])('rejects unsafe banner link: %s', async (link) => {
+    await expect(validate({ ...validBanner, link })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it.each([
+    '/catalog',
+    '/catalog?category=sofas',
+    'https://example.com/catalog',
+  ])('accepts safe banner link: %s', async (link) => {
+    await expect(validate({ ...validBanner, link })).resolves.toBeInstanceOf(
+      CreateBannerDto,
+    );
+  });
+  it.each(['', '   ', '\t\n'])('rejects blank banner alt: %j', async (alt) => {
+    await expect(validate({ ...validBanner, alt })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('accepts alt at maximum length', async () => {
+    await expect(
+      validate({ ...validBanner, alt: 'a'.repeat(255) }),
+    ).resolves.toBeInstanceOf(CreateBannerDto);
+  });
+
+  it('rejects alt exceeding maximum length', async () => {
+    await expect(
+      validate({ ...validBanner, alt: 'a'.repeat(256) }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

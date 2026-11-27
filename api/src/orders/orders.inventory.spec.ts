@@ -1,7 +1,13 @@
 import { ConflictException } from '@nestjs/common';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { OrdersService } from './orders.service.js';
-import { OrderStatus, Prisma, Role, StockMovementType } from '@prisma/client';
+import {
+  DeliveryFeeStatus,
+  OrderStatus,
+  Prisma,
+  Role,
+  StockMovementType,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InventoryService } from '../inventory/inventory.service.js';
@@ -19,6 +25,7 @@ function createUpdatedOrder(
     status,
     paymentMethod: 'CASH_ON_DELIVERY',
     deliveryMethod: 'PICKUP',
+    deliveryFeeStatus: DeliveryFeeStatus.CONFIRMED,
     userId: null,
     user: null,
     customerName: 'Test customer',
@@ -93,6 +100,7 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        stock: 2,
         isActive: true,
         inventoryManaged: true,
       },
@@ -134,6 +142,7 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        stock: 1,
         isActive: true,
         inventoryManaged: false,
       },
@@ -273,6 +282,7 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        stock: 1,
         isActive: true,
         inventoryManaged: false,
       },

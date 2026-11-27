@@ -64,15 +64,15 @@ function RegisterForm() {
   });
 
   return (
-    <div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone px-4 py-12">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-        <div className="text-center mb-8">
+    <div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone px-4 py-8 sm:py-12">
+      <div className="w-full max-w-md rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8">
+        <div className="mb-8 text-center">
           <h1 className="text-2xl font-bold text-charcoal">{t('title')}</h1>
-          <p className="text-sm text-gray-500 mt-2">
+          <p className="mt-2 text-sm text-gray-500">
             {t('hasAccount')}{' '}
             <Link
               href="/login"
-              className="text-charcoal font-bold hover:underline"
+              className="font-bold text-charcoal hover:underline"
             >
               {t('loginLink')}
             </Link>
@@ -93,7 +93,7 @@ function RegisterForm() {
               type="email"
               autoComplete="email"
               {...form.register('email')}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-charcoal focus:border-brand focus:ring-1 focus:ring-brand outline-none transition-all placeholder:text-gray-400"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-charcoal outline-none transition-all placeholder:text-gray-400 focus:border-brand focus:ring-1 focus:ring-brand"
               placeholder={t('emailPlaceholder')}
             />
           </Field>
@@ -106,7 +106,7 @@ function RegisterForm() {
               type="text"
               autoComplete="username"
               {...form.register('username')}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-charcoal focus:border-brand focus:ring-1 focus:ring-brand outline-none transition-all placeholder:text-gray-400"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-charcoal outline-none transition-all placeholder:text-gray-400 focus:border-brand focus:ring-1 focus:ring-brand"
               placeholder={t('usernamePlaceholder')}
             />
           </Field>
@@ -119,7 +119,7 @@ function RegisterForm() {
               type="text"
               autoComplete="name"
               {...form.register('displayName')}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-charcoal focus:border-brand focus:ring-1 focus:ring-brand outline-none transition-all placeholder:text-gray-400"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-charcoal outline-none transition-all placeholder:text-gray-400 focus:border-brand focus:ring-1 focus:ring-brand"
               placeholder={t('displayNamePlaceholder')}
             />
           </Field>
@@ -132,7 +132,7 @@ function RegisterForm() {
               type="password"
               autoComplete="new-password"
               {...form.register('password')}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-charcoal focus:border-brand focus:ring-1 focus:ring-brand outline-none transition-all placeholder:text-gray-400"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-charcoal outline-none transition-all placeholder:text-gray-400 focus:border-brand focus:ring-1 focus:ring-brand"
               placeholder="••••••••"
             />
           </Field>
@@ -145,7 +145,7 @@ function RegisterForm() {
               type="password"
               autoComplete="new-password"
               {...form.register('confirmPassword')}
-              className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-charcoal focus:border-brand focus:ring-1 focus:ring-brand outline-none transition-all placeholder:text-gray-400"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-charcoal outline-none transition-all placeholder:text-gray-400 focus:border-brand focus:ring-1 focus:ring-brand"
               placeholder="••••••••"
             />
           </Field>
@@ -153,7 +153,7 @@ function RegisterForm() {
           {apiError && (
             <div
               role="alert"
-              className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100"
+              className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600"
             >
               {apiError}
             </div>
@@ -162,7 +162,7 @@ function RegisterForm() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-brand text-charcoal font-bold rounded-lg px-4 py-3 text-sm hover:bg-brand-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+            className="w-full rounded-lg bg-brand px-4 py-3 text-sm font-bold text-charcoal shadow-sm transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? t('submitting') : t('submit')}
           </button>

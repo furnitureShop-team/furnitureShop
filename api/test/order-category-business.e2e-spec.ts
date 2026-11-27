@@ -2,6 +2,7 @@ import { BadRequestException, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import {
   afterAll,
   afterEach,
@@ -10,13 +11,20 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { CategoriesModule } from '../src/categories/categories.module.js';
 import { CategoriesService } from '../src/categories/categories.service.js';
+import { BannersModule } from '../src/banners/banners.module.js';
+import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../src/common/guards/roles.guard.js';
+import { configureApp } from '../src/configure-app.js';
+import { InventoryService } from '../src/inventory/inventory.service.js';
 import type { CreateOrderDto } from '../src/orders/dto/create-order.dto.js';
 import { OrdersModule } from '../src/orders/orders.module.js';
 import { OrdersService } from '../src/orders/orders.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ProductsModule } from '../src/products/products.module.js';
 
 describe('Order and category business rules in PostgreSQL', () => {
   let app: INestApplication;
@@ -32,11 +40,18 @@ describe('Order and category business rules in PostgreSQL', () => {
   let customerEmail: string;
 
   beforeAll(async () => {
+    const adminGuard = { canActivate: () => true };
     const moduleFixture = await Test.createTestingModule({
-      imports: [OrdersModule, CategoriesModule],
-    }).compile();
+      imports: [OrdersModule, CategoriesModule, ProductsModule, BannersModule],
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue(adminGuard)
+      .overrideGuard(RolesGuard)
+      .useValue(adminGuard)
+      .compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
 
     prisma = app.get(PrismaService);
@@ -144,15 +159,18 @@ describe('Order and category business rules in PostgreSQL', () => {
   }
 
   it('persists the exact total and decrements both product stocks', async () => {
-    const order = await orders.create(
-      createOrderDto([
-        { productId: firstProductId, quantity: 1 },
-        { productId: secondProductId, quantity: 1 },
-      ]),
-    );
+    const response = await request(app.getHttpServer())
+      .post('/orders')
+      .send(
+        createOrderDto([
+          { productId: firstProductId, quantity: 1 },
+          { productId: secondProductId, quantity: 1 },
+        ]),
+      )
+      .expect(201);
 
     const savedOrder = await prisma.order.findUniqueOrThrow({
-      where: { id: order.id },
+      where: { id: response.body.id },
       include: { items: true },
     });
 
@@ -170,7 +188,7 @@ describe('Order and category business rules in PostgreSQL', () => {
     expect(secondProduct.stock).toBe(3);
   });
 
-  it('rolls back the order, items and earlier stock decrement when another item has insufficient stock', async () => {
+  it('leaves orders, items and stock untouched when an item fails the stock precheck', async () => {
     await expect(
       orders.create(
         createOrderDto([
@@ -206,6 +224,140 @@ describe('Order and category business rules in PostgreSQL', () => {
         },
       }),
     ).toBe(0);
+  });
+
+  it.each([1001, 99_999_999])(
+    'rejects HTTP order quantity %d without changing stock',
+    async (quantity) => {
+      const response = await request(app.getHttpServer())
+        .post('/orders')
+        .send(createOrderDto([{ productId: firstProductId, quantity }]))
+        .expect(400);
+
+      expect(response.body.message).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('Quantity must not exceed 1000'),
+        ]),
+      );
+      await expect(
+        prisma.order.count({ where: { customerEmail } }),
+      ).resolves.toBe(0);
+      await expect(
+        prisma.product.findUniqueOrThrow({ where: { id: firstProductId } }),
+      ).resolves.toMatchObject({ stock: 3 });
+    },
+  );
+
+  it('returns HTTP 400 when valid order quantities exceed Decimal(12,2) by one cent', async () => {
+    await prisma.product.update({
+      where: { id: firstProductId },
+      data: { price: new Prisma.Decimal('99999999.99'), stock: 100 },
+    });
+    await prisma.product.update({
+      where: { id: secondProductId },
+      data: { price: new Prisma.Decimal('1.00') },
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/orders')
+      .send(
+        createOrderDto([
+          { productId: firstProductId, quantity: 100 },
+          { productId: secondProductId, quantity: 1 },
+        ]),
+      )
+      .expect(400);
+
+    expect(response.body.message).toBe(
+      'Order total must not exceed 9999999999.99',
+    );
+    await expect(
+      prisma.order.count({ where: { customerEmail } }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.orderItem.count({
+        where: { productId: { in: [firstProductId, secondProductId] } },
+      }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.product.findUniqueOrThrow({ where: { id: firstProductId } }),
+    ).resolves.toMatchObject({ stock: 100 });
+    await expect(
+      prisma.product.findUniqueOrThrow({ where: { id: secondProductId } }),
+    ).resolves.toMatchObject({ stock: 4 });
+  });
+
+  it('rolls back orders, stock, movements and earlier reservations when a later reservation fails', async () => {
+    const productIds = [firstProductId, secondProductId];
+    await prisma.product.updateMany({
+      where: { id: { in: productIds } },
+      data: { inventoryManaged: true },
+    });
+    const warehouse = await prisma.warehouse.create({
+      data: { code: randomUUID(), name: 'Task 158 warehouse' },
+    });
+    const unitIds = [randomUUID(), randomUUID()];
+    const whereUnits = { id: { in: unitIds } };
+    const whereMovements = { productUnitId: { in: unitIds } };
+    const reserve = vi.spyOn(app.get(InventoryService), 'reserveForOrder');
+
+    try {
+      await prisma.productUnit.createMany({
+        data: productIds.map((productId, index) => ({
+          id: unitIds[index],
+          barcode: unitIds[index],
+          productId,
+          warehouseId: warehouse.id,
+        })),
+      });
+      const unitQuery = { where: whereUnits, orderBy: { id: 'asc' } } as const;
+      const units = await prisma.productUnit.findMany(unitQuery);
+      expect(units).toHaveLength(2);
+      expect(units.every((unit) => unit.status === 'IN_STOCK')).toBe(true);
+
+      const response = await request(app.getHttpServer())
+        .post('/orders')
+        .send(
+          createOrderDto([
+            { productId: firstProductId, quantity: 1 },
+            { productId: secondProductId, quantity: 2 },
+          ]),
+        )
+        .expect(400);
+
+      expect(response.body.message).toBe(
+        'Not enough individually tracked stock for this product',
+      );
+      expect(reserve.mock.calls.map(([, productId]) => productId)).toEqual(
+        productIds,
+      );
+      await expect(reserve.mock.results[0].value).resolves.toBeUndefined();
+      await expect(
+        prisma.order.count({ where: { customerEmail } }),
+      ).resolves.toBe(0);
+      await expect(
+        prisma.orderItem.count({ where: { productId: { in: productIds } } }),
+      ).resolves.toBe(0);
+      await expect(
+        prisma.stockMovement.count({ where: whereMovements }),
+      ).resolves.toBe(0);
+      await expect(prisma.productUnit.findMany(unitQuery)).resolves.toEqual(
+        units,
+      );
+      await expect(
+        prisma.product.findUniqueOrThrow({ where: { id: firstProductId } }),
+      ).resolves.toMatchObject({ stock: 3 });
+      await expect(
+        prisma.product.findUniqueOrThrow({ where: { id: secondProductId } }),
+      ).resolves.toMatchObject({ stock: 4 });
+    } finally {
+      reserve.mockRestore();
+      await prisma.$transaction([
+        prisma.stockMovement.deleteMany({ where: whereMovements }),
+        prisma.productUnit.deleteMany({ where: whereUnits }),
+        prisma.warehouse.delete({ where: { id: warehouse.id } }),
+      ]);
+    }
   });
 
   it('allows only one of two concurrent orders to buy the last unit', async () => {
@@ -252,6 +404,58 @@ describe('Order and category business rules in PostgreSQL', () => {
         where: { productId: firstProductId },
       }),
     ).toBe(1);
+  });
+
+  it('rejects invalid PATCH requests without changing products, banners or categories', async () => {
+    const productWhere = { id: firstProductId };
+    const categoryWhere = { id: rootId };
+    const product = await prisma.product.findUniqueOrThrow({
+      where: productWhere,
+    });
+    const category = await prisma.category.findUniqueOrThrow({
+      where: categoryWhere,
+    });
+    const banner = await prisma.banner.create({
+      data: {
+        title: 'Task 158 banner',
+        image: 'https://example.com/banner.webp',
+        isActive: true,
+        sortOrder: 1,
+      },
+    });
+    const bannerWhere = { id: banner.id };
+
+    try {
+      const server = app.getHttpServer();
+      await request(server)
+        .patch(`/products/${product.id}`)
+        .send({ isNew: null, isHit: null, isSale: null })
+        .expect(400);
+      await request(server)
+        .patch(`/banners/${banner.id}`)
+        .send({ image: null, isActive: null, sortOrder: null })
+        .expect(400);
+      await request(server)
+        .patch(`/banners/${banner.id}`)
+        .send({ sortOrder: 2_147_483_648 })
+        .expect(400);
+      await request(server)
+        .patch(`/categories/${category.id}`)
+        .send({ segment: null })
+        .expect(400);
+
+      await expect(
+        prisma.product.findUniqueOrThrow({ where: productWhere }),
+      ).resolves.toEqual(product);
+      await expect(
+        prisma.banner.findUniqueOrThrow({ where: bannerWhere }),
+      ).resolves.toEqual(banner);
+      await expect(
+        prisma.category.findUniqueOrThrow({ where: categoryWhere }),
+      ).resolves.toEqual(category);
+    } finally {
+      await prisma.banner.delete({ where: bannerWhere });
+    }
   });
 
   it('rejects a descendant as parent and preserves the category tree', async () => {

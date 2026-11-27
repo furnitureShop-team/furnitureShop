@@ -38,6 +38,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
             ? responseMessage
             : 'Internal server error';
       }
+    } else if (exception instanceof Prisma.PrismaClientValidationError) {
+      status = HttpStatus.BAD_REQUEST;
+      message = 'Invalid request data';
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       switch (exception.code) {
         case 'P2002':

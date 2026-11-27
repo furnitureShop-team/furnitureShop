@@ -45,9 +45,9 @@ describe('static assets', () => {
 
   it('serves packaged demo files when launched outside the API directory', async () => {
     const response = await request(app.getHttpServer())
-      .get('/static/demo/sofa.png')
+      .get('/static/demo/sofa.webp')
       .expect(200)
-      .expect('Content-Type', /image\/png/);
+      .expect('Content-Type', /image\/webp/);
 
     expect(response.body.length).toBeGreaterThan(0);
   });

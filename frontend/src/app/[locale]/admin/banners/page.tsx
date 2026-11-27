@@ -1,5 +1,7 @@
 'use client';
 
+import { AdminIconButton } from '@/components/AdminIconAction';
+
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
   type AdminBanner,
@@ -679,14 +681,12 @@ export default function AdminBannersPage() {
                     </td>
 
                     <td className="px-4 py-4">
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
+                      <div className="flex items-center gap-2">
+                        <AdminIconButton
+                          action="edit"
+                          label={t('edit')}
                           onClick={() => handleEdit(banner)}
-                          className="text-sm font-medium text-blue-600 hover:text-blue-800"
-                        >
-                          {t('edit')}
-                        </button>
+                        />
 
                         <button
                           type="button"
@@ -701,13 +701,11 @@ export default function AdminBannersPage() {
                               : t('enable')}
                         </button>
 
-                        <button
-                          type="button"
+                        <AdminIconButton
+                          action="delete"
+                          label={t('delete')}
                           onClick={() => void handleDelete(banner)}
-                          className="text-sm font-medium text-red-600 hover:text-red-800"
-                        >
-                          {t('delete')}
-                        </button>
+                        />
                       </div>
                     </td>
                   </tr>
