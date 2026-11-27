@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { CartItem, useCartHydrated, useCartStore } from '@/store/useCartStore';
@@ -347,55 +347,6 @@ export default function CartPage() {
       </div>
     );
   }
-  const handleCheckoutSubmit = async (e: SubmitEvent) => {
-    e.preventDefault();
-    const currentCart = useCartStore.getState();
-    if (currentCart.mode === 'authed' && !currentCart.isMergeCompleted) {
-      setCheckoutError(t('mergeError'));
-      return;
-    }
-
-    if (!formData.name.trim() || !formData.phone.trim()) {
-      setCheckoutError(t('validationError'));
-      return;
-    }
-    if (formData.deliveryMethod === 'COURIER' && !formData.address.trim()) {
-      setCheckoutError(t('addressRequired'));
-      return;
-    }
-
-    setIsSubmitting(true);
-    setCheckoutError('');
-
-    try {
-      const orderPayload = buildCreateOrderPayload({
-        customerName: formData.name.trim(),
-        customerPhone: formData.phone.trim(),
-        deliveryAddress: formData.address,
-        deliveryMethod: formData.deliveryMethod,
-        paymentMethod: formData.paymentMethod,
-        items: items.map((item) => ({
-          productId: item.id,
-          quantity: item.quantity,
-        })),
-      });
-
-      const createdOrder = await createOrder(orderPayload);
-      clearCart();
-      setShowCheckoutForm(false);
-      if (user) {
-        setOrdersOwnerId(null);
-        setActiveSection('orders');
-      } else {
-        router.push(`/order-confirmation?orderId=${createdOrder.id}`);
-      }
-    } catch (err: unknown) {
-      console.error('Order creation failed:', err);
-      setCheckoutError(getOrderApiErrorMessage(err, t('submitError')));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
   return (
     <div className="min-h-screen bg-bone py-8 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
