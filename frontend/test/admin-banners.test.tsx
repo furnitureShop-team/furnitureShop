@@ -1,3 +1,4 @@
+import type { AnchorHTMLAttributes } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -8,6 +9,10 @@ import enMessages from '../src/messages/en.json';
 
 vi.mock('@/axios', () => ({
   default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() },
+}));
+
+vi.mock('@/i18n/navigation', () => ({
+  Link: (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} />,
 }));
 
 const banner = {

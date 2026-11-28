@@ -89,6 +89,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wholesalePriceTouched, setWholesalePriceTouched] = useState(false);
+  const [stockTouched, setStockTouched] = useState(false);
 
   const [form, setForm] = useState<FormState>(() => ({
     name: product?.name ?? '',
@@ -178,7 +179,7 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
         ? { wholesalePrice: Number(form.wholesalePrice) }
         : {};
 
-    const payload: AdminProductPayload = {
+    const payload: Omit<AdminProductPayload, 'stock'> = {
       name: form.name.trim(),
       slug: form.slug.trim(),
       description: form.description.trim(),
@@ -186,7 +187,6 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       oldPrice: form.oldPrice ? Number(form.oldPrice) : null,
       ...wholesalePricePayload,
       currency: form.currency.trim() || 'KGS',
-      stock: Number(form.stock),
       characteristics,
       categoryId: form.categoryId,
       isNew: form.isNew,
@@ -198,9 +198,22 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
     try {
       if (product) {
-        await updateAdminProduct(product.id, payload);
+        const stockPayload =
+          stockTouched &&
+          !product.inventoryManaged &&
+          Number(form.stock) !== product.stock
+            ? { stock: Number(form.stock) }
+            : {};
+
+        await updateAdminProduct(product.id, {
+          ...payload,
+          ...stockPayload,
+        });
       } else {
-        await createAdminProduct(payload);
+        await createAdminProduct({
+          ...payload,
+          stock: Number(form.stock),
+        });
       }
 
       router.push('/admin/products');
@@ -364,21 +377,38 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
             />
           </label>
 
-          <label>
-            <span className="mb-2 block text-sm font-medium text-gray-700">
+          <div>
+            <label
+              htmlFor="product-stock"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
               {t('stock')}
-            </span>
+            </label>
 
             <input
+              id="product-stock"
               required
               type="number"
               min="0"
               step="1"
+              disabled={product?.inventoryManaged === true}
+              aria-describedby={
+                product?.inventoryManaged ? 'managed-stock-hint' : undefined
+              }
               value={form.stock}
-              onChange={(event) => updateField('stock', event.target.value)}
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
+              onChange={(event) => {
+                setStockTouched(true);
+                updateField('stock', event.target.value);
+              }}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
             />
-          </label>
+
+            {product?.inventoryManaged && (
+              <p id="managed-stock-hint" className="mt-2 text-xs text-gray-500">
+                {t('inventoryManagedStockHint')}
+              </p>
+            )}
+          </div>
         </div>
       </section>
 

@@ -1,4 +1,9 @@
-import { OrderStatus, PaymentMethod, DeliveryMethod } from '@prisma/client';
+import {
+  DeliveryFeeStatus,
+  OrderStatus,
+  PaymentMethod,
+  DeliveryMethod,
+} from '@prisma/client';
 
 export class PublicOrderItemDto {
   productName: string;
@@ -22,6 +27,7 @@ export class PublicOrderResponseDto {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
+  deliveryFeeStatus: DeliveryFeeStatus;
   totalAmount: string;
   deliveryFee: string;
   currency: string;
