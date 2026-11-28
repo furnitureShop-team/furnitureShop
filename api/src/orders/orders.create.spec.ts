@@ -276,7 +276,7 @@ describe('OrdersService.create business rules', () => {
     expect(tx.product.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'product-a',
-        stock: { gte: 6 },
+        stock: { gte: 5 },
         isActive: true,
       },
       data: {
