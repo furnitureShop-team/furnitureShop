@@ -95,7 +95,6 @@ export class OrdersService {
             `Product "${product.name}" is inactive or removed and cannot be ordered`,
           );
         }
-
       }
 
       for (const item of dto.items) {
