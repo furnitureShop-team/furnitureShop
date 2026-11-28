@@ -296,6 +296,7 @@ export default function AdminUsersPage() {
             disabled={isLoading}
             className="mt-2 font-semibold underline disabled:opacity-50"
             onClick={() => {
+              setActiveTab('assignments');
               setUsersRefreshWarning('');
               setLoadedUsersQueryKey('');
               setUsersReloadKey((current) => current + 1);

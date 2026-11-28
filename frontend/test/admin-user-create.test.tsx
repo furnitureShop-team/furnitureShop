@@ -154,27 +154,42 @@ it('shows the fallback on network failure', async () => {
   );
 });
 
-it('keeps creation success when refresh fails and retries only the GET', async () => {
-  const { user, submit } = await openForm();
-  vi.mocked(getAdminUsers).mockRejectedValueOnce(
-    new Error('Refresh unavailable'),
-  );
-  submit();
-  await screen.findByText(en.AdminUsers.usersRefreshWarning);
-  expect(
-    screen.getByText('Created staff@example.com with the Manager role.'),
-  ).toBeTruthy();
-  expect(screen.queryByText(en.AdminUsers.createError)).toBeNull();
-  expect(screen.queryByLabelText(en.AdminUsers.form.password)).toBeNull();
-  await user.click(
-    screen.getByRole('button', { name: en.AdminUsers.retryUsersRefresh }),
-  );
-  await waitFor(() =>
-    expect(screen.queryByText(en.AdminUsers.usersRefreshWarning)).toBeNull(),
-  );
-  expect(getAdminUsers).toHaveBeenCalledTimes(3);
-  expect(createAdminUser).toHaveBeenCalledTimes(1);
-  expect(
-    screen.getByText('Created staff@example.com with the Manager role.'),
-  ).toBeTruthy();
-});
+it.each(['assignments', 'roles', 'history'] as const)(
+  'keeps creation success and retries only the GET from the %s tab',
+  async (tab) => {
+    const { user, submit } = await openForm();
+    vi.mocked(getAdminUsers).mockRejectedValueOnce(
+      new Error('Refresh unavailable'),
+    );
+    submit();
+    await screen.findByText(en.AdminUsers.usersRefreshWarning);
+    expect(
+      screen.getByText('Created staff@example.com with the Manager role.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(en.AdminUsers.createError)).toBeNull();
+    expect(screen.queryByLabelText(en.AdminUsers.form.password)).toBeNull();
+    if (tab !== 'assignments') {
+      await user.click(
+        screen.getByRole('tab', { name: en.AdminUsers.tabs[tab] }),
+      );
+    }
+    expect(getAdminUsers).toHaveBeenCalledTimes(2);
+    await user.click(
+      screen.getByRole('button', { name: en.AdminUsers.retryUsersRefresh }),
+    );
+    await waitFor(() => expect(getAdminUsers).toHaveBeenCalledTimes(3));
+    expect(
+      screen
+        .getByRole('tab', { name: en.AdminUsers.tabs.assignments })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    await waitFor(() =>
+      expect(screen.queryByText(en.AdminUsers.usersRefreshWarning)).toBeNull(),
+    );
+    expect(getAdminUsers).toHaveBeenCalledTimes(3);
+    expect(createAdminUser).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText('Created staff@example.com with the Manager role.'),
+    ).toBeTruthy();
+  },
+);
