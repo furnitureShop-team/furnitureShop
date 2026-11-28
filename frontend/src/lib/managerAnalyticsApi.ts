@@ -1,6 +1,7 @@
 import axiosApi from '@/axios';
 
-export type ManagerOrderStatus = | 'NEW' | 'PROCESSING' | 'DELIVERED' | 'CANCELED';
+export type ManagerOrderStatus =
+  'NEW' | 'PROCESSING' | 'DELIVERED' | 'CANCELED';
 
 export interface ManagerRecentOrder {
   id: string;
