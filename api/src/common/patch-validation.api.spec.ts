@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import {
@@ -50,6 +51,12 @@ describe('Validation on product, category and banner write routes', () => {
         { provide: ProductsService, useValue: services.products },
         { provide: CategoriesService, useValue: services.categories },
         { provide: BannersService, useValue: services.banners },
+        {
+          provide: ConfigService,
+          useValue: {
+            getOrThrow: vi.fn().mockReturnValue('http://localhost:3001'),
+          },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)
