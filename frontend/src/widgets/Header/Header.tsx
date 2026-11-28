@@ -2,13 +2,13 @@
 
 import { routing } from '@/i18n/routing';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useCartStore } from '@/store/useCartStore';
+import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { AuthButtons } from '@/components/AuthButtons';
 import Image from 'next/image';
-import { useCartHydrated } from '@/store/useCartHydrated';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle.tsx';
+import { useEffect, useRef, useState } from 'react';
 
 export const Header = () => {
   const t = useTranslations('Nav');
@@ -20,100 +20,145 @@ export const Header = () => {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
 
+  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
+  const isMobileMenuOpen = openMenuPath === pathname;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+
+      event.preventDefault();
+      setOpenMenuPath(null);
+      menuButtonRef.current?.focus();
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileMenuOpen]);
+
   const focusClass =
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 rounded-sm';
 
+  const handleLocaleChange = (nextLocale: string) => {
+    if (!hasLocale(routing.locales, nextLocale)) return;
+    setOpenMenuPath(null);
+
+    const search = window.location.search;
+    const targetPath = search ? `${pathname}${search}` : pathname;
+
+    router.replace(targetPath, { locale: nextLocale });
+  };
+
+  const closeMobileMenu = () => {
+    setOpenMenuPath(null);
+  };
+
   return (
-    <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        <Link href="/" className={`flex items-center gap-3 ${focusClass}`}>
+    <header
+      className="sticky top-0 z-40 w-full border-b border-gray-100 bg-white"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          closeMobileMenu();
+        }
+      }}
+    >
+      <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 xl:h-20">
+        <Link
+          href="/"
+          className={`flex min-w-0 flex-1 items-center gap-2 sm:gap-3 xl:flex-none ${focusClass}`}
+        >
           <Image
             src="/baha_logo_dark.png"
             alt={t('brandName')}
             width={56}
             height={56}
             priority
-            className="h-14 w-14 rounded-full object-cover"
+            className="h-10 w-10 shrink-0 rounded-full object-cover sm:h-14 sm:w-14"
           />
-          <div className="flex flex-col leading-tight">
-            <span className="text-xl font-extrabold text-gray-900 tracking-tight">
+
+          <div className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-base font-extrabold tracking-tight text-gray-900 sm:text-xl">
               {t('brandName')}
             </span>
-            <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600">
+            <span className="hidden text-[11px] font-bold uppercase tracking-widest text-gray-600 sm:block">
               {t('logoSubtitle')}
             </span>
           </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-900">
+        <nav className="hidden shrink-0 items-center gap-4 text-sm font-semibold text-gray-900 xl:flex">
           <Link
             href="/catalog"
-            className={`hover:text-brand transition ${focusClass}`}
+            className={`transition hover:text-brand ${focusClass}`}
           >
             {t('catalog')}
           </Link>
+
           <Link
             href="/catalog?new=true"
-            className={`hover:text-brand transition ${focusClass}`}
+            className={`transition hover:text-brand ${focusClass}`}
           >
             {t('newArrivals')}
           </Link>
+
           <Link
             href="/catalog?sale=true"
-            className={`hover:text-brand transition ${focusClass}`}
+            className={`transition hover:text-brand ${focusClass}`}
           >
             {t('promotions')}
           </Link>
+
           <Link
             href="/contacts"
-            className={`hover:text-brand transition ${focusClass}`}
+            className={`transition hover:text-brand ${focusClass}`}
           >
             {t('contacts')}
           </Link>
+
           {(user?.role === 'WAREHOUSE' || user?.role === 'ADMIN') && (
             <Link
               href="/admin/warehouse"
-              className={`hover:text-brand transition ${focusClass}`}
+              className={`transition hover:text-brand ${focusClass}`}
             >
               {t('warehouse')}
             </Link>
           )}
         </nav>
 
-        <div className="flex items-center gap-4 text-gray-700">
-          <select
-            value={locale}
-            onChange={(e) => {
-              const nextLocale = e.target.value;
-              if (hasLocale(routing.locales, nextLocale)) {
-                const search =
-                  typeof window !== 'undefined' ? window.location.search : '';
-                const targetPath = search ? `${pathname}${search}` : pathname;
-                router.replace(targetPath, { locale: nextLocale });
-              }
-            }}
-            className={`text-sm border border-gray-200 rounded-lg px-2 py-1 bg-white hover:border-brand cursor-pointer ${focusClass}`}
-            aria-label={t('language')}
-          >
-            {routing.locales.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc.toUpperCase()}
-              </option>
-            ))}
-          </select>
+        <div className="flex shrink-0 items-center gap-1 text-gray-700 sm:gap-3 xl:min-w-0 xl:shrink xl:gap-2 2xl:gap-3">
+          <div className="hidden xl:block">
+            <select
+              value={locale}
+              onChange={(event) => handleLocaleChange(event.target.value)}
+              className={`w-12 cursor-pointer rounded-lg border border-gray-200 bg-white px-1 py-1 text-xs hover:border-brand sm:w-auto sm:px-2 sm:text-sm ${focusClass}`}
+              aria-label={t('language')}
+            >
+              {routing.locales.map((availableLocale) => (
+                <option key={availableLocale} value={availableLocale}>
+                  {availableLocale.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <ThemeToggle />
+          <div className="hidden xl:block">
+            <ThemeToggle />
+          </div>
 
           <button
-            className={`hover:text-brand transition ${focusClass}`}
+            className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center transition hover:text-brand ${focusClass}`}
             aria-label={t('search')}
             type="button"
           >
             <svg
-              className="w-5 h-5"
+              className="h-5 w-5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -125,15 +170,16 @@ export const Header = () => {
           </button>
 
           <button
-            className={`hover:text-brand transition ${focusClass}`}
+            className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center transition hover:text-brand ${focusClass}`}
             aria-label={t('favorites')}
             type="button"
           >
             <svg
-              className="w-5 h-5"
+              className="h-5 w-5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -144,18 +190,25 @@ export const Header = () => {
             </svg>
           </button>
 
-          <AuthButtons />
+          <div className="hidden min-w-0 xl:block">
+            <AuthButtons />
+          </div>
 
           <Link
             href="/cart"
-            className={`relative hover:text-brand transition ${focusClass}`}
-            aria-label={t('cart')}
+            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center transition hover:text-brand ${focusClass}`}
+            aria-label={
+              hydrated && totalCount > 0
+                ? `${t('cart')}: ${totalCount}`
+                : t('cart')
+            }
           >
             <svg
-              className="w-5 h-5"
+              className="h-5 w-5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -164,12 +217,113 @@ export const Header = () => {
                 d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
               />
             </svg>
+
             {hydrated && totalCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-brand text-charcoal text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-                {totalCount}
+              <span
+                aria-hidden="true"
+                className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-charcoal"
+              >
+                {totalCount > 99 ? '99+' : totalCount}
               </span>
             )}
           </Link>
+
+          <button
+            type="button"
+            className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-gray-100 xl:hidden ${focusClass}`}
+            aria-label={isMobileMenuOpen ? t('closeMenu') : t('openMenu')}
+            aria-expanded={isMobileMenuOpen}
+            ref={menuButtonRef}
+            aria-controls="mobile-navigation"
+            onClick={() => setOpenMenuPath(isMobileMenuOpen ? null : pathname)}
+          >
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              {isMobileMenuOpen ? (
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M6 6l12 12M18 6L6 18"
+                />
+              ) : (
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
+              )}
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div
+        id="mobile-navigation"
+        className={`max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-gray-100 bg-white px-4 py-3 xl:hidden ${isMobileMenuOpen ? 'block' : 'hidden'}`}
+      >
+        <nav
+          aria-label={t('openMenu')}
+          className="flex flex-col gap-1 text-sm font-semibold text-gray-900"
+        >
+          {(
+            [
+              ['/catalog', 'catalog'],
+              ['/catalog?new=true', 'newArrivals'],
+              ['/catalog?sale=true', 'promotions'],
+            ] as const
+          ).map(([href, label]) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={closeMobileMenu}
+              className={`flex min-h-11 items-center rounded-lg px-2 hover:bg-gray-100 ${focusClass}`}
+            >
+              {t(label)}
+            </Link>
+          ))}
+          {(
+            [
+              ['/about', 'about'],
+              ['/contacts', 'contacts'],
+            ] as const
+          ).map(([href, label]) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={closeMobileMenu}
+              className={`flex min-h-11 items-center rounded-lg px-2 hover:bg-gray-100 ${focusClass}`}
+            >
+              {t(label)}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 border-t border-gray-100 pt-3">
+          <label className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700">
+            <span>{t('language')}:</span>
+            <select
+              value={locale}
+              onChange={(event) => handleLocaleChange(event.target.value)}
+              aria-label={t('language')}
+              className={`min-w-0 cursor-pointer rounded bg-transparent py-1 ${focusClass}`}
+            >
+              {routing.locales.map((availableLocale) => (
+                <option key={availableLocale} value={availableLocale}>
+                  {availableLocale.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ThemeToggle showLabel />
+        </div>
+        <div className="mt-2">
+          <AuthButtons mobile onNavigate={closeMobileMenu} />
         </div>
       </div>
     </header>

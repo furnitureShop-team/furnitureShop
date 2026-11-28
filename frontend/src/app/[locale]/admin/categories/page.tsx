@@ -1,6 +1,7 @@
 'use client';
 
 import axios from 'axios';
+import { AdminIconButton } from '@/components/AdminIconAction';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import {
   type AdminCategory,
@@ -56,22 +57,17 @@ function CategoryRow({
         </td>
 
         <td className="px-4 py-4">
-          <div className="flex gap-3">
-            <button
-              type="button"
+          <div className="flex items-center gap-2">
+            <AdminIconButton
+              action="edit"
+              label={t('edit')}
               onClick={() => onEdit(category)}
-              className="text-sm font-medium text-blue-600 hover:text-blue-800"
-            >
-              {t('edit')}
-            </button>
-
-            <button
-              type="button"
+            />
+            <AdminIconButton
+              action="delete"
+              label={t('delete')}
               onClick={() => onDelete(category)}
-              className="text-sm font-medium text-red-600 hover:text-red-800"
-            >
-              {t('delete')}
-            </button>
+            />
           </div>
         </td>
       </tr>

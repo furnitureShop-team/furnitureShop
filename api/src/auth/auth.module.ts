@@ -7,6 +7,7 @@ import { UsersModule } from '../users/users.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import { PasswordResetEmailService } from './password-reset-email.service.js';
 
 @Module({
   imports: [
@@ -67,7 +68,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, PasswordResetEmailService, JwtAuthGuard, RolesGuard],
   exports: [JwtAuthGuard, RolesGuard, JwtModule, PrismaModule],
 })
 export class AuthModule {}

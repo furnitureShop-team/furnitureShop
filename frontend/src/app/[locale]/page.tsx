@@ -52,7 +52,7 @@ export default async function Home() {
 
   return (
     <div className="bg-bone text-charcoal min-h-screen">
-      <section className="relative h-[85vh] flex items-center justify-center overflow-hidden">
+      <section className="relative flex h-[85svh] min-h-[28rem] items-center justify-center overflow-hidden">
         <Image
           src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000"
           alt={t('Hero.title')}
@@ -61,17 +61,21 @@ export default async function Home() {
           sizes="100vw"
           className="object-cover"
         />
+
         <div className="absolute inset-0 bg-black/50" />
-        <div className="relative z-10 text-center text-white px-4 max-w-3xl mx-auto">
-          <h1 className="text-5xl md:text-7xl font-bold leading-tight mb-6">
+
+        <div className="relative z-10 mx-auto w-full max-w-4xl px-4 text-center text-white">
+          <h1 className="mx-auto mb-5 max-w-4xl text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.08] tracking-tight">
             {t('Hero.title')}
           </h1>
-          <p className="text-lg md:text-xl mb-10 text-gray-200 font-light">
+
+          <p className="mx-auto mb-7 max-w-3xl text-base font-light leading-relaxed text-gray-200 sm:text-lg lg:mb-10 lg:text-xl">
             {t('Hero.subtitle')}
           </p>
+
           <Link
             href="/catalog"
-            className="inline-block bg-brand hover:bg-brand-hover text-charcoal px-8 py-4 rounded-full font-medium transition-all transform hover:scale-105 shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+            className="inline-block transform rounded-full bg-brand px-6 py-3 font-medium text-charcoal shadow-lg transition-all hover:scale-105 hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:px-8 sm:py-4"
           >
             {t('Hero.cta')}
           </Link>

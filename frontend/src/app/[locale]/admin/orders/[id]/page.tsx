@@ -1,10 +1,13 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { getAdminOrder } from '@/lib/adminOrdersApi';
+import {
+  getAdminOrder,
+  updateAdminOrderDeliveryFee,
+} from '@/lib/adminOrdersApi';
 import type { AdminOrder } from '@/types/order';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 
@@ -38,13 +41,19 @@ function AdminOrderDetails() {
   const [order, setOrder] = useState<AdminOrder | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [deliveryFeeInput, setDeliveryFeeInput] = useState('');
+  const [isSavingDeliveryFee, setIsSavingDeliveryFee] = useState(false);
+  const [deliveryFeeError, setDeliveryFeeError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     getAdminOrder(orderId)
       .then((result) => {
-        if (!cancelled) setOrder(result);
+        if (!cancelled) {
+          setOrder(result);
+          setDeliveryFeeInput(result.deliveryFee);
+        }
       })
       .catch(() => {
         if (!cancelled) setError(true);
@@ -57,6 +66,29 @@ function AdminOrderDetails() {
       cancelled = true;
     };
   }, [orderId]);
+
+  const handleDeliveryFeeSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!order) return;
+
+    setIsSavingDeliveryFee(true);
+    setDeliveryFeeError(false);
+
+    try {
+      const updatedOrder = await updateAdminOrderDeliveryFee(
+        order.id,
+        deliveryFeeInput,
+      );
+
+      setOrder(updatedOrder);
+      setDeliveryFeeInput(updatedOrder.deliveryFee);
+    } catch {
+      setDeliveryFeeError(true);
+    } finally {
+      setIsSavingDeliveryFee(false);
+    }
+  };
 
   return (
     <div>
@@ -131,6 +163,65 @@ function AdminOrderDetails() {
               </div>
             </dl>
           </section>
+
+          {order.deliveryMethod === 'COURIER' && (
+            <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-6">
+              <h2 className="text-xl font-semibold">{t('deliveryFeeTitle')}</h2>
+
+              <p className="mt-2 text-sm text-gray-600">
+                {t(`deliveryFeeStatuses.${order.deliveryFeeStatus}`)}
+              </p>
+
+              <p className="mt-2">
+                {t('deliveryFee')}:{' '}
+                {formatCurrency(order.deliveryFee, order.currency, locale)}
+              </p>
+
+              {order.status !== 'DELIVERED' && order.status !== 'CANCELED' && (
+                <form
+                  className="mt-4 flex flex-wrap items-end gap-3"
+                  onSubmit={handleDeliveryFeeSubmit}
+                >
+                  <div>
+                    <label
+                      htmlFor="delivery-fee"
+                      className="mb-1 block text-sm font-medium"
+                    >
+                      {t('deliveryFeeInputLabel')}
+                    </label>
+                    <input
+                      id="delivery-fee"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      required
+                      value={deliveryFeeInput}
+                      onChange={(event) =>
+                        setDeliveryFeeInput(event.target.value)
+                      }
+                      className="w-48 rounded-lg border border-gray-300 px-3 py-2"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingDeliveryFee}
+                    className="rounded-lg bg-gray-900 px-4 py-2 text-white disabled:opacity-50"
+                  >
+                    {isSavingDeliveryFee
+                      ? t('savingDeliveryFee')
+                      : t('saveDeliveryFee')}
+                  </button>
+                </form>
+              )}
+
+              {deliveryFeeError && (
+                <p role="alert" className="mt-3 text-sm text-red-700">
+                  {t('deliveryFeeUpdateError')}
+                </p>
+              )}
+            </section>
+          )}
 
           <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-6">
             <h2 className="text-xl font-semibold">{t('items')}</h2>

@@ -9,7 +9,7 @@ export class AnalyticsService {
   async getSummary() {
     const [
       totalOrders,
-      orderStatusGroups,
+      statusGroups,
       totalUsers,
       totalProducts,
       revenueAggregate,
@@ -45,11 +45,9 @@ export class AnalyticsService {
       }),
     ]);
 
-    const orderCountsByStatus = new Map(
-      orderStatusGroups.map(({ status, _count }) => [status, _count._all]),
+    const statusCounts = new Map(
+      statusGroups.map((group) => [group.status, group._count._all]),
     );
-    const getOrderCount = (status: OrderStatus) =>
-      orderCountsByStatus.get(status) ?? 0;
 
     const totalRevenue =
       revenueAggregate._sum.totalAmount ?? new Prisma.Decimal(0);
@@ -57,12 +55,65 @@ export class AnalyticsService {
     return {
       totalOrders,
       totalRevenue: totalRevenue.toString(),
-      newOrders: getOrderCount(OrderStatus.NEW),
-      processingOrders: getOrderCount(OrderStatus.PROCESSING),
-      deliveredOrders: getOrderCount(OrderStatus.DELIVERED),
-      canceledOrders: getOrderCount(OrderStatus.CANCELED),
+      newOrders: statusCounts.get(OrderStatus.NEW) ?? 0,
+      processingOrders: statusCounts.get(OrderStatus.PROCESSING) ?? 0,
+      deliveredOrders: statusCounts.get(OrderStatus.DELIVERED) ?? 0,
+      canceledOrders: statusCounts.get(OrderStatus.CANCELED) ?? 0,
+
       totalUsers,
       totalProducts,
+    };
+  }
+
+  async getManagerSummary() {
+    const [
+      totalOrders,
+      newOrders,
+      processingOrders,
+      deliveredOrders,
+      canceledOrders,
+      latestOrders,
+    ] = await Promise.all([
+      this.prisma.order.count(),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.NEW },
+      }),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.PROCESSING },
+      }),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.DELIVERED },
+      }),
+
+      this.prisma.order.count({
+        where: { status: OrderStatus.CANCELED },
+      }),
+
+      this.prisma.order.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          status: true,
+          totalAmount: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    return {
+      totalOrders,
+      newOrders,
+      processingOrders,
+      deliveredOrders,
+      canceledOrders,
+      latestOrders: latestOrders.map((order) => ({
+        ...order,
+        totalAmount: order.totalAmount.toString(),
+      })),
     };
   }
 }

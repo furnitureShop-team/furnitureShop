@@ -72,6 +72,30 @@ describe('Admin product pagination HTTP API', () => {
       async ({ where }: { where: { id: string } }) =>
         products.find((item) => item.id === where.id) ?? null,
     ),
+    findFirst: vi.fn(
+      async ({
+        where,
+        select,
+      }: {
+        where: {
+          isActive?: boolean;
+          OR?: Array<{ id?: string; slug?: string }>;
+        };
+        select?: { wholesalePrice?: boolean };
+      }) => {
+        const item = products.find(
+          (candidate) =>
+            (where.isActive === undefined ||
+              candidate.isActive === where.isActive) &&
+            where.OR?.some((match) => match.id === candidate.id),
+        );
+
+        if (!item) return null;
+
+        const { wholesalePrice: _wholesalePrice, ...publicItem } = item;
+        return select && !select.wholesalePrice ? publicItem : item;
+      },
+    ),
     update: vi.fn(
       async ({
         where,
@@ -142,6 +166,11 @@ describe('Admin product pagination HTTP API', () => {
       .get(`${adminList}${query}`)
       .set('Authorization', `Bearer ${token('admin')}`);
 
+  const getAdminProduct = (id: string) =>
+    request(app.getHttpServer())
+      .get(`/products/admin/${id}`)
+      .set('Authorization', `Bearer ${token('admin')}`);
+
   it('returns 401 without a token and 403 for a regular user', async () => {
     await request(app.getHttpServer()).get(adminList).expect(401);
     await request(app.getHttpServer())
@@ -150,6 +179,27 @@ describe('Admin product pagination HTTP API', () => {
       .expect(403);
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('protects product detail reads and returns inactive products with wholesale price', async () => {
+    await request(app.getHttpServer()).get('/products/admin/b').expect(401);
+    await request(app.getHttpServer())
+      .get('/products/admin/b')
+      .set('Authorization', `Bearer ${token('user')}`)
+      .expect(403);
+    expect(product.findUnique).not.toHaveBeenCalled();
+
+    const response = await getAdminProduct('b').expect(200);
+
+    expect(response.body).toEqual({
+      id: 'b',
+      isActive: false,
+      wholesalePrice: '20.00',
+    });
+    expect(product.findUnique).toHaveBeenCalledWith({
+      where: { id: 'b' },
+      select: adminProductSelect,
+    });
   });
 
   it.each(['?page=0', '?page=1.5', '?limit=101', '?limit=0', '?status=wrong'])(
@@ -215,6 +265,12 @@ describe('Admin product pagination HTTP API', () => {
       { id: 'a', isActive: true },
       { id: 'c', isActive: true },
     ]);
+
+    const publicDetail = await request(app.getHttpServer())
+      .get('/products/a')
+      .expect(200);
+    expect(publicDetail.body).toEqual({ id: 'a', isActive: true });
+    expect(publicDetail.body).not.toHaveProperty('wholesalePrice');
   });
 
   it('reports the last valid page after deactivating its final matching item', async () => {
