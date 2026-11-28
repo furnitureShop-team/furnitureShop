@@ -66,7 +66,6 @@ export class CreateBannerDto {
   sortOrder?: number;
 
   @IsOptional()
-  @Transform(({ value }) => (value === 'null' ? null : value))
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/,
@@ -75,7 +74,6 @@ export class CreateBannerDto {
   startsAt?: string | null;
 
   @IsOptional()
-  @Transform(({ value }) => (value === 'null' ? null : value))
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/,

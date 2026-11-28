@@ -768,7 +768,7 @@
     "cancel": "Cancel",
     "empty": "No banners found.",
     "image": "Image",
-    "status": "Status",
+    "status": "Enabled status",
     "order": "Order",
     "actions": "Actions",
     "edit": "Edit",
@@ -778,6 +778,8 @@
     "imageRequired": "A banner image is required.",
     "notFound": "Banner not found.",
     "dateRangeInvalid": "The end date must be later than the start date.",
+    "dateLocalInvalid": "This date or time does not exist in your browser's time zone. Choose another time.",
+    "dateLocalAmbiguous": "This local time occurs twice because the clocks change. Choose a time outside the repeated hour.",
     "invalidImageFormat": "Only JPEG, PNG, WebP and AVIF images are allowed.",
     "imageTooLarge": "The image must be smaller than 5 MB.",
     "imageLabel": "Banner image",
@@ -789,8 +791,15 @@
     "bannerPreviewAlt": "Banner preview",
     "currentBannerAlt": "Current banner",
     "startDate": "Start date and time",
-    "startDateHelp": "Leave empty to display immediately.",
+    "startDateHelp": "Leave empty for no start limit.",
     "endDate": "End date and time",
-    "endDateHelp": "Leave empty for no expiration."
+    "endDateHelp": "Leave empty for no expiration.",
+    "browserTimeZone": "Browser time zone: {timeZone}",
+    "schedule": "Display period",
+    "scheduleStart": "Starts: {date}",
+    "scheduleEnd": "Ends: {date}",
+    "noStartDate": "No start limit",
+    "noEndDate": "No expiration",
+    "scheduleDateUnavailable": "Date unavailable"
   }
 }
