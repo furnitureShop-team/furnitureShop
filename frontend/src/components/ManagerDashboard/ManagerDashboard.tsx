@@ -73,7 +73,10 @@ export default function ManagerDashboard() {
 
   if (error || !summary) {
     return (
-      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6">
+      <div
+        role="alert"
+        className="rounded-xl border border-red-200 bg-red-50 p-6"
+      >
         <p className="text-red-700">{t('loadError')}</p>
 
         <button
@@ -98,12 +101,8 @@ export default function ManagerDashboard() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          {t('title')}
-        </h1>
-        <p className="mt-2 text-gray-600">
-          {t('description')}
-        </p>
+        <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
+        <p className="mt-2 text-gray-600">{t('description')}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -135,46 +134,39 @@ export default function ManagerDashboard() {
         </div>
 
         {summary.latestOrders.length === 0 ? (
-          <p className="mt-6 text-gray-500">
-            {t('emptyOrders')}
-          </p>
+          <p className="mt-6 text-gray-500">{t('emptyOrders')}</p>
         ) : (
           <div className="mt-6 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
               <thead className="border-b text-gray-500">
-              <tr>
-                <th className="px-4 py-3">{t('order')}</th>
-                <th className="px-4 py-3">{t('status')}</th>
-                <th className="px-4 py-3">{t('amount')}</th>
-                <th className="px-4 py-3">{t('date')}</th>
-              </tr>
+                <tr>
+                  <th className="px-4 py-3">{t('order')}</th>
+                  <th className="px-4 py-3">{t('status')}</th>
+                  <th className="px-4 py-3">{t('amount')}</th>
+                  <th className="px-4 py-3">{t('date')}</th>
+                </tr>
               </thead>
               <tbody>
-              {summary.latestOrders.map((order) => (
-                <tr
-                  key={order.id}
-                  className="border-b border-gray-100"
-                >
-                  <td className="px-4 py-3 font-medium">
-                    <Link
-                      href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                      className="text-blue-600 hover:text-blue-800 hover:underline"
-                      title={order.id}
-                    >
-                      #{order.id.slice(0, 8)}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    {getStatusLabel(order.status)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {formatAmount(order.totalAmount)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {formatDate(order.createdAt)}
-                  </td>
-                </tr>
-              ))}
+                {summary.latestOrders.map((order) => (
+                  <tr key={order.id} className="border-b border-gray-100">
+                    <td className="px-4 py-3 font-medium">
+                      <Link
+                        href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                        className="text-blue-600 hover:text-blue-800 hover:underline"
+                        title={order.id}
+                      >
+                        #{order.id.slice(0, 8)}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      {getStatusLabel(order.status)}
+                    </td>
+                    <td className="px-4 py-3">
+                      {formatAmount(order.totalAmount)}
+                    </td>
+                    <td className="px-4 py-3">{formatDate(order.createdAt)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
