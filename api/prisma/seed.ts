@@ -14,26 +14,17 @@ if (process.env.NODE_ENV === 'production') {
 
 const prisma = new PrismaClient();
 
-let demoPasswordRaw = process.env.DEMO_PASSWORD;
+const demoPasswordRaw = process.env.DEMO_PASSWORD;
 
 if (!demoPasswordRaw) {
-  if (process.env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
-    demoPasswordRaw = '12345678';
-
-    console.warn(
-      '\x1b[33m%s\x1b[0m',
-      'WARNING: DEMO_PASSWORD не задан. Используется дефолтный пароль "12345678" для разработки.',
-    );
-  } else {
-    throw new Error(
-      'Переменная окружения DEMO_PASSWORD обязательна для запуска seed вне локальной разработки.',
-    );
-  }
+  throw new Error(
+    'DEMO_PASSWORD is required to run the seed. Configure it in the environment.',
+  );
 }
 
 if (demoPasswordRaw.length < 8) {
   throw new Error(
-    `DEMO_PASSWORD должен быть не короче 8 символов (текущая длина: ${demoPasswordRaw.length}).`,
+    `DEMO_PASSWORD must be at least 8 characters long (current length: ${demoPasswordRaw.length}).`,
   );
 }
 
