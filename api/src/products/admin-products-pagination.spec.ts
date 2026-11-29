@@ -130,8 +130,7 @@ describe('Admin product pagination HTTP API', () => {
     $transaction: vi.fn(
       (
         operation:
-          | Promise<unknown>[]
-          | ((client: typeof tx) => Promise<unknown>),
+          Promise<unknown>[] | ((client: typeof tx) => Promise<unknown>),
       ) => {
         if (typeof operation === 'function') {
           return operation(tx);
