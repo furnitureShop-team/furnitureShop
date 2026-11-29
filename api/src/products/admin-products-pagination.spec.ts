@@ -113,7 +113,12 @@ describe('Admin product pagination HTTP API', () => {
     ),
   };
 
-  const tx = { product };
+  const tx = {
+    product,
+    category: {
+      findUnique: vi.fn(),
+    },
+  };
   const prisma = {
     product,
     user: {
@@ -125,13 +130,14 @@ describe('Admin product pagination HTTP API', () => {
     $transaction: vi.fn(
       (
         operation:
-          ((client: typeof tx) => Promise<unknown>) | Promise<unknown>[],
+          | Promise<unknown>[]
+          | ((client: typeof tx) => Promise<unknown>),
       ) => {
-        if (Array.isArray(operation)) {
-          return Promise.all(operation);
+        if (typeof operation === 'function') {
+          return operation(tx);
         }
 
-        return operation(tx);
+        return Promise.all(operation);
       },
     ),
   };
@@ -239,7 +245,11 @@ describe('Admin product pagination HTTP API', () => {
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       select: adminProductSelect,
     });
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+    const [batchQueries, transactionOptions] =
+      prisma.$transaction.mock.calls[0];
+
+    expect(batchQueries).toHaveLength(2);
+    expect(transactionOptions).toEqual({
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
   });
@@ -251,6 +261,28 @@ describe('Admin product pagination HTTP API', () => {
       total: 1,
       totalPages: 1,
     });
+  });
+
+  it('returns an empty result when no products match the status filter', async () => {
+    products = products.map((item) => ({ ...item, isActive: true }));
+
+    const response = await getAdminList('?status=inactive').expect(200);
+
+    expect(response.body).toEqual({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 25,
+      totalPages: 0,
+    });
+    expect(product.count).toHaveBeenCalledWith({
+      where: { isActive: false },
+    });
+    expect(product.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { isActive: false },
+      }),
+    );
   });
 
   it('includes inactive items by default and keeps wholesale prices out of public responses', async () => {
@@ -305,5 +337,21 @@ describe('Admin product pagination HTTP API', () => {
     expect(previous.body.data).toEqual([
       { id: 'a', isActive: true, wholesalePrice: '10.00' },
     ]);
+  });
+
+  it('returns an empty page for a very large page number', async () => {
+    const response = await getAdminList('?page=2147483647&limit=100').expect(
+      200,
+    );
+
+    expect(response.body).toEqual({
+      data: [],
+      total: 3,
+      page: 2147483647,
+      limit: 100,
+      totalPages: 1,
+    });
+    expect(product.count).toHaveBeenCalledWith({ where: {} });
+    expect(product.findMany).not.toHaveBeenCalled();
   });
 });
