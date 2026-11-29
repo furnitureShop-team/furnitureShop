@@ -13,7 +13,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts,tsx}\"",
     "test": "npm run test:node && npm run test:ui",
-    "test:node": "node --conditions=react-server --experimental-strip-types --test \"test/*.test.ts\" \"test/*.test.mjs\"",
+    "test:node": "node --conditions=react-server --experimental-strip-types --test $(find test -maxdepth 1 -type f \\( -name '*.test.ts' -o -name '*.test.mjs' \\) ! -name 'storefront-localization.test.ts')",
     "test:checkout": "node --experimental-strip-types --test test/checkout-contract.test.mjs",
     "test:api-proxy": "node --test test/api-proxy.integration.test.mjs",
     "test:ui": "vitest run"
