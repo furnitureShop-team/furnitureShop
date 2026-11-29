@@ -131,7 +131,12 @@ describe('Admin product pagination HTTP API', () => {
       (
         operation:
           Promise<unknown>[] | ((client: typeof tx) => Promise<unknown>),
+        _options?: {
+          isolationLevel: Prisma.TransactionIsolationLevel;
+        },
       ) => {
+        void _options;
+
         if (typeof operation === 'function') {
           return operation(tx);
         }
