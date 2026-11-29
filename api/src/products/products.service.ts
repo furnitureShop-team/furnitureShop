@@ -101,34 +101,38 @@ export class ProductsService {
   }
 
   async findAllAdmin(query: AdminProductsQueryDto) {
-    const where: Prisma.ProductWhereInput = {};
+    const where: Prisma.ProductWhereInput =
+      query.status === undefined ? {} : { isActive: query.status === 'active' };
 
-    if (query.status !== undefined) {
-      where.isActive = query.status === 'active';
+    const { skip, take } = getPaginationArgs(query);
+    const maxPrismaInt = 2_147_483_647;
+
+    if (skip > maxPrismaInt) {
+      const total = await this.prisma.product.count({ where });
+      const totalPages = Math.ceil(total / query.limit);
+
+      if (query.page > totalPages) {
+        return createPaginatedResult([], total, query);
+      }
     }
 
-    return this.prisma.$transaction(
-      async (tx) => {
-        const total = await tx.product.count({ where });
-        const totalPages = Math.ceil(total / query.limit);
-
-        if (query.page > totalPages) {
-          return createPaginatedResult([], total, query);
-        }
-
-        const data = await tx.product.findMany({
+    const [data, total] = await this.prisma.$transaction(
+      [
+        this.prisma.product.findMany({
           where,
-          ...getPaginationArgs(query),
+          skip,
+          take,
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           select: adminProductSelect,
-        });
-
-        return createPaginatedResult(data, total, query);
-      },
+        }),
+        this.prisma.product.count({ where }),
+      ],
       {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
       },
     );
+
+    return createPaginatedResult(data, total, query);
   }
 
   async findOneAdmin(id: string) {
