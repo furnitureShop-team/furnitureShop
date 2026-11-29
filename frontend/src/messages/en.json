@@ -470,7 +470,11 @@
     "slug": "Slug",
     "newLabel": "New",
     "hitLabel": "Bestseller",
-    "saleLabel": "Sale"
+    "saleLabel": "Sale",
+    "nameKy": "Name (Kyrgyz)",
+    "nameEn": "Name (English)",
+    "descriptionKy": "Description (Kyrgyz)",
+    "descriptionEn": "Description (English)"
   },
   "AdminProductImages": {
     "title": "Product images",
@@ -738,7 +742,9 @@
       "COMMON": "Common",
       "HOME": "Home",
       "OFFICE": "Office"
-    }
+    },
+    "nameKy": "Name (Kyrgyz)",
+    "nameEn": "Name (English)"
   },
   "AdminBanners": {
     "title": "Banners",

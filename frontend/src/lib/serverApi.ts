@@ -32,11 +32,14 @@ type ProductFilters = {
   categorySlug?: string;
   page?: number;
   limit?: number;
+  locale?: 'ru' | 'ky' | 'en';
 };
 
 export const getProductsPage = cache(
   async (filters?: ProductFilters): Promise<ProductPage> => {
     const params = new URLSearchParams();
+
+    if (filters?.locale) params.set('locale', filters.locale);
 
     if (filters?.sale !== undefined) {
       params.set('sale', String(filters.sale));
@@ -81,10 +84,14 @@ export const getProducts = cache(
   },
 );
 
-export const getCategories = cache(async (): Promise<Category[]> => {
-  const data = await fetchApi<Category[]>(`${serverApiUrl}/categories`);
-  return Array.isArray(data) ? data : [];
-});
+export const getCategories = cache(
+  async (locale: 'ru' | 'ky' | 'en' = 'ru'): Promise<Category[]> => {
+    const data = await fetchApi<Category[]>(
+      `${serverApiUrl}/categories?locale=${locale}`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+);
 
 export const getActiveBanners = cache(async (): Promise<Banner[]> => {
   const data = await fetchApi<Banner[]>(`${serverApiUrl}/banners`);
@@ -92,8 +99,11 @@ export const getActiveBanners = cache(async (): Promise<Banner[]> => {
 });
 
 export const getProductById = cache(
-  async (id: string): Promise<Product | null> => {
-    const url = `${serverApiUrl}/products/${encodeURIComponent(id)}`;
+  async (
+    id: string,
+    locale: 'ru' | 'ky' | 'en' = 'ru',
+  ): Promise<Product | null> => {
+    const url = `${serverApiUrl}/products/${encodeURIComponent(id)}?locale=${locale}`;
 
     const response = await fetch(url, { next: { revalidate: 60 } });
     if (response.status === 404) return null;

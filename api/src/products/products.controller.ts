@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
+import { LocaleQueryDto } from '../common/dto/locale-query.dto.js';
 
 interface UploadedImageFile {
   originalname: string;
@@ -63,8 +64,8 @@ export class ProductsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.productsService.findOne(id);
+  findOne(@Param('id') id: string, @Query() query: LocaleQueryDto) {
+    return this.productsService.findOne(id, query.locale);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

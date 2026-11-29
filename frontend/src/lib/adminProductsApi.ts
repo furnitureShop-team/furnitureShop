@@ -21,8 +21,12 @@ export interface AdminProductImage {
 export interface AdminProduct {
   id: string;
   name: string;
+  nameKy: string | null;
+  nameEn: string | null;
   slug: string;
   description: string | null;
+  descriptionKy: string | null;
+  descriptionEn: string | null;
   characteristics: Record<string, unknown> | null;
 
   price: string;
@@ -90,8 +94,12 @@ export const restoreAdminProduct = async (productId: string) => {
 
 export interface AdminProductPayload {
   name: string;
+  nameKy?: string | null;
+  nameEn?: string | null;
   slug: string;
   description?: string;
+  descriptionKy?: string | null;
+  descriptionEn?: string | null;
   price: number;
   oldPrice?: number | null;
   wholesalePrice?: number | null;

@@ -470,7 +470,11 @@
     "slug": "Slug",
     "newLabel": "Жаңы товар",
     "hitLabel": "Хит",
-    "saleLabel": "Арзандатуу"
+    "saleLabel": "Арзандатуу",
+    "nameKy": "Аталышы (кыргызча)",
+    "nameEn": "Аталышы (англисче)",
+    "descriptionKy": "Сүрөттөмө (кыргызча)",
+    "descriptionEn": "Сүрөттөмө (англисче)"
   },
   "AdminProductImages": {
     "title": "Товардын сүрөттөрү",
@@ -738,7 +742,9 @@
       "COMMON": "Жалпы",
       "HOME": "Үй үчүн",
       "OFFICE": "Кеңсе үчүн"
-    }
+    },
+    "nameKy": "Аталышы (кыргызча)",
+    "nameEn": "Аталышы (англисче)"
   },
   "AdminBanners": {
     "title": "Баннерлер",

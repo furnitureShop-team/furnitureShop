@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { getLocale } from 'next-intl/server';
 import { ProductDetails } from '@/components/ProductDetails';
 import { getProductById } from '@/lib/serverApi.ts';
 
@@ -8,7 +9,8 @@ export default async function ProductPage({
   params: Promise<{ locale: string; id: string }>;
 }) {
   const { id } = await params;
-  const product = await getProductById(id);
+  const locale = await getLocale();
+  const product = await getProductById(id, locale as 'ru' | 'ky' | 'en');
 
   if (!product) {
     notFound();

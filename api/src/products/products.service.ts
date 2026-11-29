@@ -17,6 +17,66 @@ import {
   getPaginationArgs,
 } from '../common/utils/pagination.util.js';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
+import {
+  normalizeCatalogLocale,
+  resolveCatalogText,
+  type SupportedLocale,
+} from '../common/utils/localized-catalog-text.js';
+
+type PublicProduct = Prisma.ProductGetPayload<{
+  select: typeof publicProductSelect;
+}>;
+
+function localizePublicProduct(
+  product: PublicProduct,
+  locale: SupportedLocale,
+) {
+  const {
+    nameKy,
+    nameEn,
+    descriptionKy,
+    descriptionEn,
+    category,
+    ...publicFields
+  } = product;
+  const {
+    nameKy: categoryNameKy,
+    nameEn: categoryNameEn,
+    ...categoryFields
+  } = category;
+
+  return {
+    ...publicFields,
+    name:
+      resolveCatalogText(
+        locale,
+        { ru: product.name, ky: nameKy, en: nameEn },
+        product.name,
+      ) ?? product.name,
+    description: resolveCatalogText(
+      locale,
+      {
+        ru: product.description,
+        ky: descriptionKy,
+        en: descriptionEn,
+      },
+      product.description,
+    ),
+    category: {
+      ...categoryFields,
+      name:
+        resolveCatalogText(
+          locale,
+          {
+            ru: category.name,
+            ky: categoryNameKy,
+            en: categoryNameEn,
+          },
+          category.name,
+        ) ?? category.name,
+    },
+  };
+}
 
 @Injectable()
 export class ProductsService {
@@ -70,8 +130,10 @@ export class ProductsService {
 
         const total = await tx.product.count({ where });
 
+        const locale = normalizeCatalogLocale(filters.locale);
+
         return {
-          data,
+          data: data.map((product) => localizePublicProduct(product, locale)),
           total,
           page,
           limit,
@@ -84,7 +146,7 @@ export class ProductsService {
     );
   }
 
-  async findOne(idOrSlug: string) {
+  async findOne(idOrSlug: string, requestedLocale?: string) {
     const product = await this.prisma.product.findFirst({
       where: {
         isActive: true,
@@ -97,7 +159,10 @@ export class ProductsService {
       throw new ResourceNotFoundException('Product', idOrSlug);
     }
 
-    return product;
+    return localizePublicProduct(
+      product,
+      normalizeCatalogLocale(requestedLocale),
+    );
   }
 
   async findAllAdmin(query: AdminProductsQueryDto) {
@@ -164,8 +229,12 @@ export class ProductsService {
     return this.prisma.product.create({
       data: {
         name: dto.name,
+        nameKy: dto.nameKy?.trim() || null,
+        nameEn: dto.nameEn?.trim() || null,
         slug: dto.slug,
         description: dto.description,
+        descriptionKy: dto.descriptionKy?.trim() || null,
+        descriptionEn: dto.descriptionEn?.trim() || null,
         price: dto.price,
         oldPrice: dto.oldPrice,
         wholesalePrice: dto.wholesalePrice,
@@ -226,8 +295,20 @@ export class ProductsService {
       where: { id },
       data: {
         name: dto.name,
+        nameKy:
+          dto.nameKy === undefined ? undefined : dto.nameKy?.trim() || null,
+        nameEn:
+          dto.nameEn === undefined ? undefined : dto.nameEn?.trim() || null,
         slug: dto.slug,
         description: dto.description,
+        descriptionKy:
+          dto.descriptionKy === undefined
+            ? undefined
+            : dto.descriptionKy?.trim() || null,
+        descriptionEn:
+          dto.descriptionEn === undefined
+            ? undefined
+            : dto.descriptionEn?.trim() || null,
         price: dto.price,
         oldPrice: dto.oldPrice,
         ...(dto.wholesalePrice !== undefined && {
