@@ -7,6 +7,7 @@ import { configureApp } from '../src/configure-app.js';
 import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { configureStaticAssets } from '../src/common/utils/static-assets.js';
+import { randomUUID } from 'node:crypto';
 
 describe('API (e2e)', () => {
   let app: INestApplication | undefined;
@@ -48,6 +49,51 @@ describe('API (e2e)', () => {
       .expect(200);
 
     expect(Array.isArray(response.body)).toBe(true);
+  });
+
+  it('returns an empty page for an unknown category slug and overflowing skip', async () => {
+    const categorySlug = `task-176-missing-${randomUUID()}`;
+
+    const response = await request(app!.getHttpServer())
+      .get('/products')
+      .query({ categorySlug, page: '1e308', limit: '100' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      data: [],
+      total: 0,
+      page: 1e308,
+      limit: 100,
+      totalPages: 0,
+    });
+  });
+
+  it('returns 400 for an existing category slug and overflowing skip', async () => {
+    const prisma = app!.get(PrismaService);
+    const categorySlug = `task-176-existing-${randomUUID()}`;
+
+    const category = await prisma.category.create({
+      data: {
+        name: `Task 176 category ${randomUUID()}`,
+        slug: categorySlug,
+      },
+    });
+
+    try {
+      const response = await request(app!.getHttpServer())
+        .get('/products')
+        .query({ categorySlug, page: '1e308', limit: '100' })
+        .expect(400);
+
+      expect(response.body).toMatchObject({
+        statusCode: 400,
+        message: 'Invalid request data',
+      });
+    } finally {
+      await prisma.category.delete({
+        where: { id: category.id },
+      });
+    }
   });
 
   it('POST /orders rejects an invalid payload with the standard error response', async () => {

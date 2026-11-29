@@ -135,6 +135,8 @@ describe('Admin product pagination HTTP API', () => {
           isolationLevel: Prisma.TransactionIsolationLevel;
         },
       ) => {
+        void _options;
+
         if (typeof operation === 'function') {
           return operation(tx);
         }
