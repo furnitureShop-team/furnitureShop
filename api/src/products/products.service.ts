@@ -27,6 +27,29 @@ export class ProductsService {
     const limit = filters.limit ?? 25;
     const skip = (page - 1) * limit;
 
+    const skipIsInvalid = !Number.isSafeInteger(skip) || skip < 0;
+
+    if (skipIsInvalid) {
+      if (filters.categorySlug) {
+        const category = await this.prisma.category.findUnique({
+          where: { slug: filters.categorySlug },
+          select: { id: true },
+        });
+
+        if (!category) {
+          return {
+            data: [],
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+          };
+        }
+      }
+
+      throw new BadRequestException('Invalid request data');
+    }
+
     const where: Prisma.ProductWhereInput = {
       isActive: true,
       ...(filters.sale !== undefined && { isSale: filters.sale }),
