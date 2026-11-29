@@ -122,8 +122,17 @@ describe('Admin product pagination HTTP API', () => {
         role: where.id === 'admin' ? Role.ADMIN : Role.USER,
       })),
     },
-    $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) =>
-      callback(tx),
+    $transaction: vi.fn(
+      (
+        operation:
+          ((client: typeof tx) => Promise<unknown>) | Promise<unknown>[],
+      ) => {
+        if (Array.isArray(operation)) {
+          return Promise.all(operation);
+        }
+
+        return operation(tx);
+      },
     ),
   };
 
