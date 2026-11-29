@@ -16,6 +16,7 @@ export default defineConfig({
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
       'test/storefront-header.test.tsx',
+      'test/admin-product-form.test.tsx',
     ],
   },
 });

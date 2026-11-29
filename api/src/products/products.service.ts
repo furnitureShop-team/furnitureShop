@@ -131,6 +131,50 @@ export class ProductsService {
     );
   }
 
+  async findAdminCharacteristics() {
+    const products = await this.prisma.product.findMany({
+      select: {
+        characteristics: true,
+      },
+    });
+
+    const materials = new Set<string>();
+    const assemblyRequiredValues = new Set<boolean>();
+
+    for (const product of products) {
+      const characteristics = product.characteristics;
+
+      if (
+        characteristics === null ||
+        typeof characteristics !== 'object' ||
+        Array.isArray(characteristics)
+      ) {
+        continue;
+      }
+
+      const values = characteristics as Prisma.JsonObject;
+
+      const material = values.material;
+
+      if (typeof material === 'string' && material.trim()) {
+        materials.add(material.trim());
+      }
+
+      const assemblyRequired = values.assemblyRequired;
+
+      if (typeof assemblyRequired === 'boolean') {
+        assemblyRequiredValues.add(assemblyRequired);
+      }
+    }
+
+    return {
+      material: [...materials].sort((a, b) => a.localeCompare(b)),
+      assemblyRequired: [...assemblyRequiredValues].sort(
+        (a, b) => Number(a) - Number(b),
+      ),
+    };
+  }
+
   async findOneAdmin(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
