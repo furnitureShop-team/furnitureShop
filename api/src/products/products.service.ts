@@ -27,36 +27,36 @@ export class ProductsService {
     const limit = filters.limit ?? 25;
     const skip = (page - 1) * limit;
 
-    let categoryId = filters.categoryId;
-
-    if (filters.categorySlug) {
-      const category = await this.prisma.category.findUnique({
-        where: { slug: filters.categorySlug },
-        select: { id: true },
-      });
-
-      if (!category) {
-        return {
-          data: [],
-          total: 0,
-          page,
-          limit,
-          totalPages: 0,
-        };
-      }
-
-      categoryId = category.id;
-    }
-
     const where: Prisma.ProductWhereInput = {
       isActive: true,
       ...(filters.sale !== undefined && { isSale: filters.sale }),
       ...(filters.new !== undefined && { isNew: filters.new }),
       ...(filters.hit !== undefined && { isHit: filters.hit }),
-      ...(categoryId && {
-        OR: [{ categoryId }, { category: { parentId: categoryId } }],
-      }),
     };
+
+    if (filters.categorySlug) {
+      where.OR = [
+        {
+          category: {
+            is: { slug: filters.categorySlug },
+          },
+        },
+        {
+          category: {
+            is: {
+              parent: {
+                is: { slug: filters.categorySlug },
+              },
+            },
+          },
+        },
+      ];
+    } else if (filters.categoryId) {
+      where.OR = [
+        { categoryId: filters.categoryId },
+        { category: { parentId: filters.categoryId } },
+      ];
+    }
 
     const [data, total] = await this.prisma.$transaction(
       [

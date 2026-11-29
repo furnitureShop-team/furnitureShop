@@ -88,7 +88,6 @@ describe('ProductsService public boolean filters', () => {
     pipe.transform(query, { type: 'query', metatype: FindProductsDto });
 
   const createService = () => {
-    const categoryFindUnique = vi.fn();
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);
 
@@ -97,9 +96,6 @@ describe('ProductsService public boolean filters', () => {
     );
 
     const prisma = {
-      category: {
-        findUnique: categoryFindUnique,
-      },
       product: {
         findMany,
         count,
@@ -109,7 +105,6 @@ describe('ProductsService public boolean filters', () => {
 
     return {
       service: new ProductsService(prisma as unknown as PrismaService),
-      categoryFindUnique,
       findMany,
       count,
       transaction,
@@ -141,33 +136,38 @@ describe('ProductsService public boolean filters', () => {
     expect(count).toHaveBeenCalledWith({ where });
   });
 
-  it('uses the category slug to filter the category and its children', async () => {
-    const { service, categoryFindUnique, findMany, count } = createService();
-    categoryFindUnique.mockResolvedValue({ id: 'category-id' });
+  it('filters the category and its children by slug', async () => {
+    const { service, findMany, count, transaction } = createService();
 
     await service.findAll({ categorySlug: 'sofas' });
-
-    expect(categoryFindUnique).toHaveBeenCalledWith({
-      where: { slug: 'sofas' },
-      select: { id: true },
-    });
 
     const where = {
       isActive: true,
       OR: [
-        { categoryId: 'category-id' },
-        { category: { parentId: 'category-id' } },
+        {
+          category: {
+            is: { slug: 'sofas' },
+          },
+        },
+        {
+          category: {
+            is: {
+              parent: {
+                is: { slug: 'sofas' },
+              },
+            },
+          },
+        },
       ],
     };
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(count).toHaveBeenCalledWith({ where });
+    expect(transaction).toHaveBeenCalledOnce();
   });
 
-  it('returns an empty result when the category slug is unknown', async () => {
-    const { service, categoryFindUnique, findMany, count, transaction } =
-      createService();
-    categoryFindUnique.mockResolvedValue(null);
+  it('returns an empty result when the category slug matches no products', async () => {
+    const { service, findMany, count, transaction } = createService();
 
     await expect(
       service.findAll({ categorySlug: 'unknown', page: 2, limit: 10 }),
@@ -179,9 +179,31 @@ describe('ProductsService public boolean filters', () => {
       totalPages: 0,
     });
 
-    expect(findMany).not.toHaveBeenCalled();
-    expect(count).not.toHaveBeenCalled();
-    expect(transaction).not.toHaveBeenCalled();
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          isActive: true,
+          OR: [
+            {
+              category: {
+                is: { slug: 'unknown' },
+              },
+            },
+            {
+              category: {
+                is: {
+                  parent: {
+                    is: { slug: 'unknown' },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(count).toHaveBeenCalledOnce();
+    expect(transaction).toHaveBeenCalledOnce();
   });
 
   it('applies category ID and combined boolean filters to both queries', async () => {
