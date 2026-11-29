@@ -340,4 +340,20 @@ describe('Admin product pagination HTTP API', () => {
       { id: 'a', isActive: true, wholesalePrice: '10.00' },
     ]);
   });
+
+  it('returns an empty page for a very large page number', async () => {
+    const response = await getAdminList('?page=2147483647&limit=100').expect(
+      200,
+    );
+
+    expect(response.body).toEqual({
+      data: [],
+      total: 3,
+      page: 2147483647,
+      limit: 100,
+      totalPages: 1,
+    });
+    expect(product.count).toHaveBeenCalledWith({ where: {} });
+    expect(product.findMany).not.toHaveBeenCalled();
+  });
 });

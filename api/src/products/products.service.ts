@@ -104,11 +104,24 @@ export class ProductsService {
     const where: Prisma.ProductWhereInput =
       query.status === undefined ? {} : { isActive: query.status === 'active' };
 
+    const { skip, take } = getPaginationArgs(query);
+    const maxPrismaInt = 2_147_483_647;
+
+    if (skip > maxPrismaInt) {
+      const total = await this.prisma.product.count({ where });
+      const totalPages = Math.ceil(total / query.limit);
+
+      if (query.page > totalPages) {
+        return createPaginatedResult([], total, query);
+      }
+    }
+
     const [data, total] = await this.prisma.$transaction(
       [
         this.prisma.product.findMany({
           where,
-          ...getPaginationArgs(query),
+          skip,
+          take,
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           select: adminProductSelect,
         }),
