@@ -163,20 +163,43 @@ describe('Banner scheduling HTTP API', () => {
   });
 
   it('creates a banner with valid schedule dates', async () => {
-    await request(app.getHttpServer())
+    prisma.banner.create.mockImplementationOnce(
+      ({ data }: { data: Partial<Banner> }) => ({ ...existingBanner, ...data }),
+    );
+
+    const response = await request(app.getHttpServer())
       .post('/banners')
       .set('Authorization', 'Bearer admin-token')
       .send({
         ...validBanner,
-        startsAt: start,
+        startsAt: '2026-11-10T06:00:00.123+06:00',
         endsAt: end,
       })
       .expect(201);
 
     expect(prisma.banner.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        startsAt: new Date(start),
+        startsAt: new Date('2026-11-10T00:00:00.123Z'),
         endsAt: new Date(end),
+      }),
+    });
+    expect(response.body).toMatchObject({
+      startsAt: '2026-11-10T00:00:00.123Z',
+      endsAt: end,
+    });
+  });
+
+  it('creates a banner with an open end via multipart', async () => {
+    await request(app.getHttpServer())
+      .post('/banners')
+      .set('Authorization', 'Bearer admin-token')
+      .field({ ...validBanner, startsAt: start, endsAt: 'null' })
+      .expect(201);
+
+    expect(prisma.banner.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        startsAt: new Date(start),
+        endsAt: null,
       }),
     });
   });
@@ -189,6 +212,10 @@ describe('Banner scheduling HTTP API', () => {
     {
       name: 'equal dates',
       dates: { startsAt: start, endsAt: start },
+    },
+    {
+      name: 'equal instants with different offsets',
+      dates: { startsAt: start, endsAt: '2026-11-09T19:00:00-05:00' },
     },
     {
       name: 'reversed dates',
@@ -214,6 +241,7 @@ describe('Banner scheduling HTTP API', () => {
       name: 'ISO week format',
       dates: { startsAt: '2026-W45' },
     },
+    { name: 'JSON string null', dates: { startsAt: 'null' } },
   ])('rejects creation with $name', async ({ dates }) => {
     await request(app.getHttpServer())
       .post('/banners')
@@ -252,6 +280,34 @@ describe('Banner scheduling HTTP API', () => {
       }),
     });
   });
+
+  it.each([end, null])(
+    'updates only the end date to %j and preserves the start date',
+    async (endsAt) => {
+      prisma.banner.update.mockImplementationOnce(
+        ({ data }: { data: Partial<Banner> }) =>
+          Promise.resolve({ ...existingBanner, endsAt: data.endsAt }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch('/banners/banner-1')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ endsAt })
+        .expect(200);
+
+      expect(prisma.banner.update).toHaveBeenCalledWith({
+        where: { id: 'banner-1' },
+        data: expect.objectContaining({
+          startsAt: undefined,
+          endsAt: endsAt && new Date(endsAt),
+        }),
+      });
+      expect(response.body).toMatchObject({
+        startsAt: existingBanner.startsAt.toISOString(),
+        endsAt,
+      });
+    },
+  );
 
   it('returns HTTP 400 when database rejects a concurrent schedule update', async () => {
     prisma.banner.update.mockRejectedValueOnce(
@@ -510,6 +566,11 @@ describe('Banner scheduling HTTP API', () => {
       name: 'ISO week format',
       dates: { startsAt: '2026-W45' },
     },
+    {
+      name: 'end earlier than the saved start',
+      dates: { endsAt: '2026-10-31T23:59:59.999Z' },
+    },
+    { name: 'JSON string null', dates: { endsAt: 'null' } },
   ])('rejects update with $name', async ({ dates }) => {
     await request(app.getHttpServer())
       .patch('/banners/banner-1')
@@ -630,6 +691,29 @@ describe('Banner scheduling HTTP API', () => {
         await rm(uploadedPath, { force: true });
       }
     }
+  });
+
+  it('clears one date via multipart without sending the other date', async () => {
+    await request(app.getHttpServer())
+      .patch('/banners/banner-1')
+      .set('Authorization', 'Bearer admin-token')
+      .field('startsAt', 'null')
+      .expect(200);
+
+    expect(prisma.banner.update).toHaveBeenCalledWith({
+      where: { id: 'banner-1' },
+      data: expect.objectContaining({ startsAt: null, endsAt: undefined }),
+    });
+  });
+
+  it('does not trim a multipart date null marker', async () => {
+    await request(app.getHttpServer())
+      .patch('/banners/banner-1')
+      .set('Authorization', 'Bearer admin-token')
+      .field('endsAt', ' null ')
+      .expect(400);
+
+    expect(prisma.banner.update).not.toHaveBeenCalled();
   });
 
   it('removes new uploaded file when database update fails', async () => {
