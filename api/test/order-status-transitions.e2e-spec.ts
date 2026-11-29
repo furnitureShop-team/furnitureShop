@@ -23,7 +23,6 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
   let orders: OrdersService;
   const productIds: string[] = [];
   const categoryIds: string[] = [];
-  const warehouseIds: string[] = [];
   const orderIds: string[] = [];
 
   beforeAll(async () => {
@@ -57,15 +56,8 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
         where: { id: { in: categoryIds } },
       });
     }
-    if (warehouseIds.length) {
-      await prisma.warehouse.deleteMany({
-        where: { id: { in: warehouseIds } },
-      });
-    }
-
     productIds.length = 0;
     categoryIds.length = 0;
-    warehouseIds.length = 0;
     orderIds.length = 0;
   });
 
@@ -104,19 +96,19 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
     return id;
   }
 
-  async function createPrimaryWarehouse() {
-    const id = randomUUID();
-    warehouseIds.push(id);
-    await prisma.warehouse.create({
-      data: {
-        id,
-        code: `T140-${randomUUID().slice(0, 8)}`,
-        name: 'Task 140 test warehouse',
-        isPrimary: true,
-        isActive: true,
-      },
+  async function getPrimaryWarehouse() {
+    const warehouse = await prisma.warehouse.findFirst({
+      where: { isPrimary: true, isActive: true },
+      select: { id: true },
     });
-    return id;
+
+    if (!warehouse) {
+      throw new Error(
+        'The test database must have an active primary warehouse',
+      );
+    }
+
+    return warehouse.id;
   }
 
   async function createUnits(
@@ -152,7 +144,7 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
 
   it('rejects DELIVERED -> CANCELED without changing stock, units, or movements', async () => {
     const productId = await createProduct({ inventoryManaged: true, stock: 2 });
-    const warehouseId = await createPrimaryWarehouse();
+    const warehouseId = await getPrimaryWarehouse();
     await createUnits(productId, warehouseId, 2);
     const order = await createOrder(productId, 1);
 
@@ -202,7 +194,7 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
 
   it('restores an old order once under concurrent cancellation requests', async () => {
     const productId = await createProduct({ stock: 3 });
-    const warehouseId = await createPrimaryWarehouse();
+    const warehouseId = await getPrimaryWarehouse();
     const order = await createOrder(productId, 2);
 
     await prisma.product.update({
@@ -267,7 +259,7 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
 
   it('rolls back the status and inventory when restoration fails', async () => {
     const productId = await createProduct({ inventoryManaged: true, stock: 2 });
-    const warehouseId = await createPrimaryWarehouse();
+    const warehouseId = await getPrimaryWarehouse();
     await createUnits(productId, warehouseId, 1);
     const order = await createOrder(productId, 1);
     await createUnits(
