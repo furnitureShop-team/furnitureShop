@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { configureStaticAssets } from '../src/common/utils/static-assets.js';
 
 describe('API (e2e)', () => {
   let app: INestApplication | undefined;
@@ -18,6 +19,8 @@ describe('API (e2e)', () => {
     const nestApp =
       moduleFixture.createNestApplication<NestExpressApplication>();
     nestApp.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
+
+    configureStaticAssets(nestApp);
 
     configureApp(nestApp);
 
@@ -64,6 +67,31 @@ describe('API (e2e)', () => {
     expect(response.body.message).toContain(
       'property invalidField should not exist',
     );
+  });
+
+  describe('Static demo files (Task-127 [T-02, B-08])', () => {
+    it('serves an existing demo file with the correct content type', async () => {
+      const response = await request(app!.getHttpServer())
+        .get('/static/demo/sofa.webp')
+        .expect(200)
+        .expect('Content-Type', /image\/webp/);
+
+      expect(response.body.length).toBeGreaterThan(0);
+    });
+
+    it('returns the standard 404 response for a missing demo file', async () => {
+      const path = '/static/demo/task-127-missing-file.webp';
+
+      const response = await request(app!.getHttpServer())
+        .get(path)
+        .expect(404);
+
+      expect(response.body).toMatchObject({
+        statusCode: 404,
+        path,
+        timestamp: expect.any(String),
+      });
+    });
   });
 
   describe('Product mutations authorization (Task-081 [S-06])', () => {

@@ -31,12 +31,15 @@ export class CreateCategoryDto {
   @IsOptional()
   @Transform(trimString)
   @IsString({ message: 'Category image must be a string' })
+  @IsNotEmpty({
+    message: 'Category image must not be blank',
+  })
   @MaxLength(2048, {
     message: 'Category image must not exceed 2048 characters',
   })
   image?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(trimString)
   @IsEnum(CategorySegment, {
     message: 'Category segment must be HOME, OFFICE or COMMON',

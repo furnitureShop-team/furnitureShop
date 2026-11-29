@@ -75,12 +75,10 @@ describe('admin user role assignment', () => {
       totalPages: 0,
     });
 
-    vi.mocked(updateAdminUserRole).mockImplementation(
-      async (_id, role) => ({
-        ...warehouseUser,
-        role,
-      }),
-    );
+    vi.mocked(updateAdminUserRole).mockImplementation(async (_id, role) => ({
+      ...warehouseUser,
+      role,
+    }));
   });
 
   it('shows an existing WAREHOUSE role as selected', async () => {

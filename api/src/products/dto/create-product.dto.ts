@@ -97,15 +97,15 @@ export class CreateProductDto {
   @IsObject({ message: 'Characteristics must be an object' })
   characteristics?: Prisma.InputJsonObject;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean({ message: 'isNew must be a boolean' })
   isNew?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean({ message: 'isHit must be a boolean' })
   isHit?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean({ message: 'isSale must be a boolean' })
   isSale?: boolean;
 

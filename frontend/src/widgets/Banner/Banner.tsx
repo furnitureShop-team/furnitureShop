@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { Banner as BannerData } from '@/types/banner';
 import Countdown from '@/widgets/Banner/Countdown';
-import Image from 'next/image';
 
 interface BannerProps {
   banners: BannerData[];
@@ -59,15 +59,15 @@ export default function Banner({ banners }: BannerProps) {
 
                 <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/75 via-black/35 to-transparent" />
 
-                <div className="max-w-3xl px-6 py-12 sm:px-12 lg:px-16">
-                  <h2 className="text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+                <div className="w-full max-w-3xl px-5 pb-16 pt-16 sm:px-16 sm:py-12">
+                  <h2 className="break-words text-2xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
                     {banner.title}
                   </h2>
 
                   <Countdown endsAt={banner.endsAt} />
 
                   {banner.link && (
-                    <span className="mt-6 inline-flex rounded-full bg-brand px-6 py-3 font-semibold text-charcoal transition hover:bg-brand-hover">
+                    <span className="mt-5 inline-flex rounded-full bg-brand px-5 py-3 text-sm font-semibold text-charcoal transition hover:bg-brand-hover sm:mt-6 sm:px-6 sm:text-base">
                       {t('viewPromo')}
                       <span className="ml-2" aria-hidden="true">
                         →
@@ -111,21 +111,47 @@ export default function Banner({ banners }: BannerProps) {
               type="button"
               onClick={() => goTo(activeIndex - 1)}
               aria-label={t('prevBanner')}
-              className="absolute left-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-2xl text-white transition hover:bg-black/75 sm:left-5 sm:size-12"
+              className="absolute left-3 top-3 flex size-10 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/75 md:top-1/2 md:-translate-y-1/2 sm:left-5 sm:size-12"
             >
-              ‹
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="m14 18-6-6 6-6"
+                />
+              </svg>
             </button>
 
             <button
               type="button"
               onClick={() => goTo(activeIndex + 1)}
               aria-label={t('nextBanner')}
-              className="absolute right-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-2xl text-white transition hover:bg-black/75 sm:right-5 sm:size-12"
+              className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/75 md:top-1/2 md:-translate-y-1/2 sm:right-5 sm:size-12"
             >
-              ›
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="m10 18 6-6-6-6"
+                />
+              </svg>
             </button>
 
-            <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2">
+            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 sm:bottom-5">
               {banners.map((banner, index) => (
                 <button
                   key={banner.id}

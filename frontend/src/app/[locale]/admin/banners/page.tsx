@@ -1,5 +1,7 @@
 'use client';
 
+import { AdminIconButton } from '@/components/AdminIconAction';
+
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
   type AdminBanner,
@@ -41,8 +43,9 @@ export default function AdminBannersPage() {
   const [isActive, setIsActive] = useState(true);
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
-  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [editingBanner, setEditingBanner] = useState<AdminBanner | null>(null);
   const [updatingBannerId, setUpdatingBannerId] = useState<string | null>(null);
+  const editingBannerId = editingBanner?.id ?? null;
 
   const accessT = useTranslations('CatalogAccess');
   const t = useTranslations('AdminBanners');
@@ -92,7 +95,7 @@ export default function AdminBannersPage() {
   };
 
   const resetForm = () => {
-    setEditingBannerId(null);
+    setEditingBanner(null);
     setTitle('');
     setImage('');
     clearSelectedImage();
@@ -107,7 +110,7 @@ export default function AdminBannersPage() {
   };
 
   const handleEdit = (banner: AdminBanner) => {
-    setEditingBannerId(banner.id);
+    setEditingBanner(banner);
     setTitle(banner.title);
     setImage(banner.image);
     clearSelectedImage();
@@ -184,8 +187,6 @@ export default function AdminBannersPage() {
 
       const payload = {
         title,
-        alt: alt || undefined,
-        link: link || undefined,
         isActive,
         sortOrder,
 
@@ -195,13 +196,34 @@ export default function AdminBannersPage() {
       };
 
       const wasEditing = editingBannerId !== null;
+      const trimmedAlt = alt.trim();
+      const trimmedLink = link.trim();
 
-      if (editingBannerId) {
-        await updateAdminBanner(editingBannerId, payload, imageFile);
+      if (editingBanner) {
+        await updateAdminBanner(
+          editingBanner.id,
+          {
+            ...payload,
+            ...(alt !== (editingBanner.alt ?? '')
+              ? { alt: trimmedAlt || null }
+              : {}),
+            ...(link !== (editingBanner.link ?? '')
+              ? { link: trimmedLink || null }
+              : {}),
+          },
+          imageFile,
+        );
       } else {
         if (!imageFile) return;
 
-        await createAdminBanner(payload, imageFile);
+        await createAdminBanner(
+          {
+            ...payload,
+            ...(trimmedAlt ? { alt: trimmedAlt } : {}),
+            ...(trimmedLink ? { link: trimmedLink } : {}),
+          },
+          imageFile,
+        );
       }
 
       const updatedBanners = await getAdminBanners();
@@ -387,9 +409,7 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-700 file:mr-4 file:rounded-lg file:border-0 file:bg-gray-100 file:px-4 file:py-2"
             />
 
-            <p className="mt-2 text-xs text-gray-500">
-              {t('imageHelp')}
-            </p>
+            <p className="mt-2 text-xs text-gray-500">{t('imageHelp')}</p>
 
             {imageFile && imagePreviewUrl && (
               <div className="mt-4 rounded-xl border border-gray-200 p-4">
@@ -493,9 +513,7 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
 
-            <p className="mt-1 text-xs text-gray-500">
-              {t('startDateHelp')}
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t('startDateHelp')}</p>
           </div>
 
           <div>
@@ -517,9 +535,7 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
 
-            <p className="mt-1 text-xs text-gray-500">
-              {t('endDateHelp')}
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t('endDateHelp')}</p>
           </div>
 
           <div>
@@ -665,14 +681,12 @@ export default function AdminBannersPage() {
                     </td>
 
                     <td className="px-4 py-4">
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
+                      <div className="flex items-center gap-2">
+                        <AdminIconButton
+                          action="edit"
+                          label={t('edit')}
                           onClick={() => handleEdit(banner)}
-                          className="text-sm font-medium text-blue-600 hover:text-blue-800"
-                        >
-                          {t('edit')}
-                        </button>
+                        />
 
                         <button
                           type="button"
@@ -687,13 +701,11 @@ export default function AdminBannersPage() {
                               : t('enable')}
                         </button>
 
-                        <button
-                          type="button"
+                        <AdminIconButton
+                          action="delete"
+                          label={t('delete')}
                           onClick={() => void handleDelete(banner)}
-                          className="text-sm font-medium text-red-600 hover:text-red-800"
-                        >
-                          {t('delete')}
-                        </button>
+                        />
                       </div>
                     </td>
                   </tr>

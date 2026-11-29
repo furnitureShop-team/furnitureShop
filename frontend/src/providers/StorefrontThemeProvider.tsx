@@ -41,11 +41,7 @@ function applyTheme(theme: StorefrontTheme) {
   document.documentElement.dataset.storefrontTheme = theme;
 }
 
-export function StorefrontThemeProvider({
-                                          children,
-                                        }: {
-  children: ReactNode;
-}) {
+export function StorefrontThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<StorefrontTheme>('light');
 
   useEffect(() => {
@@ -65,10 +61,7 @@ export function StorefrontThemeProvider({
     };
 
     const handleStorageChange = (event: StorageEvent) => {
-      if (
-        event.key === STOREFRONT_THEME_STORAGE_KEY ||
-        event.key === null
-      ) {
+      if (event.key === STOREFRONT_THEME_STORAGE_KEY || event.key === null) {
         syncFromPreference();
       }
     };
