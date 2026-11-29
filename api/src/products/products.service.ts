@@ -27,61 +27,60 @@ export class ProductsService {
     const limit = filters.limit ?? 25;
     const skip = (page - 1) * limit;
 
-    return this.prisma.$transaction(
-      async (tx) => {
-        let categoryId = filters.categoryId;
+    let categoryId = filters.categoryId;
 
-        if (filters.categorySlug) {
-          const category = await tx.category.findUnique({
-            where: { slug: filters.categorySlug },
-            select: { id: true },
-          });
+    if (filters.categorySlug) {
+      const category = await this.prisma.category.findUnique({
+        where: { slug: filters.categorySlug },
+        select: { id: true },
+      });
 
-          if (!category) {
-            return {
-              data: [],
-              total: 0,
-              page,
-              limit,
-              totalPages: 0,
-            };
-          }
-
-          categoryId = category.id;
-        }
-
-        const where: Prisma.ProductWhereInput = {
-          isActive: true,
-          ...(filters.sale !== undefined && { isSale: filters.sale }),
-          ...(filters.new !== undefined && { isNew: filters.new }),
-          ...(filters.hit !== undefined && { isHit: filters.hit }),
-          ...(categoryId && {
-            OR: [{ categoryId }, { category: { parentId: categoryId } }],
-          }),
+      if (!category) {
+        return {
+          data: [],
+          total: 0,
+          page,
+          limit,
+          totalPages: 0,
         };
+      }
 
-        const data = await tx.product.findMany({
+      categoryId = category.id;
+    }
+
+    const where: Prisma.ProductWhereInput = {
+      isActive: true,
+      ...(filters.sale !== undefined && { isSale: filters.sale }),
+      ...(filters.new !== undefined && { isNew: filters.new }),
+      ...(filters.hit !== undefined && { isHit: filters.hit }),
+      ...(categoryId && {
+        OR: [{ categoryId }, { category: { parentId: categoryId } }],
+      }),
+    };
+
+    const [data, total] = await this.prisma.$transaction(
+      [
+        this.prisma.product.findMany({
           where,
           skip,
           take: limit,
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           select: publicProductSelect,
-        });
-
-        const total = await tx.product.count({ where });
-
-        return {
-          data,
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-        };
-      },
+        }),
+        this.prisma.product.count({ where }),
+      ],
       {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
       },
     );
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(idOrSlug: string) {
