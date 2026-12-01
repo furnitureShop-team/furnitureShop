@@ -1,10 +1,40 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import Image from 'next/image';
+import type { StoreContactType } from '@/lib/contactsApi';
+import { useStoreContacts } from '@/providers/StoreContactsProvider';
+import { SocialLinks } from '@/components/SocialLinks';
 
 export const Footer = () => {
   const t = useTranslations('Footer');
   const tNav = useTranslations('Nav');
+  const tContacts = useTranslations('Contacts');
+  const { data } = useStoreContacts();
+
+  const getContactLabel = (type: StoreContactType) => {
+    switch (type) {
+      case 'PHONE':
+        return tContacts('phoneLabel');
+      case 'EMAIL':
+        return tContacts('emailLabel');
+      case 'ADDRESS':
+        return tContacts('addressLabel');
+      case 'BUSINESS_HOURS':
+        return tContacts('hoursLabel');
+    }
+  };
+
+  const getContactHref = (type: StoreContactType, value: string) => {
+    if (type === 'PHONE') {
+      return `tel:${value.replace(/[^\d+]/gu, '')}`;
+    }
+
+    if (type === 'EMAIL') {
+      return `mailto:${value}`;
+    }
+
+    return null;
+  };
 
   return (
     <footer
@@ -85,9 +115,33 @@ export const Footer = () => {
           <h4 className="mb-4 text-sm font-semibold text-brand">
             {t('contactsTitle')}
           </h4>
-          <div className="space-y-2 text-sm">
-            <p className="font-medium text-white">+996 (555) 12-34-56</p>
-            <p className="break-words">info@baha-furniture.kg</p>
+
+          <div className="space-y-3 text-sm">
+            {data.contacts.map((contact) => {
+              const href = getContactHref(contact.type, contact.value);
+
+              return (
+                <div key={contact.id}>
+                  <p className="text-xs text-gray-500">
+                    {getContactLabel(contact.type)}
+                  </p>
+                  {href ? (
+                    <a
+                      href={href}
+                      className="break-words font-medium text-white hover:underline"
+                    >
+                      {contact.value}
+                    </a>
+                  ) : (
+                    <p className="break-words font-medium text-white">
+                      {contact.value}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+
+            <SocialLinks links={data.socialLinks} />
           </div>
         </div>
       </div>

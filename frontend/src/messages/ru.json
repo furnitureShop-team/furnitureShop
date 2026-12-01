@@ -592,7 +592,8 @@
       "orders": "Заказы",
       "users": "Пользователи",
       "banners": "Баннеры",
-      "analytics": "Аналитика"
+      "analytics": "Аналитика",
+      "contacts": "Контакты"
     },
     "roles": {
       "USER": "Покупатель",
@@ -801,5 +802,44 @@
     "noStartDate": "Без ограничения начала",
     "noEndDate": "Без срока окончания",
     "scheduleDateUnavailable": "Дата недоступна"
+  },
+  "AdminContacts": {
+    "title": "Контакты магазина",
+    "description": "Управляйте контактной информацией и ссылками на социальные сети.",
+    "loading": "Загрузка контактов...",
+    "loadError": "Не удалось загрузить контакты.",
+    "saveSuccess": "Данные сохранены.",
+    "saveError": "Не удалось сохранить данные.",
+    "invalidUrl": "Введите корректную ссылку с протоколом HTTP или HTTPS.",
+    "deleteConfirm": "Удалить эту запись?",
+    "deleteSuccess": "Запись удалена.",
+    "deleteError": "Не удалось удалить запись.",
+    "editContact": "Редактировать контакт",
+    "addContact": "Добавить контакт",
+    "type": "Тип",
+    "value": "Значение",
+    "sortOrder": "Порядок отображения",
+    "saving": "Сохранение...",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "emptyContacts": "Контакты ещё не добавлены.",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "editSocialLink": "Редактировать ссылку на соцсеть",
+    "addSocialLink": "Добавить ссылку на соцсеть",
+    "platform": "Социальная сеть",
+    "url": "Ссылка",
+    "emptySocialLinks": "Ссылки на соцсети ещё не добавлены.",
+    "types": {
+      "PHONE": "Телефон",
+      "EMAIL": "Электронная почта",
+      "ADDRESS": "Адрес шоурума",
+      "BUSINESS_HOURS": "Часы работы"
+    },
+    "platforms": {
+      "INSTAGRAM": "Instagram",
+      "WHATSAPP": "WhatsApp",
+      "TELEGRAM": "Telegram"
+    }
   }
 }

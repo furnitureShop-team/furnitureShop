@@ -592,7 +592,8 @@
       "orders": "Orders",
       "users": "Users",
       "banners": "Banners",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "contacts": "Contacts"
     },
     "roles": {
       "USER": "Customer",
@@ -801,5 +802,44 @@
     "noStartDate": "No start limit",
     "noEndDate": "No expiration",
     "scheduleDateUnavailable": "Date unavailable"
+  },
+  "AdminContacts": {
+    "title": "Store contacts",
+    "description": "Manage contact information and social media links.",
+    "loading": "Loading contacts...",
+    "loadError": "Failed to load contacts.",
+    "saveSuccess": "Data saved.",
+    "saveError": "Failed to save data.",
+    "invalidUrl": "Enter a valid HTTP or HTTPS link.",
+    "deleteConfirm": "Delete this entry?",
+    "deleteSuccess": "Entry deleted.",
+    "deleteError": "Failed to delete entry.",
+    "editContact": "Edit contact",
+    "addContact": "Add contact",
+    "type": "Type",
+    "value": "Value",
+    "sortOrder": "Display order",
+    "saving": "Saving...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "emptyContacts": "No contacts have been added yet.",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editSocialLink": "Edit social media link",
+    "addSocialLink": "Add social media link",
+    "platform": "Social network",
+    "url": "Link",
+    "emptySocialLinks": "No social media links have been added yet.",
+    "types": {
+      "PHONE": "Phone",
+      "EMAIL": "Email",
+      "ADDRESS": "Showroom address",
+      "BUSINESS_HOURS": "Business hours"
+    },
+    "platforms": {
+      "INSTAGRAM": "Instagram",
+      "WHATSAPP": "WhatsApp",
+      "TELEGRAM": "Telegram"
+    }
   }
 }
