@@ -138,6 +138,7 @@
     "validationError": "Please provide your name and phone number",
     "addressRequired": "Enter a delivery address for courier delivery.",
     "submitError": "Failed to place order. Please try again or contact support.",
+    "mergeError": "We couldn't merge your carts. Please try again.",
     "nameRequired": "Enter your name.",
     "phoneRequired": "Enter your phone number."
   },
@@ -435,7 +436,6 @@
     "category": "Category",
     "price": "Price",
     "stock": "Stock",
-    "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it",
     "labels": "Labels",
     "actions": "Actions",
     "delete": "Delete",
@@ -470,7 +470,8 @@
     "slug": "Slug",
     "newLabel": "New",
     "hitLabel": "Bestseller",
-    "saleLabel": "Sale"
+    "saleLabel": "Sale",
+    "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it"
   },
   "AdminProductImages": {
     "title": "Product images",
@@ -531,6 +532,14 @@
       "registerLink": "Register",
       "forgotPasswordLink": "Forgot password?"
     },
+    "validation": {
+      "email": "Enter a valid email",
+      "usernameMin": "Minimum 3 characters",
+      "usernameMax": "Maximum 64 characters",
+      "passwordMin": "Minimum 8 characters",
+      "passwordMismatch": "Passwords do not match",
+      "required": "Required field"
+    },
     "forgotPassword": {
       "title": "Reset your password",
       "description": "Enter your account email. We’ll send an eight-digit code and a secure reset link if an account exists.",
@@ -567,14 +576,6 @@
       "locked": "Too many incorrect codes. Password recovery is locked for one hour.",
       "requestNewLink": "Request a new code or link",
       "backToLogin": "Back to login"
-    },
-    "validation": {
-      "email": "Enter a valid email",
-      "usernameMin": "Minimum 3 characters",
-      "usernameMax": "Maximum 64 characters",
-      "passwordMin": "Minimum 8 characters",
-      "passwordMismatch": "Passwords do not match",
-      "required": "Required field"
     }
   },
   "AdminNavigation": {
