@@ -14,6 +14,7 @@ export default defineConfig({
       'test/admin-header-locale.test.tsx',
       'test/admin-icon-action.test.tsx',
       'test/admin-user-role.test.tsx',
+      'test/storefront-banner.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
       'test/storefront-header.test.tsx',
