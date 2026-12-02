@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -25,5 +26,6 @@ export class CreateStoreContactDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   sortOrder?: number;
 }

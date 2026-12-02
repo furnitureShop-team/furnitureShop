@@ -131,6 +131,11 @@ export default function AdminContactsPage() {
 
     const normalizedUrl = url.trim();
 
+    if (!/^https?:\/\//iu.test(normalizedUrl)) {
+      setError(t('invalidUrl'));
+      return;
+    }
+
     try {
       const parsedUrl = new URL(normalizedUrl);
 
@@ -326,6 +331,7 @@ export default function AdminContactsPage() {
               id="contact-sort-order"
               type="number"
               min="0"
+              max="2147483647"
               step="1"
               value={sortOrder}
               onChange={(event) => setSortOrder(event.target.value)}

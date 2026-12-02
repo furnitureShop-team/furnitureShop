@@ -5,6 +5,10 @@ function isHttpUrl(value: unknown): boolean {
     return false;
   }
 
+  if (!/^https?:\/\//iu.test(value)) {
+    return false;
+  }
+
   try {
     const url = new URL(value);
 
