@@ -468,7 +468,7 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 | `PATCH /products/:id` | ID товара и частичное тело товара. | `200`, изменённая запись. `400` при неверном теле или изменении `stock` у товара с `inventoryManaged: true`. `404` при неизвестном товаре или категории, `409` при занятом slug. |
 | `DELETE /products/:id` | ID товара. | `204`, устанавливает `isActive: false`. Повторная деактивация также даёт `204`. `404` при неизвестном ID. |
 | `PATCH /products/:id/restore` | ID товара. | `200`, административный объект активного товара. Повторное восстановление возвращает текущий объект. `404` при неизвестном ID. |
-| `POST /products/:id/images` | ID товара и обязательный файл `image` в `multipart/form-data`. | `201`, запись `ProductImage` типа `IMAGE`. `400` при отсутствии файла или неподдерживаемом MIME, `413` при размере от 5 МиБ, `404` при неизвестном товаре. |
+| `POST /products/:id/images` | ID товара и обязательный файл `image` в `multipart/form-data`. | `201`, запись `ProductImage` типа `IMAGE`. `400` при отсутствии файла или недопустимом содержимом изображения, `413` при размере от 5 МиБ, `404` при неизвестном товаре. |
 | `PATCH /products/:id/images/:imageId` | ID товара и медиа. Тело `{alt?, isMain?, sortOrder?}`. | `200`, обновлённая запись `ProductImage`. `400` при неверном теле, `404`, если медиа не найдено у этого товара. |
 | `DELETE /products/:id/images/:imageId` | ID товара и медиа. | `204`, удаляет запись и пытается удалить связанный локальный файл. `404`, если медиа не найдено у этого товара. |
 
@@ -488,9 +488,10 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 #### Загрузка изображений
 
 Для товаров и баннеров размер каждого файла должен быть строго меньше 5 МиБ.
-Размер ровно 5 МиБ или больше даёт `413`. Проверка формата ограничена MIME,
-заявленным для файла в `multipart/form-data`. Сигнатура содержимого остаётся
-непроверенной. Разрешены `image/jpeg`, `image/png`, `image/webp` и `image/avif`.
+Размер ровно 5 МиБ или больше даёт `413`. Формат определяется по содержимому:
+изображение полностью декодируется и перекодируется перед сохранением.
+Поддерживаются JPEG, PNG, WebP и AVIF. Заявленные MIME и исходное имя файла
+не определяют расширение. Недопустимое или повреждённое содержимое даёт `400`.
 
 Первое изображение товара становится главным, `sortOrder` при загрузке равен
 текущему максимуму плюс `1` или `0` для первого медиа. В PATCH `alt` — строка
@@ -822,13 +823,14 @@ curl -H 'Authorization: Bearer <accessToken>' \
 
 | Метод и путь | Тело | Успех и ошибки |
 | --- | --- | --- |
-| `POST /banners` | JSON или `multipart/form-data`. Обязательны `title` и один источник изображения (URL или файл в поле `image`). | `201`. Ошибка валидации DTO, неверное расписание, отсутствие изображения, два источника или неподдерживаемый MIME дают `400`. Размер файла от 5 МиБ даёт `413`. |
+| `POST /banners` | JSON или `multipart/form-data`. Обязательны `title` и один источник изображения (URL или файл в поле `image`). | `201`. Ошибка валидации DTO, неверное расписание, отсутствие изображения, два источника или неподдерживаемое или повреждённое содержимое изображения дают `400`. Размер файла от 5 МиБ даёт `413`. |
 | `PATCH /banners/:id` | ID и частичное тело JSON или `multipart/form-data`. Изображение можно заменить одним из способов создания. | `200`. `400` при отклонении запроса DTO или сервисом, в том числе при неверном расписании или `image: null`. `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
-| `POST /banners/:id/image` | ID и обязательный файл `image` в `multipart/form-data`. | `201`. `400` при отсутствии файла или неподдерживаемом MIME, `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
+| `POST /banners/:id/image` | ID и обязательный файл `image` в `multipart/form-data`. | `201`. `400` при отсутствии файла или недопустимом содержимом изображения, `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
 | `DELETE /banners/:id` | ID баннера, без тела. | `204`. Неизвестный ID даёт `404`. |
 
 `title` — непустая строка до 255 символов. `image` в текстовом поле — публичный
-HTTPS URL до 2048 символов. Для файла действуют [общие правила загрузки](#загрузка-изображений).
+HTTP(S) URL до 2048 символов на `PUBLIC_API_URL` с разрешённым статическим
+путём. Неизменённые старые HTTPS URL сохраняются при редактировании. Для файла действуют [общие правила загрузки](#загрузка-изображений).
 Необязательный `alt` — непустая строка до 255 символов. `link` — публичный HTTPS
 URL или безопасный внутренний путь от корня с одним начальным `/`, до 2048 символов.
 `isActive` — boolean (дефолт `false`, multipart принимает `true` и `false`
@@ -1018,3 +1020,43 @@ Credentials включены. Значение `*` не поддерживает
 Локально остановите API сочетанием Ctrl+C.
 
 Принудительное завершение процесса не гарантирует выполнение shutdown hooks.
+
+## Image uploads (Task-171)
+
+Product image uploads and all three banner upload routes validate actual
+image content. Supported formats are JPEG, PNG, WebP and AVIF.
+
+Images are decoded and re-encoded before storage. Client-provided filenames
+and MIME types do not determine the stored extension. Files use server-generated
+UUID names. The input and processed output limits are 5 MiB; images exceeding
+25 million pixels and animated images are rejected. Invalid content returns
+HTTP 400; oversized uploads return HTTP 413.
+
+Failed persistence rolls back the newly stored file. Banner cleanup only
+removes unreferenced UUID files inside `public/uploads/banners`. References
+using query strings, fragments or encoded filenames are also taken into account.
+Demo images and files outside the managed banner directory are preserved.
+
+New banner image URLs must use `PUBLIC_API_URL` and either
+`/static/demo/<filename>` or `/static/uploads/banners/<filename>` with a supported
+image extension. Credentials, query strings and fragments are not accepted.
+
+Existing banner image URLs remain unchanged when editing other fields.
+Resubmitting the same legacy HTTPS image URL is supported. Replacing an image
+applies the new URL policy. Legacy external HTTPS banner images retain the
+storefront rendering fallback. Scheduling behavior is unchanged.
+
+Before deployment, inspect stored banner URLs in the target database. Keep
+legacy URLs unchanged or replace images through the validated upload endpoint.
+Do not use the demo seed as a production migration. Development seed banners
+under `/static/demo/` remain supported.
+
+Helmet runs before static delivery. Image responses include
+`X-Content-Type-Options: nosniff`, Content-Security-Policy and
+`Cross-Origin-Resource-Policy: cross-origin` so storefronts on other origins
+can display images.
+
+Set the same `PUBLIC_API_URL` in the API and frontend environments. Frontend
+`API_URL_SERVER` can remain an internal API origin; `PUBLIC_API_URL` is the public
+asset origin. Ensure the public origin actually serves `/static/` and is
+reachable from both Next.js and the browser.

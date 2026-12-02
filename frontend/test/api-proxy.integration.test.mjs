@@ -5,6 +5,7 @@ import { createServer, request as httpRequest } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { readFile } from 'node:fs/promises';
 
 const frontendDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -73,9 +74,26 @@ function createTestIngress(nextPort, secret) {
 }
 
 test(
-  'forwards the trusted ingress client IP through the /api rewrite',
+  'preserves trusted API proxying and optimizes images from the public origin',
   { timeout: 90_000 },
   async (t) => {
+    const imageBytes = await readFile(
+      new URL('../public/baha_logo_dark.png', import.meta.url),
+    );
+    const assetRequests = [];
+    const assetServer = createServer((incoming, response) => {
+      assetRequests.push(incoming.url);
+      if (incoming.url !== '/static/demo/banner.png') {
+        response.writeHead(404).end();
+        return;
+      }
+      response.setHeader('content-type', 'image/png');
+      response.end(imageBytes);
+    });
+    assetServer.listen(0, '127.0.0.1');
+    await once(assetServer, 'listening');
+    const assetOrigin = `http://127.0.0.1:${assetServer.address().port}`;
+
     const receivedForwardedFor = [];
     const receivedPaths = [];
     const apiServer = createServer((request, response) => {
@@ -106,6 +124,7 @@ test(
         env: {
           ...process.env,
           API_URL_SERVER: `http://127.0.0.1:${apiPort}`,
+          PUBLIC_API_URL: assetOrigin,
           INGRESS_SHARED_SECRET: ingressSecret,
           NEXT_TELEMETRY_DISABLED: '1',
         },
@@ -130,6 +149,7 @@ test(
       nextProcess.kill('SIGTERM');
       await Promise.race([once(nextProcess, 'exit'), delay(5_000)]);
       await new Promise((resolve) => apiServer.close(resolve));
+      await new Promise((resolve) => assetServer.close(resolve));
     });
 
     const nextUrl = `http://127.0.0.1:${nextPort}`;
@@ -137,6 +157,29 @@ test(
     await waitForNext(`${nextUrl}/ru/about`, nextProcess, () =>
       nextLogs.join(''),
     );
+
+    const publicImage = await fetch(
+      `${nextUrl}/_next/image?${new URLSearchParams({
+        url: `${assetOrigin}/static/demo/banner.png`,
+        w: '64',
+        q: '75',
+      })}`,
+      { headers: { Accept: 'image/webp' } },
+    );
+    assert.equal(publicImage.status, 200, await publicImage.clone().text());
+    assert.match(publicImage.headers.get('content-type'), /^image\//);
+    assert.ok((await publicImage.arrayBuffer()).byteLength > 0);
+    assert.deepEqual(assetRequests, ['/static/demo/banner.png']);
+
+    const internalImage = await fetch(
+      `${nextUrl}/_next/image?${new URLSearchParams({
+        url: `http://127.0.0.1:${apiPort}/static/demo/banner.png`,
+        w: '64',
+        q: '75',
+      })}`,
+    );
+    assert.equal(internalImage.status, 400);
+    assert.deepEqual(receivedPaths, []);
 
     for (const locale of ['ru', 'ky', 'en']) {
       const warehouseResponse = await fetch(

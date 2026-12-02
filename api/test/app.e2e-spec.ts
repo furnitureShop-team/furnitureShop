@@ -8,6 +8,9 @@ import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { configureStaticAssets } from '../src/common/utils/static-assets.js';
 import { randomUUID } from 'node:crypto';
+import helmet from 'helmet';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { resolvePublicAssetPath } from '../src/common/utils/public-assets.js';
 
 describe('API (e2e)', () => {
   let app: INestApplication | undefined;
@@ -20,6 +23,14 @@ describe('API (e2e)', () => {
     const nestApp =
       moduleFixture.createNestApplication<NestExpressApplication>();
     nestApp.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
+
+    nestApp.use(
+      helmet({
+        crossOriginResourcePolicy: {
+          policy: 'cross-origin',
+        },
+      }),
+    );
 
     configureStaticAssets(nestApp);
 
@@ -116,13 +127,43 @@ describe('API (e2e)', () => {
   });
 
   describe('Static demo files (Task-127 [T-02, B-08])', () => {
+    it('serves uploaded images with security headers for cross-origin storefronts', async () => {
+      const filename = `${randomUUID()}.webp`;
+      const filePath = resolvePublicAssetPath('uploads', 'banners', filename);
+      await mkdir(resolvePublicAssetPath('uploads', 'banners'), {
+        recursive: true,
+      });
+      const bytes = await readFile(
+        resolvePublicAssetPath('demo', 'banner.webp'),
+      );
+
+      try {
+        await writeFile(filePath, bytes, { flag: 'wx' });
+        const response = await request(app!.getHttpServer())
+          .get(`/static/uploads/banners/${filename}`)
+          .set('Origin', 'https://storefront.example.test')
+          .expect(200)
+          .expect('Content-Type', /image\/webp/)
+          .expect('X-Content-Type-Options', 'nosniff')
+          .expect('Cross-Origin-Resource-Policy', 'cross-origin');
+
+        expect(response.headers['content-security-policy']).toBeTruthy();
+        expect(response.body).toEqual(bytes);
+      } finally {
+        await rm(filePath, { force: true });
+      }
+    });
+
     it('serves an existing demo file with the correct content type', async () => {
       const response = await request(app!.getHttpServer())
         .get('/static/demo/sofa.webp')
         .expect(200)
-        .expect('Content-Type', /image\/webp/);
+        .expect('Content-Type', /image\/webp/)
+        .expect('X-Content-Type-Options', 'nosniff')
+        .expect('Cross-Origin-Resource-Policy', 'cross-origin');
 
       expect(response.body.length).toBeGreaterThan(0);
+      expect(response.headers['content-security-policy']).toBeTruthy();
     });
 
     it('returns the standard 404 response for a missing demo file', async () => {

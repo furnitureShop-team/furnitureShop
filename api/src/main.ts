@@ -42,8 +42,6 @@ async function bootstrap() {
   const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
   app.set('trust proxy', trustProxy);
 
-  configureStaticAssets(app);
-
   app.use(
     helmet({
       crossOriginResourcePolicy: {
@@ -51,6 +49,8 @@ async function bootstrap() {
       },
     }),
   );
+
+  configureStaticAssets(app);
 
   app.enableCors({
     origin: corsOrigins,

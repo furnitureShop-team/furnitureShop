@@ -33,8 +33,12 @@
   пути и завершающего `/`.
 - `src/lib/serverApi.ts` обращается к backend напрямую. Браузерный клиент
   использует относительный `/api`, а rewrite Next.js передаёт запрос на
-  `API_URL_SERVER`, снимая префикс. `remotePatterns` для Next Image разрешает
-  `/static/**` на том же протоколе, хосте и порту, а также `https://images.unsplash.com`.
+  `API_URL_SERVER`, снимая префикс.
+- `PUBLIC_API_URL` — публичный HTTP(S) origin изображений, совпадающий со значением
+  в API. Если переменная пуста или отсутствует, используется `API_URL_SERVER`.
+  `remotePatterns` разрешает `/static/**` на публичном origin и
+  `https://images.unsplash.com`. Внутренний адрес API отдельно не разрешается,
+  если публичный origin отличается.
 - `INGRESS_SHARED_SECRET` — приватное значение для проверки входящих `/api`
   запросов. В development его можно оставить пустым. При заданном значении
   dev-прокси требует совпадающий заголовок, иначе возвращает `404`.
@@ -61,13 +65,13 @@
 
 ## Production-запуск
 
-1. Выполните `npm ci`. Задайте `API_URL_SERVER` и выполните `npm run build`.
+1. Выполните `npm ci`. Задайте `API_URL_SERVER`, `PUBLIC_API_URL` и выполните `npm run build`.
    API должен быть доступен сборщику для запросов при предрендеринге. Сборке
    также нужен доступ к Google Fonts для получения Inter.
-2. Запустите `npm run start` с тем же `API_URL_SERVER` и заданным
+2. Запустите `npm run start` с теми же `API_URL_SERVER`, `PUBLIC_API_URL` и заданным
    `INGRESS_SHARED_SECRET`. Серверные запросы читают адрес при загрузке модуля
    в запущенном процессе. Rewrite записывается при сборке, настройки изображений
-   используются при сборке и при работе оптимизатора. При смене `API_URL_SERVER`
+   используются при сборке и при работе оптимизатора. При смене `API_URL_SERVER` или `PUBLIC_API_URL`
    выполните повторную production-сборку и запустите её с новым значением.
 3. Пропускайте браузерные запросы через доверенный HTTPS ingress. На входе
    обязательно удаляйте клиентские `X-Forwarded-*` (включая `X-Forwarded-Host`,
@@ -89,7 +93,7 @@ backend — необходимыми сервисами и доверенным�
 
 В production Next Image блокирует загрузку с локальных и приватных IP, даже
 если URL совпадает с `remotePatterns`. Чтобы оптимизировать изображения backend,
-Next.js должен видеть у origin `API_URL_SERVER` публичные IP-адреса и иметь
+Next.js должен видеть у origin `PUBLIC_API_URL` публичные IP-адреса и иметь
 доступ к `/static/**` на этом origin. URL медиа, в том числе из
 `PUBLIC_API_URL` и `DEMO_ASSET_BASE_URL`, должны совпадать с этим протоколом,
 хостом и портом. Доверенный ingress должен обеспечить доступность API и статики
@@ -99,10 +103,10 @@ Next.js должен видеть у origin `API_URL_SERVER` публичные 
 Главная страница приводит абсолютные HTTP(S) URL баннеров к каноническому виду
 с сохранением query-параметров. Локальные пути и URL, совпадающие с
 `images.remotePatterns`, используют оптимизацию Next.js. Остальные допустимые
-URL браузер загружает напрямую. Если origin загруженного баннера из `PUBLIC_API_URL`
-отличается от `API_URL_SERVER` и URL не совпадает с другим разрешённым шаблоном,
-баннер также загружается напрямую. Такая загрузка зависит от доступности
-источника, политики CSP и hotlink-защиты. HTTP-изображения на HTTPS-странице
+URL браузер загружает напрямую. Изображения баннеров из `PUBLIC_API_URL`
+с путём `/static/**` используют оптимизатор. Старые внешние изображения, которые
+не совпадают с разрешёнными шаблонами, продолжают загружаться напрямую.
+Такая загрузка зависит от доступности источника, политики CSP и hotlink-защиты. HTTP-изображения на HTTPS-странице
 могут быть заблокированы или запрошены по HTTPS браузером.
 
 Для сопоставления с `images.remotePatterns` используется внутренний
@@ -159,3 +163,20 @@ URL браузер загружает напрямую. Если origin загр
 **Корзина:**
 - `useCartStore.ts` — Zustand + `localStorage`.
 - `useCartHydrated` из `@/store/useCartStore` — общий хук состояния гидратации для Header и страницы корзины. При серверном рендеринге возвращает `false`, на клиенте отслеживает начало и завершение гидратации.
+
+## Public image origin (Task-171)
+
+`API_URL_SERVER` is the internal backend origin for server requests and `/api`
+rewrites. `PUBLIC_API_URL` is the public asset origin and must match the backend
+value. When omitted, it falls back to `API_URL_SERVER`.
+
+```dotenv
+API_URL_SERVER=http://api:3001
+PUBLIC_API_URL=https://api.shop.example
+```
+
+Configure both values before building and retain the same values when starting
+the production server. Changing either origin requires a new build. The public
+origin must serve `/static/` and be reachable from the browser and Next.js.
+Private IP optimization remains enabled only in development; do not disable
+that production protection to use an internal API address for public images.
