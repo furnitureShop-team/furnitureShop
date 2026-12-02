@@ -21,6 +21,7 @@ export default defineConfig({
       'test/auth-cart.vitest.ts',
       'test/safe-auth-redirect.vitest.ts',
       'test/storefront-header.test.tsx',
+      'test/admin-product-form.test.tsx',
     ],
   },
 });
