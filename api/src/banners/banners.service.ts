@@ -3,7 +3,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { CreateBannerDto } from './dto/create-banner.dto.js';
 import { UpdateBannerDto } from './dto/update-banner.dto.js';
-import { deleteStoredBannerImage } from './banner-image-storage.js';
+import {
+  deleteStoredBannerImage,
+  getManagedBannerFilename,
+} from './banner-image-storage.js';
+import { assertApprovedBannerImageUrl } from './banner-image-policy.js';
 import { Prisma } from '@prisma/client';
 
 function isBannerPeriodConstraintError(error: unknown): boolean {
@@ -103,6 +107,8 @@ export class BannersService {
       throw new BadRequestException('Banner image is required');
     }
 
+    assertApprovedBannerImageUrl(image);
+
     const startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
     const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
 
@@ -137,6 +143,12 @@ export class BannersService {
 
     if (dto.image === null) {
       throw new BadRequestException('Banner image URL cannot be null');
+    }
+
+    const newImage = uploadedImageUrl ?? dto.image;
+
+    if (newImage !== undefined && newImage !== banner.image) {
+      assertApprovedBannerImageUrl(newImage);
     }
 
     const startsAt =
@@ -186,8 +198,6 @@ export class BannersService {
 
         throw error;
       });
-    const newImage = uploadedImageUrl ?? dto.image;
-
     if (newImage !== undefined && newImage !== banner.image) {
       await this.removeUnusedImage(banner.image, requestOrigin);
     }
@@ -197,6 +207,10 @@ export class BannersService {
 
   async updateImage(id: string, image: string, requestOrigin?: string) {
     const banner = await this.findOne(id);
+
+    if (image !== banner.image) {
+      assertApprovedBannerImageUrl(image);
+    }
 
     const updatedBanner = await this.prisma.banner.update({
       where: { id },
@@ -237,7 +251,21 @@ export class BannersService {
         },
       });
 
-      if (references === 0) {
+      if (references !== 0) return;
+
+      const filename = getManagedBannerFilename(oldImage);
+
+      if (!filename) return;
+
+      const remainingImages = await this.prisma.banner.findMany({
+        select: { image: true },
+      });
+
+      const isShared = remainingImages.some(
+        (banner) => getManagedBannerFilename(banner.image) === filename,
+      );
+
+      if (!isShared) {
         await deleteStoredBannerImage(oldImage, requestOrigin);
       }
     } catch (error) {

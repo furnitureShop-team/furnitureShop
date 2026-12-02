@@ -69,7 +69,7 @@ describe('Banner scheduling HTTP API', () => {
 
   const validBanner = {
     title: 'Scheduled banner',
-    image: 'https://example.com/banner.webp',
+    image: 'http://localhost:3001/static/demo/banner.webp',
   };
 
   const start = '2026-11-10T00:00:00.000Z';
@@ -165,6 +165,56 @@ describe('Banner scheduling HTTP API', () => {
       }),
     });
   });
+
+  describe.each(['JSON', 'multipart'] as const)(
+    'banner image policy via %s',
+    (transport) => {
+      it.each([
+        'https://external.example/banner.webp',
+        'http://localhost:3001/static/uploads/products/product.webp',
+        'http://localhost:3001/static/demo/banner.webp?version=1',
+      ])('rejects creating a banner with %s', async (image) => {
+        const post = request(app.getHttpServer())
+          .post('/banners')
+          .set('Authorization', 'Bearer admin-token');
+        const body = { title: 'Invalid image policy', image };
+        if (transport === 'JSON') post.send(body);
+        else post.field(body);
+        await post.expect(400);
+        expect(prisma.banner.create).not.toHaveBeenCalled();
+      });
+
+      it('rejects an external replacement without touching the saved banner', async () => {
+        const patch = request(app.getHttpServer())
+          .patch('/banners/banner-1')
+          .set('Authorization', 'Bearer admin-token');
+        const body = { image: 'https://external.example/new-banner.webp' };
+        if (transport === 'JSON') patch.send(body);
+        else patch.field(body);
+        await patch.expect(400);
+        expect(prisma.banner.update).not.toHaveBeenCalled();
+        expect(prisma.banner.count).not.toHaveBeenCalled();
+      });
+
+      it('allows editing a legacy banner with its unchanged external image', async () => {
+        const patch = request(app.getHttpServer())
+          .patch('/banners/banner-1')
+          .set('Authorization', 'Bearer admin-token');
+        const body = {
+          title: 'Updated legacy banner',
+          image: existingBanner.image,
+        };
+        if (transport === 'JSON') patch.send(body);
+        else patch.field(body);
+        await patch.expect(200);
+        expect(prisma.banner.update).toHaveBeenCalledWith({
+          where: { id: 'banner-1' },
+          data: expect.objectContaining(body),
+        });
+        expect(prisma.banner.count).not.toHaveBeenCalled();
+      });
+    },
+  );
 
   it('creates a banner with valid schedule dates', async () => {
     prisma.banner.create.mockImplementationOnce(

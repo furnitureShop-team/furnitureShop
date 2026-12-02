@@ -1,40 +1,39 @@
 import { Logger } from '@nestjs/common';
 import { unlink } from 'node:fs/promises';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
+import { getPublicApiOrigin } from '../common/utils/public-api-url.js';
 
 const logger = new Logger('BannerImageStorage');
 
 const bannerPathPattern =
   /^\/static\/uploads\/banners\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp|avif))$/i;
 
+export function getManagedBannerFilename(
+  imageUrl: string | null | undefined,
+): string | undefined {
+  if (!imageUrl) return undefined;
+
+  try {
+    const image = new URL(imageUrl);
+    if (
+      image.origin !== getPublicApiOrigin() ||
+      image.username ||
+      image.password
+    ) {
+      return undefined;
+    }
+
+    return decodeURIComponent(image.pathname).match(bannerPathPattern)?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
 export async function deleteStoredBannerImage(
   imageUrl: string | null | undefined,
   _requestOrigin?: string,
 ): Promise<void> {
-  if (!imageUrl) return;
-
-  const trustedBaseUrl = process.env.PUBLIC_API_URL;
-
-  if (!trustedBaseUrl) {
-    return;
-  }
-
-  if (!trustedBaseUrl) return;
-
-  let filename: string | undefined;
-
-  try {
-    const image = new URL(imageUrl);
-    const trusted = new URL(trustedBaseUrl);
-
-    if (image.origin !== trusted.origin) {
-      return;
-    }
-
-    filename = image.pathname.match(bannerPathPattern)?.[1];
-  } catch {
-    return;
-  }
+  const filename = getManagedBannerFilename(imageUrl);
 
   if (!filename) return;
 

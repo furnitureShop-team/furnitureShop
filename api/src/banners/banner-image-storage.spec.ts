@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteStoredBannerImage } from './banner-image-storage.js';
+import {
+  deleteStoredBannerImage,
+  getManagedBannerFilename,
+} from './banner-image-storage.js';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 describe('Banner image storage', () => {
@@ -66,6 +69,52 @@ describe('Banner image storage', () => {
 
       await deleteStoredBannerImage(imageUrl, trustedOrigin);
 
+      await expect(access(filePath)).resolves.toBeUndefined();
+    } finally {
+      await rm(filePath, { force: true });
+    }
+  });
+
+  it.each(['', '?v=1', '#preview'])(
+    'recognizes a managed file with suffix %s',
+    (suffix) => {
+      const filename = '12345678-1234-1234-1234-123456789abc.webp';
+      expect(
+        getManagedBannerFilename(
+          `${trustedOrigin}/static/uploads/banners/${filename}${suffix}`,
+        ),
+      ).toBe(filename);
+    },
+  );
+
+  it('recognizes an encoded filename referring to the same file', () => {
+    expect(
+      getManagedBannerFilename(
+        `${trustedOrigin}/static/uploads/banners/%312345678-1234-1234-1234-123456789abc.webp`,
+      ),
+    ).toBe('12345678-1234-1234-1234-123456789abc.webp');
+  });
+
+  it.each([
+    undefined,
+    '',
+    'not a URL',
+    'http://user:password@localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp',
+    'http://localhost:3001/static/uploads/banners/%ZZ.webp',
+    'http://localhost:3001/static/uploads/banners/../../demo/banner.webp',
+    'http://localhost:3001/static/uploads/banners/not-a-uuid.webp',
+    'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.html',
+  ])('does not manage unsafe or unrelated URLs: %s', (url) => {
+    expect(getManagedBannerFilename(url)).toBeUndefined();
+  });
+
+  it('does not delete anything if the public origin is invalid', async () => {
+    const { filename, filePath } = await createTestImage();
+    try {
+      vi.stubEnv('PUBLIC_API_URL', 'not a URL');
+      await deleteStoredBannerImage(
+        `${trustedOrigin}/static/uploads/banners/${filename}`,
+      );
       await expect(access(filePath)).resolves.toBeUndefined();
     } finally {
       await rm(filePath, { force: true });
