@@ -21,14 +21,12 @@ import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { access, rm } from 'node:fs/promises';
 import { resolvePublicAssetPath } from '../src/common/utils/public-assets.js';
+import sharp from 'sharp';
 
 describe('Banner scheduling HTTP API', () => {
   let app: INestApplication;
 
-  const imageBuffer = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==',
-    'base64',
-  );
+  let imageBuffer: Buffer;
 
   function getUploadedImagePath(imageUrl: string): string {
     const pathname = new URL(imageUrl).pathname;
@@ -107,6 +105,12 @@ describe('Banner scheduling HTTP API', () => {
   };
 
   beforeAll(async () => {
+    imageBuffer = await sharp({
+      create: { width: 4, height: 4, channels: 3, background: '#abcdef' },
+    })
+      .png()
+      .toBuffer();
+
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const moduleFixture = await Test.createTestingModule({
       imports: [BannersModule],
