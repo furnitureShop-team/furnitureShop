@@ -1,9 +1,13 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { configureStaticAssets } from '../src/common/utils/static-assets.js';
+import { randomUUID } from 'node:crypto';
 
 describe('API (e2e)', () => {
   let app: INestApplication | undefined;
@@ -13,11 +17,16 @@ describe('API (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    const nestApp =
+      moduleFixture.createNestApplication<NestExpressApplication>();
+    nestApp.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
-    configureApp(app);
+    configureStaticAssets(nestApp);
 
-    await app.init();
+    configureApp(nestApp);
+
+    await nestApp.init();
+    app = nestApp;
   });
 
   afterAll(async () => {
@@ -42,6 +51,51 @@ describe('API (e2e)', () => {
     expect(Array.isArray(response.body)).toBe(true);
   });
 
+  it('returns an empty page for an unknown category slug and overflowing skip', async () => {
+    const categorySlug = `task-176-missing-${randomUUID()}`;
+
+    const response = await request(app!.getHttpServer())
+      .get('/products')
+      .query({ categorySlug, page: '1e308', limit: '100' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      data: [],
+      total: 0,
+      page: 1e308,
+      limit: 100,
+      totalPages: 0,
+    });
+  });
+
+  it('returns 400 for an existing category slug and overflowing skip', async () => {
+    const prisma = app!.get(PrismaService);
+    const categorySlug = `task-176-existing-${randomUUID()}`;
+
+    const category = await prisma.category.create({
+      data: {
+        name: `Task 176 category ${randomUUID()}`,
+        slug: categorySlug,
+      },
+    });
+
+    try {
+      const response = await request(app!.getHttpServer())
+        .get('/products')
+        .query({ categorySlug, page: '1e308', limit: '100' })
+        .expect(400);
+
+      expect(response.body).toMatchObject({
+        statusCode: 400,
+        message: 'Invalid request data',
+      });
+    } finally {
+      await prisma.category.delete({
+        where: { id: category.id },
+      });
+    }
+  });
+
   it('POST /orders rejects an invalid payload with the standard error response', async () => {
     const response = await request(app!.getHttpServer())
       .post('/orders')
@@ -61,6 +115,31 @@ describe('API (e2e)', () => {
     );
   });
 
+  describe('Static demo files (Task-127 [T-02, B-08])', () => {
+    it('serves an existing demo file with the correct content type', async () => {
+      const response = await request(app!.getHttpServer())
+        .get('/static/demo/sofa.webp')
+        .expect(200)
+        .expect('Content-Type', /image\/webp/);
+
+      expect(response.body.length).toBeGreaterThan(0);
+    });
+
+    it('returns the standard 404 response for a missing demo file', async () => {
+      const path = '/static/demo/task-127-missing-file.webp';
+
+      const response = await request(app!.getHttpServer())
+        .get(path)
+        .expect(404);
+
+      expect(response.body).toMatchObject({
+        statusCode: 404,
+        path,
+        timestamp: expect.any(String),
+      });
+    });
+  });
+
   describe('Product mutations authorization (Task-081 [S-06])', () => {
     it.each([
       ['post', '/products'],
@@ -73,5 +152,47 @@ describe('API (e2e)', () => {
         await request(app!.getHttpServer())[method](url).send({}).expect(401);
       },
     );
+  });
+
+  describe('Category and banner mutations authorization (Task-126 [T-02])', () => {
+    it.each([
+      ['post', '/categories'],
+      ['patch', '/categories/demo-item'],
+      ['delete', '/categories/demo-item'],
+      ['post', '/banners'],
+      ['patch', '/banners/demo-item'],
+      ['delete', '/banners/demo-item'],
+    ] as const)(
+      '%s %s without token returns 401 Unauthorized',
+      async (method, url) => {
+        await request(app!.getHttpServer())[method](url).send({}).expect(401);
+      },
+    );
+  });
+
+  describe('Trusted proxy and login rate-limit spoofing protection (Task-116 [B-20])', () => {
+    it('ignores spoofed X-Forwarded-For by default and throttles repeated login attempts', async () => {
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        const response = await request(app!.getHttpServer())
+          .post('/auth/login')
+          .set('X-Forwarded-For', `198.51.100.${attempt}`)
+          .send({
+            email: 'nonexistent@example.com',
+            password: 'wrong-password',
+          });
+
+        expect(response.status).toBe(401);
+      }
+
+      const throttledResponse = await request(app!.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', '198.51.100.99')
+        .send({
+          email: 'nonexistent@example.com',
+          password: 'wrong-password',
+        });
+
+      expect(throttledResponse.status).toBe(429);
+    });
   });
 });

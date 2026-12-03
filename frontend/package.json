@@ -3,33 +3,50 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.22.2 <25"
   },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts,tsx}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,json}\" \"test/**/*.{js,mjs,ts,tsx}\"",
+    "test": "npm run test:node && npm run test:ui",
+    "test:node": "node --conditions=react-server --experimental-strip-types --test \"test/*.test.ts\" \"test/*.test.mjs\"",
+    "test:checkout": "node --experimental-strip-types --test test/checkout-contract.test.mjs",
+    "test:api-proxy": "node --test test/api-proxy.integration.test.mjs",
+    "test:ui": "vitest run"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.10.0",
-    "axios": "^1.20.0",
-    "next": "16.3.8",
+    "@hookform/resolvers": "^5.9.2",
+    "axios": "^1.21.0",
+    "next": "16.4.5",
     "next-intl": "^4.14.9",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-hook-form": "^7.90.0",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.10",
+    "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.3.8",
+    "eslint-config-next": "16.4.5",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.9.10",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "follow-redirects": "^1.16.2"
   }
 }

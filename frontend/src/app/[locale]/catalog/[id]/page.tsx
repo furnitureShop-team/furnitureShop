@@ -1,20 +1,18 @@
-import { isAxiosError } from "axios";
-import { notFound } from "next/navigation";
-import { ProductDetails } from "@/components/ProductDetails";
-import { getProductById } from "@/lib/api";
+import { notFound } from 'next/navigation';
+import { ProductDetails } from '@/components/ProductDetails';
+import { getProductById } from '@/lib/serverApi.ts';
 
-export default async function ProductPage({params}: {
+export default async function ProductPage({
+  params,
+}: {
   params: Promise<{ locale: string; id: string }>;
 }) {
-  const {id} = await params;
+  const { id } = await params;
+  const product = await getProductById(id);
 
-  const product = await getProductById(id).catch((error: unknown) => {
-    if (isAxiosError(error) && error.response?.status === 404) {
-      notFound();
-    }
-
-    throw error;
-  });
+  if (!product) {
+    notFound();
+  }
 
   return <ProductDetails key={product.id} product={product} />;
 }

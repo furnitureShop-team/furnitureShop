@@ -8,7 +8,6 @@ dist/
 coverage/
 **/coverage/
 .nyc_output/
-*.tsbuildinfo
 
 # TypeScript build cache
 *.tsbuildinfo
@@ -39,10 +38,16 @@ Thumbs.db
 !.vscode/tasks.json
 !.vscode/launch.json
 
-# Temporary files
+# Temporary files and editor backups
 *.tmp
 *.swp
 *.swo
+*~
+*.bak
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Local product uploads
+api/public/uploads/
+**/public/uploads/

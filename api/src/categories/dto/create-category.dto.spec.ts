@@ -45,6 +45,36 @@ describe('CreateCategoryDto', () => {
     },
   );
 
+  it('rejects whitespace-only required category fields', async () => {
+    await expect(
+      validate({ ...validCategory, name: '   ' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      validate({ ...validCategory, slug: '   ' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('trims category names, slugs and parent IDs', async () => {
+    await expect(
+      validate({
+        ...validCategory,
+        name: '  Office  ',
+        slug: ' office-chairs ',
+        parentId: ' parent-id ',
+      }),
+    ).resolves.toMatchObject({
+      name: 'Office',
+      slug: 'office-chairs',
+      parentId: 'parent-id',
+    });
+  });
+
+  it('rejects a whitespace-only parent ID when provided', async () => {
+    await expect(
+      validate({ ...validCategory, parentId: '   ' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it.each([
     '',
     'office chairs',

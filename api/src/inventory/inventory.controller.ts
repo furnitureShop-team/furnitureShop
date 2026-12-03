@@ -9,14 +9,32 @@ import { CreateWarehouseDto } from './dto/create-warehouse.dto.js';
 import { ReceiveInventoryDto } from './dto/receive-inventory.dto.js';
 import type { AuthRequest } from '../auth/types/auth-request.type.js';
 import { UpdateUnitStatusDto } from './dto/update-unit-status.dto.js';
-import { FindInventoryDto, FindMovementsDto } from './dto/find-inventory.dto.js';
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  FindInventoryDto,
+  FindMovementsDto,
+} from './dto/find-inventory.dto.js';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 @Controller('inventory')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.WAREHOUSE, Role.ADMIN)
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
+
+  @Get('products')
+  findProducts() {
+    return this.inventoryService.findProducts();
+  }
 
   @Get('warehouses')
   findWarehouses() {

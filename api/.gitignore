@@ -45,9 +45,15 @@ lerna-debug.log*
 .env.production.local
 .env.local
 
-# temp directory
+# temp directory and backups
 .temp
 .tmp
+*~
+*.swp
+*.bak
+
+# Local product uploads
+/public/uploads
 
 # Runtime data
 pids

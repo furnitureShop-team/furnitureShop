@@ -1,4 +1,5 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
+import type { AdminProductsQuery } from '@/lib/adminProductsQuery';
 
 export interface AdminProductCategory {
   id: string;
@@ -12,7 +13,7 @@ export interface AdminProductImage {
   alt: string | null;
   isMain: boolean;
   sortOrder: number;
-  type: "IMAGE" | "VIDEO";
+  type: 'IMAGE' | 'VIDEO';
   productId: string;
   createdAt: string;
 }
@@ -30,6 +31,8 @@ export interface AdminProduct {
   currency: string;
 
   stock: number;
+  inventoryManaged: boolean;
+  isActive: boolean;
 
   isNew: boolean;
   isHit: boolean;
@@ -44,17 +47,59 @@ export interface AdminProduct {
   updatedAt: string;
 }
 
-export const getAdminProducts = async () => {
-  const response =
-    await axiosApi.get<AdminProduct[]>("/products");
+export interface AdminProductsPageResponse {
+  data: AdminProduct[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface AdminProductCharacteristicsOptions {
+  material: string[];
+  assemblyRequired: boolean[];
+}
+
+export const getAdminProducts = async (
+  query: AdminProductsQuery,
+  signal?: AbortSignal,
+): Promise<AdminProductsPageResponse> => {
+  const { page, limit, status } = query;
+
+  const response = await axiosApi.get<AdminProductsPageResponse>(
+    '/products/admin/list',
+    {
+      params: {
+        page,
+        limit,
+        status: status === 'all' ? undefined : status,
+      },
+      signal,
+    },
+  );
 
   return response.data;
 };
 
-export const deleteAdminProduct = async (
-  productId: string,
-) => {
+export const getAdminProductCharacteristics =
+  async (): Promise<AdminProductCharacteristicsOptions> => {
+    const response = await axiosApi.get<AdminProductCharacteristicsOptions>(
+      '/products/admin/characteristics',
+    );
+
+    return response.data;
+  };
+
+export const deleteAdminProduct = async (productId: string) => {
   await axiosApi.delete(`/products/${productId}`);
+};
+
+export const restoreAdminProduct = async (productId: string) => {
+  const response = await axiosApi.patch<AdminProduct>(
+    `/products/${productId}/restore`,
+  );
+
+  return response.data;
 };
 
 export interface AdminProductPayload {
@@ -73,30 +118,25 @@ export interface AdminProductPayload {
   categoryId: string;
 }
 
-export const getAdminProduct = async (
-  productId: string,
-) => {
+export type AdminProductUpdatePayload = Partial<AdminProductPayload>;
+
+export const getAdminProduct = async (productId: string) => {
   const response = await axiosApi.get<AdminProduct>(
-    `/products/${productId}`,
+    `/products/admin/${productId}`,
   );
 
   return response.data;
 };
 
-export const createAdminProduct = async (
-  payload: AdminProductPayload,
-) => {
-  const response = await axiosApi.post<AdminProduct>(
-    "/products",
-    payload,
-  );
+export const createAdminProduct = async (payload: AdminProductPayload) => {
+  const response = await axiosApi.post<AdminProduct>('/products', payload);
 
   return response.data;
 };
 
 export const updateAdminProduct = async (
   productId: string,
-  payload: AdminProductPayload,
+  payload: AdminProductUpdatePayload,
 ) => {
   const response = await axiosApi.patch<AdminProduct>(
     `/products/${productId}`,
@@ -105,7 +145,6 @@ export const updateAdminProduct = async (
 
   return response.data;
 };
-
 export interface UpdateProductImagePayload {
   alt?: string;
   isMain?: boolean;
@@ -117,14 +156,14 @@ export const uploadAdminProductImage = async (
   file: File,
 ) => {
   const formData = new FormData();
-  formData.append("image", file);
+  formData.append('image', file);
 
   const response = await axiosApi.post<AdminProductImage>(
     `/products/${productId}/images`,
     formData,
     {
       headers: {
-        "Content-Type": "multipart/form-data",
+        'Content-Type': 'multipart/form-data',
       },
     },
   );
@@ -149,7 +188,5 @@ export const deleteAdminProductImage = async (
   productId: string,
   imageId: string,
 ) => {
-  await axiosApi.delete(
-    `/products/${productId}/images/${imageId}`,
-  );
+  await axiosApi.delete(`/products/${productId}/images/${imageId}`);
 };

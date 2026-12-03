@@ -1,0 +1,373 @@
+import { BadRequestException } from '@nestjs/common';
+import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { BannersService } from './banners.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '@prisma/client';
+
+const { deleteStoredBannerImageMock } = vi.hoisted(() => ({
+  deleteStoredBannerImageMock: vi.fn(),
+}));
+
+vi.mock('./banner-image-storage.js', () => ({
+  deleteStoredBannerImage: deleteStoredBannerImageMock,
+}));
+
+describe('BannersService', () => {
+  let service: BannersService;
+
+  const prismaMock = {
+    banner: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.banner.count.mockResolvedValue(0);
+    deleteStoredBannerImageMock.mockResolvedValue(undefined);
+
+    service = new BannersService(prismaMock as unknown as PrismaService);
+  });
+
+  it('creates banner without schedule dates', async () => {
+    prismaMock.banner.create.mockResolvedValue({
+      id: 'banner-1',
+    });
+
+    const imageUrl = 'http://localhost:3001/static/uploads/banners/banner.webp';
+
+    await service.create(
+      {
+        title: 'Banner',
+      },
+      imageUrl,
+    );
+
+    expect(prismaMock.banner.create).toHaveBeenCalledWith({
+      data: {
+        title: 'Banner',
+        image: imageUrl,
+        alt: undefined,
+        link: undefined,
+        isActive: undefined,
+        sortOrder: undefined,
+        startsAt: null,
+        endsAt: null,
+      },
+    });
+  });
+
+  it('creates banner with valid schedule', async () => {
+    prismaMock.banner.create.mockResolvedValue({
+      id: 'banner-1',
+    });
+
+    const imageUrl = 'http://localhost:3001/static/uploads/banners/banner.webp';
+
+    await service.create(
+      {
+        title: 'Banner',
+        startsAt: '2026-11-01T00:00:00.000Z',
+        endsAt: '2026-11-10T00:00:00.000Z',
+      },
+      imageUrl,
+    );
+
+    expect(prismaMock.banner.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        image: imageUrl,
+        startsAt: new Date('2026-11-01T00:00:00.000Z'),
+        endsAt: new Date('2026-11-10T00:00:00.000Z'),
+      }),
+    });
+  });
+
+  it('throws 400 when endsAt is earlier than startsAt', async () => {
+    await expect(
+      service.create(
+        {
+          title: 'Banner',
+          startsAt: '2026-11-10T00:00:00.000Z',
+          endsAt: '2026-11-01T00:00:00.000Z',
+        },
+        'http://localhost:3001/static/uploads/banners/banner.webp',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('throws 400 when startsAt and endsAt are equal', async () => {
+    const date = '2026-11-10T00:00:00.000Z';
+
+    prismaMock.banner.create.mockClear();
+
+    await expect(
+      service.create(
+        {
+          title: 'Banner',
+          startsAt: date,
+          endsAt: date,
+        },
+        'http://localhost:3001/static/uploads/banners/banner.webp',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prismaMock.banner.create).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when database rejects a concurrent schedule update', async () => {
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: 'https://example.com/banner.webp',
+      startsAt: new Date('2026-11-10T00:00:00.000Z'),
+      endsAt: new Date('2026-11-30T00:00:00.000Z'),
+    });
+
+    prismaMock.banner.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError(
+        'Check constraint failed: Banner_period_valid',
+        {
+          code: 'P2004',
+          clientVersion: '6.19.3',
+          meta: {
+            database_error: 'Check constraint failed: Banner_period_valid',
+          },
+        },
+      ),
+    );
+
+    await expect(
+      service.update('banner-1', {
+        endsAt: '2026-11-15T00:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prismaMock.banner.update).toHaveBeenCalledOnce();
+  });
+
+  it('validates update using existing banner dates', async () => {
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      title: 'Banner',
+      image: '/banner.webp',
+      alt: null,
+      link: null,
+      isActive: true,
+      sortOrder: 0,
+      startsAt: new Date('2026-11-01T00:00:00.000Z'),
+      endsAt: new Date('2026-11-20T00:00:00.000Z'),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    await expect(
+      service.update('banner-1', {
+        startsAt: '2026-12-01T00:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prismaMock.banner.update).not.toHaveBeenCalled();
+  });
+
+  it('updates banner image using an HTTP URL', async () => {
+    const imageUrl = 'https://example.com/new-banner.webp';
+
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      startsAt: null,
+      endsAt: null,
+    });
+
+    prismaMock.banner.update.mockResolvedValue({
+      id: 'banner-1',
+      image: imageUrl,
+    });
+
+    await service.update('banner-1', {
+      image: imageUrl,
+    });
+
+    expect(prismaMock.banner.update).toHaveBeenCalledWith({
+      where: { id: 'banner-1' },
+      data: expect.objectContaining({
+        image: imageUrl,
+      }),
+    });
+  });
+
+  it('updates schedule and uploaded image in one database operation', async () => {
+    const startsAt = '2026-11-10T00:00:00.000Z';
+    const endsAt = '2026-11-20T00:00:00.000Z';
+
+    const uploadedImageUrl =
+      'http://localhost:3001/static/uploads/banners/new-banner.webp';
+
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      startsAt: null,
+      endsAt: null,
+    });
+
+    prismaMock.banner.update.mockResolvedValue({
+      id: 'banner-1',
+      image: uploadedImageUrl,
+    });
+
+    await service.update(
+      'banner-1',
+      {
+        startsAt,
+        endsAt,
+      },
+      uploadedImageUrl,
+    );
+
+    expect(prismaMock.banner.update).toHaveBeenCalledTimes(1);
+
+    expect(prismaMock.banner.update).toHaveBeenCalledWith({
+      where: { id: 'banner-1' },
+      data: expect.objectContaining({
+        image: uploadedImageUrl,
+        startsAt: new Date(startsAt),
+        endsAt: new Date(endsAt),
+      }),
+    });
+  });
+
+  it('returns all banners for admin without active filter', async () => {
+    prismaMock.banner.findMany.mockResolvedValue([]);
+
+    await service.findAllForAdmin();
+
+    expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        where: expect.anything(),
+      }),
+    );
+  });
+
+  it('removes old image only after successful update', async () => {
+    const oldImage =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+    const newImage = 'https://example.com/new-banner.webp';
+
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: oldImage,
+      startsAt: null,
+      endsAt: null,
+    });
+
+    prismaMock.banner.update.mockResolvedValue({
+      id: 'banner-1',
+      image: newImage,
+    });
+
+    await service.update(
+      'banner-1',
+      {
+        image: newImage,
+      },
+      undefined,
+      'http://localhost:3001',
+    );
+
+    expect(prismaMock.banner.update).toHaveBeenCalledOnce();
+    expect(prismaMock.banner.count).toHaveBeenCalledWith({
+      where: { image: oldImage },
+    });
+    expect(deleteStoredBannerImageMock).toHaveBeenCalledWith(
+      oldImage,
+      'http://localhost:3001',
+    );
+
+    expect(prismaMock.banner.update.mock.invocationCallOrder[0]).toBeLessThan(
+      deleteStoredBannerImageMock.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('preserves images referenced by another banner', async () => {
+    const oldImage =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: oldImage,
+    });
+
+    prismaMock.banner.delete.mockResolvedValue({
+      id: 'banner-1',
+    });
+
+    prismaMock.banner.count.mockResolvedValue(1);
+
+    await service.remove('banner-1', 'http://localhost:3001');
+
+    expect(prismaMock.banner.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.banner.count).toHaveBeenCalledWith({
+      where: { image: oldImage },
+    });
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves old image when database update fails', async () => {
+    const oldImage =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: oldImage,
+      startsAt: null,
+      endsAt: null,
+    });
+
+    prismaMock.banner.update.mockRejectedValue(new Error('Database error'));
+
+    await expect(
+      service.update('banner-1', {
+        image: 'https://example.com/new-banner.webp',
+      }),
+    ).rejects.toThrow('Database error');
+
+    expect(prismaMock.banner.count).not.toHaveBeenCalled();
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it('filters public banners by active state and schedule', async () => {
+    vi.useFakeTimers();
+
+    const now = new Date('2026-11-05T12:00:00.000Z');
+
+    vi.setSystemTime(now);
+
+    try {
+      prismaMock.banner.findMany.mockResolvedValue([]);
+
+      await service.findActive();
+
+      expect(prismaMock.banner.findMany).toHaveBeenCalledTimes(1);
+
+      expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            isActive: true,
+            AND: [
+              {
+                OR: [{ startsAt: null }, { startsAt: { lte: now } }],
+              },
+              {
+                OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+              },
+            ],
+          },
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

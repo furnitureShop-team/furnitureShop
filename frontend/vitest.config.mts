@@ -1,0 +1,27 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    include: [
+      'test/admin-banners.test.tsx',
+      'test/admin-header-locale.test.tsx',
+      'test/admin-icon-action.test.tsx',
+      'test/admin-user-role.test.tsx',
+      'test/storefront-banner.test.tsx',
+      'test/warehouse-dashboard.test.tsx',
+      'test/storefront-landmarks.test.tsx',
+      'test/cart-merge-retry.vitest.ts',
+      'test/auth-cart.vitest.ts',
+      'test/safe-auth-redirect.vitest.ts',
+      'test/storefront-header.test.tsx',
+      'test/admin-product-form.test.tsx',
+    ],
+  },
+});

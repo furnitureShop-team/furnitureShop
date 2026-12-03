@@ -1,248 +1,759 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { CustomSelect } from '@/components/CustomSelect';
+import { PaginationControls } from '@/components/PaginationControls';
+import { SearchHighlight } from '@/components/SearchHighlight';
 import {
   type AdminUser,
+  type AdminUserRole,
   type AssignableUserRole,
+  type RoleAssignmentAuditEntry,
+  createAdminUser,
   getAdminUsers,
+  getRoleAssignmentAudit,
   updateAdminUserRole,
-} from "@/lib/adminUsersApi";
+} from '@/lib/adminUsersApi';
+import { formatDate } from '@/lib/format';
+
+const FIXED_ROLES: AdminUserRole[] = ['ADMIN', 'MANAGER', 'WAREHOUSE', 'USER'];
+const ASSIGNABLE_ROLES: AssignableUserRole[] = ['USER', 'MANAGER', 'WAREHOUSE'];
+const PAGE_SIZE = 25;
+type AdminUsersTab = 'assignments' | 'roles' | 'history';
+
+interface PendingRoleChange {
+  user: AdminUser;
+  newRole: AssignableUserRole;
+}
 
 export default function AdminUsersPage() {
+  const t = useTranslations('AdminUsers');
+  const locale = useLocale();
+  const [activeTab, setActiveTab] = useState<AdminUsersTab>('assignments');
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [userPage, setUserPage] = useState(1);
+  const [userTotalPages, setUserTotalPages] = useState(0);
+  const [userTotal, setUserTotal] = useState(0);
+  const [auditEntries, setAuditEntries] = useState<RoleAssignmentAuditEntry[]>(
+    [],
+  );
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotalPages, setAuditTotalPages] = useState(0);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [loadedUsersQueryKey, setLoadedUsersQueryKey] = useState('');
+  const [loadedAuditQueryKey, setLoadedAuditQueryKey] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [pendingChange, setPendingChange] = useState<PendingRoleChange | null>(
+    null,
+  );
+  const [error, setError] = useState('');
+  const [auditError, setAuditError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [createForm, setCreateForm] = useState({
+    email: '',
+    username: '',
+    displayName: '',
+    password: '',
+    role: 'USER' as AssignableUserRole,
+  });
+  const usersQueryKey = `${debouncedSearch}:${userPage}`;
+  const auditQueryKey = String(auditPage);
+  const isLoading =
+    activeTab === 'assignments' && loadedUsersQueryKey !== usersQueryKey;
+  const isAuditLoading =
+    activeTab === 'history' && loadedAuditQueryKey !== auditQueryKey;
 
   useEffect(() => {
-    let isCancelled = false;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setUserPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-    getAdminUsers()
-      .then((data) => {
-        if (!isCancelled) {
-          setUsers(data);
+  useEffect(() => {
+    if (activeTab !== 'assignments') return;
+    let cancelled = false;
+    getAdminUsers({
+      page: userPage,
+      limit: PAGE_SIZE,
+      search: debouncedSearch || undefined,
+    })
+      .then((result) => {
+        if (cancelled) return;
+        setUsers(result.data);
+        setUserTotal(result.total);
+        setUserTotalPages(result.totalPages);
+        setLoadedUsersQueryKey(usersQueryKey);
+        setError('');
+        if (result.totalPages > 0 && userPage > result.totalPages) {
+          setUserPage(result.totalPages);
         }
       })
-      .catch((error) => {
-        console.error(
-          "Failed to load users:",
-          error,
-        );
-
-        if (!isCancelled) {
-          setError(
-            "Failed to load users.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setIsLoading(false);
+      .catch((requestError: unknown) => {
+        console.error('Failed to load managed users:', requestError);
+        if (!cancelled) {
+          setError(t('loadError'));
+          setLoadedUsersQueryKey(usersQueryKey);
         }
       });
-
     return () => {
-      isCancelled = true;
+      cancelled = true;
     };
-  }, []);
+  }, [activeTab, debouncedSearch, userPage, usersQueryKey, t]);
 
-  const handleRoleChange = async (
-    user: AdminUser,
-    role: AssignableUserRole,
-  ) => {
-    if (user.role === "ADMIN") {
-      return;
-    }
+  useEffect(() => {
+    if (activeTab !== 'history') return;
+    let cancelled = false;
+    getRoleAssignmentAudit({ page: auditPage, limit: PAGE_SIZE })
+      .then((result) => {
+        if (cancelled) return;
+        setAuditEntries(result.data);
+        setAuditTotalPages(result.totalPages);
+        setLoadedAuditQueryKey(auditQueryKey);
+        setAuditError('');
+        if (result.totalPages > 0 && auditPage > result.totalPages) {
+          setAuditPage(result.totalPages);
+        }
+      })
+      .catch((requestError: unknown) => {
+        console.error('Failed to load role assignment history:', requestError);
+        if (!cancelled) {
+          setAuditError(t('auditLoadError'));
+          setLoadedAuditQueryKey(auditQueryKey);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, auditPage, auditQueryKey, t]);
 
+  const refreshAudit = async () => {
     try {
-      setUpdatingUserId(user.id);
-      setError("");
-      setSuccess("");
-
-      const updatedUser =
-        await updateAdminUserRole(
-          user.id,
-          role,
-        );
-
-      setUsers((currentUsers) =>
-        currentUsers.map((currentUser) =>
-          currentUser.id === updatedUser.id
-            ? updatedUser
-            : currentUser,
-        ),
-      );
-
-      setSuccess(
-        `Role for ${updatedUser.email} updated successfully.`,
-      );
-    } catch (error) {
-      console.error(
-        "Failed to update user role:",
-        error,
-      );
-
-      setError(
-        "Failed to update user role.",
-      );
-    } finally {
-      setUpdatingUserId(null);
+      const result = await getRoleAssignmentAudit({
+        page: 1,
+        limit: PAGE_SIZE,
+      });
+      setAuditPage(1);
+      setAuditEntries(result.data);
+      setAuditTotalPages(result.totalPages);
+      setAuditError('');
+      setLoadedAuditQueryKey('1');
+    } catch (requestError: unknown) {
+      console.error('Failed to refresh role assignment history:', requestError);
+      setAuditError(t('auditRefreshError'));
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-6">
-        <p className="text-gray-600">
-          Loading users...
-        </p>
-      </div>
-    );
-  }
+  const handleRoleChange = async () => {
+    if (!pendingChange || isSaving) return;
+    const { user, newRole } = pendingChange;
+    try {
+      setIsSaving(true);
+      setError('');
+      setSuccess('');
+      const updatedUser = await updateAdminUserRole(user.id, newRole);
+      setUsers((current) =>
+        current.map((item) =>
+          item.id === updatedUser.id ? updatedUser : item,
+        ),
+      );
+      setSuccess(
+        t('roleUpdated', {
+          email: updatedUser.email,
+          role: t(`roles.${updatedUser.role}`),
+        }),
+      );
+      setPendingChange(null);
+      await refreshAudit();
+    } catch (requestError: unknown) {
+      console.error('Failed to update user role:', requestError);
+      setPendingChange(null);
+      setError(t('roleUpdateError'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCreateUser = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving) return;
+    try {
+      setIsSaving(true);
+      setError('');
+      setSuccess('');
+      const created = await createAdminUser({
+        ...createForm,
+        displayName: createForm.displayName.trim() || undefined,
+      });
+      setCreateForm({
+        email: '',
+        username: '',
+        displayName: '',
+        password: '',
+        role: 'USER',
+      });
+      setShowCreateForm(false);
+      setUserPage(1);
+      setDebouncedSearch('');
+      setSearch('');
+      setSuccess(
+        t('userCreated', {
+          email: created.email,
+          role: t(`roles.${created.role}`),
+        }),
+      );
+      if (activeTab === 'assignments') {
+        const result = await getAdminUsers({ page: 1, limit: PAGE_SIZE });
+        setUsers(result.data);
+        setUserTotal(result.total);
+        setUserTotalPages(result.totalPages);
+        setLoadedUsersQueryKey(':1');
+      }
+      await refreshAudit();
+    } catch (requestError: unknown) {
+      console.error('Failed to create managed user:', requestError);
+      setError(t('createError'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const formatAuditDate = (date: string) =>
+    new Intl.DateTimeFormat(locale, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(date));
+
+  const tabs: { id: AdminUsersTab; label: string }[] = [
+    { id: 'assignments', label: t('tabs.assignments') },
+    { id: 'roles', label: t('tabs.roles') },
+    { id: 'history', label: t('tabs.history') },
+  ];
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">
-          Users
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-[1.75rem]">
+          {t('title')}
         </h1>
-
-        <p className="mt-2 text-gray-600">
-          View users and manage access roles.
-        </p>
-      </div>
+        <p className="mt-2 max-w-3xl text-gray-600">{t('description')}</p>
+      </header>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-          <p className="text-sm text-red-700">
-            {error}
-          </p>
+        <div
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          role="alert"
+        >
+          {error}
         </div>
       )}
-
       {success && (
-        <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-          <p className="text-sm text-green-700">
-            {success}
-          </p>
+        <div
+          className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+          role="status"
+          aria-live="polite"
+        >
+          {success}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {users.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">
-            No users found.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-              <tr className="border-b border-gray-200 text-left">
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  User
-                </th>
+      <div
+        role="tablist"
+        aria-label={t('tabs.label')}
+        className="grid grid-cols-1 gap-1.5 rounded-2xl border border-gray-200 bg-gray-100 p-1.5 shadow-inner sm:grid-cols-3"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            id={`users-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`users-panel-${tab.id}`}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition sm:px-4 ${activeTab === tab.id ? 'bg-white text-gray-950 shadow-sm ring-1 ring-black/5' : 'text-gray-600 hover:bg-white/70 hover:text-gray-950'}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ${activeTab === tab.id ? 'bg-amber-500' : 'bg-gray-300'}`}
+            />
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Email
-                </th>
+      <div
+        id={`users-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`users-tab-${activeTab}`}
+      >
+        {activeTab === 'roles' && (
+          <section className="space-y-4" aria-labelledby="role-catalog-title">
+            <div>
+              <h2
+                id="role-catalog-title"
+                className="text-xl font-semibold text-gray-900"
+              >
+                {t('roleCatalog.title')}
+              </h2>
+              <p className="mt-1 text-sm text-gray-600">
+                {t('roleCatalog.fixedNotice')}
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {FIXED_ROLES.map((role) => (
+                <article
+                  key={role}
+                  className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 font-bold text-amber-800">
+                      {t(`roles.${role}`).slice(0, 1)}
+                    </span>
+                    <h3 className="font-semibold text-gray-900">
+                      {t(`roles.${role}`)}
+                    </h3>
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-gray-600">
+                    {t(`roleCatalog.${role}.description`)}
+                  </p>
+                  <p className="mt-3 border-t border-gray-100 pt-3 text-xs font-medium leading-5 text-gray-700">
+                    {t(`roleCatalog.${role}.actions`)}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Type
-                </th>
+        {activeTab === 'assignments' && (
+          <section
+            className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+            aria-labelledby="user-assignments-title"
+          >
+            <div className="flex flex-col gap-4 border-b border-gray-200 p-5 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h2
+                  id="user-assignments-title"
+                  className="text-xl font-semibold text-gray-900"
+                >
+                  {t('assignmentsTitle')}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  {t('assignmentsDescription')}
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <label className="w-full sm:w-72">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">
+                    {t('searchLabel')}
+                  </span>
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={t('searchPlaceholder')}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm((value) => !value)}
+                  className="whitespace-nowrap rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+                >
+                  {showCreateForm ? t('cancel') : t('createUser')}
+                </button>
+              </div>
+            </div>
 
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Created
-                </th>
-
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Role
-                </th>
-              </tr>
-              </thead>
-
-              <tbody>
-              {users.map((user) => {
-                const isAdmin =
-                  user.role === "ADMIN";
-
-                const isUpdating =
-                  updatingUserId === user.id;
-
-                return (
-                  <tr
-                    key={user.id}
-                    className="border-b border-gray-100 last:border-b-0"
+            {showCreateForm && (
+              <form
+                onSubmit={handleCreateUser}
+                className="grid gap-4 border-b border-gray-200 bg-amber-50/50 p-5 sm:grid-cols-2 xl:grid-cols-3"
+              >
+                <label className="text-sm font-medium text-gray-700">
+                  {t('form.email')}
+                  <input
+                    required
+                    type="email"
+                    maxLength={320}
+                    autoComplete="email"
+                    value={createForm.email}
+                    onChange={(event) =>
+                      setCreateForm({
+                        ...createForm,
+                        email: event.target.value,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-normal text-gray-900"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  {t('form.username')}
+                  <input
+                    required
+                    minLength={3}
+                    maxLength={64}
+                    autoComplete="username"
+                    value={createForm.username}
+                    onChange={(event) =>
+                      setCreateForm({
+                        ...createForm,
+                        username: event.target.value,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-normal text-gray-900"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  {t('form.displayName')}
+                  <input
+                    maxLength={120}
+                    value={createForm.displayName}
+                    onChange={(event) =>
+                      setCreateForm({
+                        ...createForm,
+                        displayName: event.target.value,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-normal text-gray-900"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  {t('form.password')}
+                  <input
+                    required
+                    type="password"
+                    minLength={8}
+                    maxLength={72}
+                    autoComplete="new-password"
+                    value={createForm.password}
+                    onChange={(event) =>
+                      setCreateForm({
+                        ...createForm,
+                        password: event.target.value,
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-normal text-gray-900"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  {t('role')}
+                  <CustomSelect
+                    value={createForm.role}
+                    ariaLabel={t('role')}
+                    options={ASSIGNABLE_ROLES.map((role) => ({
+                      value: role,
+                      label: t(`roles.${role}`),
+                    }))}
+                    onChange={(role) =>
+                      setCreateForm({
+                        ...createForm,
+                        role: role as AssignableUserRole,
+                      })
+                    }
+                    className="mt-1.5"
+                    buttonClassName="font-normal"
+                  />
+                </label>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="w-full rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-60"
                   >
-                    <td className="px-4 py-4">
-                      <p className="font-medium text-gray-900">
-                        {user.displayName ||
-                          user.username}
-                      </p>
+                    {isSaving ? t('saving') : t('form.submit')}
+                  </button>
+                </div>
+              </form>
+            )}
 
-                      <p className="mt-1 text-xs text-gray-500">
-                        @{user.username}
-                      </p>
-                    </td>
-
-                    <td className="px-4 py-4 text-sm text-gray-600">
-                      {user.email}
-                    </td>
-
-                    <td className="px-4 py-4 text-sm text-gray-600">
-                      {user.userType}
-                    </td>
-
-                    <td className="px-4 py-4 text-sm text-gray-600">
-                      {new Date(
-                        user.createdAt,
-                      ).toLocaleDateString()}
-                    </td>
-
-                    <td className="px-4 py-4">
-                      {isAdmin ? (
-                        <span className="inline-flex rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
-                            ADMIN
-                          </span>
-                      ) : (
-                        <select
-                          id={`user-role-${user.id}`}
-                          name={`user-role-${user.id}`}
-                          value={user.role}
-                          disabled={isUpdating}
-                          onChange={(event) =>
-                            void handleRoleChange(
-                              user,
-                              event.target
-                                .value as AssignableUserRole,
-                            )
-                          }
-                          className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:opacity-50"
+            {isLoading ? (
+              <p className="p-6 text-gray-600" role="status">
+                {t('loading')}
+              </p>
+            ) : users.length === 0 ? (
+              <p className="p-6 text-gray-500" role="status">
+                {debouncedSearch ? t('noSearchResults') : t('empty')}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px]">
+                  <thead className="bg-gray-50">
+                    <tr className="border-b border-gray-200 text-left">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('user')}
+                      </th>
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('type')}
+                      </th>
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('created')}
+                      </th>
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('role')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map((user) => {
+                      const isAdmin = user.role === 'ADMIN';
+                      return (
+                        <tr
+                          key={user.id}
+                          className="border-b border-gray-100 last:border-b-0"
                         >
-                          <option value="USER">
-                            USER
-                          </option>
+                          <td className="px-4 py-4">
+                            <p className="font-medium text-gray-900">
+                              <SearchHighlight
+                                text={user.displayName || user.username}
+                                query={debouncedSearch}
+                              />
+                            </p>
+                            <p className="mt-1 text-sm text-gray-600">
+                              <SearchHighlight
+                                text={user.email}
+                                query={debouncedSearch}
+                              />
+                            </p>
+                            <p className="mt-0.5 text-xs text-gray-500">
+                              <SearchHighlight
+                                text={`@${user.username}`}
+                                query={debouncedSearch}
+                              />
+                            </p>
+                          </td>
+                          <td className="px-4 py-4 text-sm text-gray-600">
+                            {t(`userTypes.${user.userType}`)}
+                          </td>
+                          <td className="px-4 py-4 text-sm text-gray-600">
+                            {formatDate(user.createdAt, locale)}
+                          </td>
+                          <td className="px-4 py-4">
+                            {isAdmin ? (
+                              <span className="inline-flex rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
+                                {t('roles.ADMIN')}
+                              </span>
+                            ) : (
+                              <label>
+                                <span className="sr-only">
+                                  {t('roleForUser', {
+                                    name: user.displayName || user.username,
+                                  })}
+                                </span>
+                                <CustomSelect
+                                  value={user.role}
+                                  ariaLabel={t('roleForUser', {
+                                    name: user.displayName || user.username,
+                                  })}
+                                  options={ASSIGNABLE_ROLES.map((role) => ({
+                                    value: role,
+                                    label: t(`roles.${role}`),
+                                  }))}
+                                  disabled={isSaving}
+                                  onChange={(newRole) => {
+                                    if (newRole !== user.role) {
+                                      setError('');
+                                      setSuccess('');
+                                      setPendingChange({
+                                        user,
+                                        newRole: newRole as AssignableUserRole,
+                                      });
+                                    }
+                                  }}
+                                  className="min-w-36"
+                                  buttonClassName="px-3 py-2"
+                                />
+                              </label>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="flex flex-col gap-3 border-t border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-gray-600">
+                {t('userCount', { count: userTotal })}
+              </p>
+              <PaginationControls
+                page={userPage}
+                totalPages={userTotalPages}
+                onPageChange={setUserPage}
+                previousLabel={t('pagination.previous')}
+                nextLabel={t('pagination.next')}
+                pageLabel={t('pagination.label')}
+              />
+            </div>
+          </section>
+        )}
 
-                          <option value="MANAGER">
-                            MANAGER
-                          </option>
-                        </select>
-                      )}
-
-                      {isUpdating && (
-                        <p className="mt-1 text-xs text-gray-500">
-                          Saving...
-                        </p>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-              </tbody>
-            </table>
-          </div>
+        {activeTab === 'history' && (
+          <section
+            className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+            aria-labelledby="role-audit-title"
+          >
+            <div className="border-b border-gray-200 p-5">
+              <h2
+                id="role-audit-title"
+                className="text-xl font-semibold text-gray-900"
+              >
+                {t('auditTitle')}
+              </h2>
+              <p className="mt-1 text-sm text-gray-600">
+                {t('auditDescription')}
+              </p>
+            </div>
+            {auditError ? (
+              <p className="p-5 text-sm text-red-700" role="alert">
+                {auditError}
+              </p>
+            ) : isAuditLoading ? (
+              <p className="p-5 text-gray-600" role="status">
+                {t('auditLoading')}
+              </p>
+            ) : auditEntries.length === 0 ? (
+              <p className="p-5 text-gray-500" role="status">
+                {t('auditEmpty')}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px]">
+                  <thead className="bg-gray-50">
+                    <tr className="border-b border-gray-200 text-left">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('auditDate')}
+                      </th>
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('auditActor')}
+                      </th>
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('auditTarget')}
+                      </th>
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('auditChange')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditEntries.map((entry) => (
+                      <tr
+                        key={entry.id}
+                        className="border-b border-gray-100 last:border-b-0"
+                      >
+                        <td className="whitespace-nowrap px-4 py-4 text-sm text-gray-600">
+                          {formatAuditDate(entry.createdAt)}
+                        </td>
+                        <td className="px-4 py-4 text-sm text-gray-900">
+                          {entry.actor.displayName || entry.actor.username}
+                          <span className="mb-0 block text-xs text-gray-500">
+                            {entry.actor.email}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-sm text-gray-900">
+                          {entry.targetUser.displayName ||
+                            entry.targetUser.username}
+                          <span className="mt-0.5 block text-xs text-gray-500">
+                            {entry.targetUser.email}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-4 text-sm text-gray-700">
+                          {entry.action === 'USER_CREATED' ? (
+                            <>
+                              {t('auditUserCreated')}{' '}
+                              <span className="font-medium">
+                                {t(`roles.${entry.newRole}`)}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span>
+                                {t(`roles.${entry.previousRole ?? 'USER'}`)}
+                              </span>
+                              <span
+                                className="mx-2 text-gray-400"
+                                aria-hidden="true"
+                              >
+                                →
+                              </span>
+                              <span className="font-medium">
+                                {t(`roles.${entry.newRole}`)}
+                              </span>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <PaginationControls
+              page={auditPage}
+              totalPages={auditTotalPages}
+              onPageChange={setAuditPage}
+              previousLabel={t('pagination.previous')}
+              nextLabel={t('pagination.next')}
+              pageLabel={t('pagination.label')}
+            />
+          </section>
         )}
       </div>
+
+      {pendingChange && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 p-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="role-confirm-title"
+            aria-describedby="role-confirm-description"
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <h2
+              id="role-confirm-title"
+              className="text-xl font-semibold text-gray-900"
+            >
+              {t('confirmTitle')}
+            </h2>
+            <p
+              id="role-confirm-description"
+              className="mt-3 text-sm leading-6 text-gray-600"
+            >
+              {t('confirmDescription', {
+                name:
+                  pendingChange.user.displayName || pendingChange.user.username,
+                email: pendingChange.user.email,
+                previousRole: t(`roles.${pendingChange.user.role}`),
+                newRole: t(`roles.${pendingChange.newRole}`),
+              })}
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => setPendingChange(null)}
+                className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => void handleRoleChange()}
+                className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:cursor-wait disabled:opacity-60"
+              >
+                {isSaving ? t('saving') : t('confirmChange')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

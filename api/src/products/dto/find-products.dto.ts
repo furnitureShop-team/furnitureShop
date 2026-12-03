@@ -1,17 +1,48 @@
-import { IsBooleanString, IsOptional, IsString } from 'class-validator';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+
+function normalizeBooleanQuery({ value }: TransformFnParams): unknown {
+  if (value === 'true' || value === '1') return true;
+  if (value === 'false' || value === '0') return false;
+  return value;
+}
 
 export class FindProductsDto {
   @IsOptional()
-  @IsBooleanString({ message: 'sale must be a boolean string' })
-  sale?: string;
+  @Type(() => Number)
+  @IsInt({ message: 'page must be an integer' })
+  @Min(1, { message: 'page must be at least 1' })
+  page?: number = 1;
 
   @IsOptional()
-  @IsBooleanString({ message: 'new must be a boolean string' })
-  new?: string;
+  @Type(() => Number)
+  @IsInt({ message: 'limit must be an integer' })
+  @Min(1, { message: 'limit must be at least 1' })
+  @Max(100, { message: 'limit must not exceed 100' })
+  limit?: number = 25;
 
-  @IsOptional()
-  @IsBooleanString({ message: 'hit must be a boolean string' })
-  hit?: string;
+  @Transform(normalizeBooleanQuery, { toClassOnly: true })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean({ message: 'sale must be one of: true, false, 1, 0' })
+  sale?: boolean;
+
+  @Transform(normalizeBooleanQuery, { toClassOnly: true })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean({ message: 'new must be one of: true, false, 1, 0' })
+  new?: boolean;
+
+  @Transform(normalizeBooleanQuery, { toClassOnly: true })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean({ message: 'hit must be one of: true, false, 1, 0' })
+  hit?: boolean;
 
   @IsOptional()
   @IsString({ message: 'categoryId must be a string' })

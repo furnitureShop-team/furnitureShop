@@ -1,30 +1,71 @@
-import { LoginDto } from './dto/login.dto.js';
-import { AuthService } from './auth.service.js';
-import type { Request, Response } from 'express';
-import { RegisterDto } from './dto/register.dto.js';
-import type { AuthRequest } from './types/auth-request.type.js';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import {
   BadRequestException,
   Body,
   Controller,
   Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
   Post,
   Req,
   Res,
   UseGuards,
-  HttpCode,
-  HttpStatus,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import type { CookieOptions, Request, Response } from 'express';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { authThrottle } from './auth-rate-limit.config.js';
+import { AuthService } from './auth.service.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { LoginDto } from './dto/login.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { VerifyPasswordResetCodeDto } from './dto/verify-password-reset-code.dto.js';
+import type { AuthRequest } from './types/auth-request.type.js';
 
-const REFRESH_COOKIE = 'refresh_token';
-const REFRESH_COOKIE_PATH = '/auth';
+export const REFRESH_COOKIE = 'refresh_token';
+export const REFRESH_COOKIE_PATH = '/api/auth';
+export const LEGACY_REFRESH_COOKIE_PATH = '/';
+
+export const getRefreshCookieOptions = (
+  path: string = REFRESH_COOKIE_PATH,
+): CookieOptions => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path,
+});
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Throttle(authThrottle('forgotPassword'))
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  requestPasswordReset(
+    @Body() dto: ForgotPasswordDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.authService.requestPasswordReset(dto.email, acceptLanguage);
+  }
+
+  @Throttle(authThrottle('resetPassword'))
+  @Post('verify-reset-code')
+  @HttpCode(HttpStatus.OK)
+  verifyPasswordResetCode(@Body() dto: VerifyPasswordResetCodeDto) {
+    return this.authService.verifyPasswordResetCode(dto.email, dto.code);
+  }
+
+  @Throttle(authThrottle('resetPassword'))
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(
+      { token: dto.token, email: dto.email, code: dto.code },
+      dto.password,
+    );
+  }
 
   @Throttle(authThrottle('register'))
   @Post('register')
@@ -68,9 +109,8 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.refresh(
-      this.readRefreshCookie(request),
-    );
+    const tokens = this.readAllRefreshCookies(request);
+    const result = await this.authService.refresh(tokens[0]);
 
     this.setRefreshCookie(response, result.refreshToken);
 
@@ -87,14 +127,18 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    await this.authService.logout(this.readRefreshCookie(request));
+    const tokens = this.readAllRefreshCookies(request);
 
-    response.clearCookie(REFRESH_COOKIE, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: REFRESH_COOKIE_PATH,
-    });
+    await Promise.all(tokens.map((token) => this.authService.logout(token)));
+
+    response.clearCookie(
+      REFRESH_COOKIE,
+      getRefreshCookieOptions(REFRESH_COOKIE_PATH),
+    );
+    response.clearCookie(
+      REFRESH_COOKIE,
+      getRefreshCookieOptions(LEGACY_REFRESH_COOKIE_PATH),
+    );
   }
 
   @Get('me')
@@ -103,21 +147,23 @@ export class AuthController {
     return this.authService.getCurrentUser(request.user!.id);
   }
 
-  private readRefreshCookie(request: Request): string | undefined {
+  public readAllRefreshCookies(request: Request): string[] {
     const cookieHeader = request.headers.cookie;
-    if (!cookieHeader) return undefined;
+    if (!cookieHeader) return [];
 
-    const entry = cookieHeader
-      .split(';')
-      .map((value) => value.trim())
-      .find((value) => value.startsWith(`${REFRESH_COOKIE}=`));
-    if (!entry) return undefined;
+    const tokens: string[] = [];
+    const entries = cookieHeader.split(';').map((v) => v.trim());
 
-    try {
-      return decodeURIComponent(entry.slice(REFRESH_COOKIE.length + 1));
-    } catch {
-      return undefined;
+    for (const entry of entries) {
+      if (entry.startsWith(`${REFRESH_COOKIE}=`)) {
+        try {
+          const raw = entry.slice(REFRESH_COOKIE.length + 1);
+          tokens.push(decodeURIComponent(raw));
+        } catch {}
+      }
     }
+
+    return [...new Set(tokens)];
   }
 
   private setRefreshCookie(response: Response, token: string) {
@@ -131,11 +177,13 @@ export class AuthController {
       : undefined;
 
     response.cookie(REFRESH_COOKIE, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: REFRESH_COOKIE_PATH,
+      ...getRefreshCookieOptions(REFRESH_COOKIE_PATH),
       ...(maxAge && { maxAge }),
     });
+
+    response.clearCookie(
+      REFRESH_COOKIE,
+      getRefreshCookieOptions(LEGACY_REFRESH_COOKIE_PATH),
+    );
   }
 }

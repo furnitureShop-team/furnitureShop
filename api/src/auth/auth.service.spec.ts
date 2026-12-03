@@ -21,6 +21,12 @@ describe('AuthService', () => {
   };
 
   const prismaService = {
+    user: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
+    $transaction: vi.fn(),
     refreshToken: {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
@@ -28,16 +34,32 @@ describe('AuthService', () => {
       create: vi.fn(),
     },
   };
+  const passwordResetEmailService = {
+    sendPasswordResetEmail: vi.fn(),
+  };
 
   let service: AuthService;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret-key-for-unit-tests');
+    vi.stubEnv(
+      'JWT_REFRESH_SECRET',
+      'test-jwt-refresh-secret-key-for-unit-tests',
+    );
+    vi.stubEnv('JWT_ACCESS_EXPIRES_IN', '15m');
+    vi.stubEnv('JWT_REFRESH_EXPIRES_IN', '7d');
+
     service = new AuthService(
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
       prismaService as unknown as PrismaService,
+      passwordResetEmailService as never,
     );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('hashes registration passwords and always assigns USER', async () => {
@@ -61,7 +83,9 @@ describe('AuthService', () => {
     expect(savedUser.username).toBe('shopper');
     expect(savedUser.role).toBe(Role.USER);
     expect(savedUser.password).not.toBe('correct horse battery');
-    expect(await bcrypt.compare('correct horse battery', savedUser.password)).toBe(true);
+    expect(
+      await bcrypt.compare('correct horse battery', savedUser.password),
+    ).toBe(true);
     expect(result).not.toHaveProperty('password');
   });
 
@@ -73,12 +97,18 @@ describe('AuthService', () => {
       password: await bcrypt.hash(password, 10),
       role: Role.USER,
     });
-    usersService.findPublicById.mockResolvedValue({ id: 'user-id', email: 'person@example.com' });
+    usersService.findPublicById.mockResolvedValue({
+      id: 'user-id',
+      email: 'person@example.com',
+    });
 
     jwtService.sign.mockReturnValue('access-token');
     prismaService.refreshToken.create.mockResolvedValue({ id: 'token-id' });
 
-    const result = await service.login({ email: ' PERSON@EXAMPLE.COM ' }, password);
+    const result = await service.login(
+      { email: ' PERSON@EXAMPLE.COM ' },
+      password,
+    );
 
     expect(usersService.findByEmail).toHaveBeenCalledWith('person@example.com');
     expect(result).toEqual({
@@ -123,7 +153,9 @@ describe('AuthService', () => {
         replacedBy: null,
       });
 
-      await expect(service.refresh(rawToken)).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(service.refresh(rawToken)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
     });
 
     it('revokes ALL user sessions on token reuse attack', async () => {
@@ -136,7 +168,9 @@ describe('AuthService', () => {
         replacedBy: 'new-token-id',
       });
 
-      await expect(service.refresh(rawToken)).rejects.toThrow('Token reuse detected. All sessions revoked.');
+      await expect(service.refresh(rawToken)).rejects.toThrow(
+        'Token reuse detected. All sessions revoked.',
+      );
 
       expect(prismaService.refreshToken.updateMany).toHaveBeenCalledWith({
         where: { userId: 'user-1', revokedAt: null },
@@ -152,9 +186,14 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 100000),
         revokedAt: null,
       });
-      usersService.findAuthIdentity.mockResolvedValue({ id: 'user-1', role: Role.USER });
+      usersService.findAuthIdentity.mockResolvedValue({
+        id: 'user-1',
+        role: Role.USER,
+      });
       usersService.findPublicById.mockResolvedValue({ id: 'user-1' });
-      prismaService.refreshToken.create.mockResolvedValue({ id: 'new-token-id' });
+      prismaService.refreshToken.create.mockResolvedValue({
+        id: 'new-token-id',
+      });
       jwtService.sign.mockReturnValue('new-access-token');
 
       const result = await service.refresh(rawToken);

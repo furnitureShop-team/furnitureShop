@@ -3,27 +3,59 @@
 - Интернет-магазин мебели для дома и офиса (B2C + B2B).
 - Интерфейс поддерживает русский, кыргызский и английский языки.
 
+## Версия Node.js
+
+Рекомендуемая версия для локальной разработки и CI — Node.js `24.22.2`.
+Она закреплена в корневом `.nvmrc`; оба CI-процесса используют этот файл.
+
+Оба пакета, `api` и `frontend`, поддерживают установку на Node.js
+`>=24.22.2 <25`: начиная с `24.22.2` и на более новых стабильных версиях
+ветки `24.x`. Этот диапазон указан в `engines.node` обоих пакетов.
+
+В обоих пакетах включён `engine-strict=true`. Версии ниже `24.22.2`
+и другие major-версии Node.js не поддерживаются.
+
+Для установки рекомендуемой версии через nvm:
+
+```bash
+nvm install 24.22.2
+nvm use 24.22.2
+```
+
+Проверьте версию:
+
+```bash
+node --version
+```
+
+Для рекомендуемой версии ожидается `v24.22.2`. Более новая версия `24.x`,
+удовлетворяющая указанному диапазону, также допускается при установке.
+
 ## Быстрый запуск
 
 **Backend:**
 - `cd api`
 - `npm ci`
 - `cp .env.example .env`
-- Заполнить `DATABASE_URL` в `.env`
+- Запустить PostgreSQL, создать пустую базу для магазина и указать её в `DATABASE_URL`.
+- Проверить `PUBLIC_API_URL` и `CORS_ORIGINS` в `.env`.
+- Сгенерировать два разных значения для `JWT_SECRET` и `JWT_REFRESH_SECRET`
+  по [инструкции для backend](api/README.md#генерация-jwt-секретов) и сохранить
+  их в локальном `.env`.
 - `npm run db:deploy`
 - `npm run db:generate`
-- `npm run db:seed`
+- `npm run db:seed` — по желанию, для локальных демоданных.
 - `npm run start:dev`
 
 **Frontend:**
 - `cd frontend`
 - `npm ci`
-- Создать `.env.local` с `NEXT_PUBLIC_API_URL=http://localhost:3001`
+- `cp .env.example .env.local` — пример задаёт `API_URL_SERVER=http://localhost:3001`.
 - `npm run dev`
 
 ## Требования
 
-- Node.js >= 22.18
+- Node.js `>=24.22.2 <25`; рекомендуемая версия — `24.22.2`.
 - npm
 - PostgreSQL 18
 
@@ -56,39 +88,55 @@
 **2. Настройка Backend**
 - `cd api`
 - `npm ci` — чистая установка зависимостей строго по `package-lock.json`.
-- `cp .env.example .env` — копирует пример `.env`. Заполните `DATABASE_URL`. Не коммитится.
+- `cp .env.example .env` — копирует пример `.env`. Заполните `DATABASE_URL` и
+  добавьте два разных случайных JWT-секрета, сгенерированных отдельно для этого
+  окружения. Проверьте `PUBLIC_API_URL` и `CORS_ORIGINS`. `.env` не коммитится.
+- Запустите PostgreSQL и подготовьте пустую базу из `DATABASE_URL`. Роли из строки
+  подключения нужны права на применение миграций.
 - `npm run db:deploy` — применяет все существующие миграции к базе.
 - `npm run db:generate` — генерирует Prisma Client из схемы.
-- `npm run db:seed` — заполняет БД тестовыми данными (фикстуры).
+- `npm run db:seed` — по желанию заполняет локальную БД тестовыми данными (фикстуры).
 - `npm run start:dev` — запускает NestJS в dev-режиме. API: `http://localhost:3001`.
 
 **3. Настройка Frontend (второй терминал)**
 - `cd frontend`
 - `npm ci` — чистая установка зависимостей фронтенда.
-- Создайте файл `.env.local` в папке `frontend`:
-- `NEXT_PUBLIC_API_URL=http://localhost:3001` — URL бэкенда. Переменные с `NEXT_PUBLIC_` доступны в браузере. Не коммитится.
+- `cp .env.example .env.local` — укажите серверный адрес backend в `API_URL_SERVER`.
+  По умолчанию используется `http://localhost:3001`. Браузер обращается к `/api`
+  на origin frontend. `.env.local` не коммитится.
 - `npm run dev` — запускает Next.js. Сайт: `http://localhost:3000`.
+
+В PowerShell для копирования env-файлов используйте `Copy-Item .env.example .env`
+в `api/` и `Copy-Item .env.example .env.local` в `frontend/`. Если политика
+выполнения блокирует `npm.ps1`, используйте `npm.cmd` во всех командах npm.
+
+Для production используйте инструкции [backend](api/README.md#production-запуск)
+и [frontend](frontend/README.md#production-запуск). Перед запуском frontend
+настройте доверенный ingress. При смене `API_URL_SERVER` пересоберите frontend.
 
 ## Полезные команды
 
-- `npm ci` — Чистая установка по `package-lock.json`.
-- `npm install` — Установка + обновление `package-lock.json`.
-- `npm run lint` — Проверка кода линтером.
-- `npm run build` — Сборка для production.
-- `npm test` — Запуск тестов.
-- `npm run format` — Форматирование Prettier (только api).
+- `npm ci` — чистая установка по `package-lock.json`.
+- `npm install` — установка и обновление `package-lock.json`.
+- `npm run lint` — проверка кода линтером.
+- `npm run build` — сборка для production.
+- `npm test` — запуск тестов.
+- `npm run format` — форматирование Prettier.
 
 ## Безопасность и управление аккаунтами
 
 ### Демо-аккаунты (только для локальной разработки)
+
 - При запуске `npm run db:seed` создаются демо-пользователи: `demo_buyer`, `demo_company`, `demo_manager`, `demo_warehouse`.
 - Пароль для всех аккаунтов задаётся через переменную `DEMO_PASSWORD` (минимум 8 символов).
-- В `development` её можно не задавать — будет использован дефолт `12345678`.
-- Вне `development` (CI, staging) переменная **обязательна**, иначе сид завершится с ошибкой.
+- В `development` или при незаданном `NODE_ENV` используется дефолт `12345678`, если переменная пуста или отсутствует.
+- В других непродовых режимах нужен явный пароль. В `production` демо-seed запрещён.
 - **Демо-администратор намеренно не создаётся**, чтобы можно было проверить ограничения ролей (`demo_manager` → `MANAGER`, `demo_warehouse` → `WAREHOUSE`).
 
 ### Создание администратора
-Для создания администратора используйте интерактивную команду:
+
+Для создания администратора задайте `ADMIN_EMAIL` и `ADMIN_USERNAME`
+и выполните интерактивную команду из `api/`.
 
 ```bash
 npm run admin:create

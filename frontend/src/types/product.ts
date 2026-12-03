@@ -1,4 +1,4 @@
-import type { Category } from "@/types/category";
+import type { Category } from '@/types/category';
 
 export type MediaType = 'IMAGE' | 'VIDEO' | 'PDF';
 
@@ -38,4 +38,12 @@ export interface Product {
 
   category: Category;
   images: ProductImage[];
+}
+
+export interface ProductPage {
+  data: Product[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }

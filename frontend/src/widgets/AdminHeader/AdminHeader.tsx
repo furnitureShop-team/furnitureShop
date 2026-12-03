@@ -1,7 +1,9 @@
-"use client";
+'use client';
 
-import { useRouter } from "@/i18n/navigation";
-import { useAuthStore } from "@/store/useAuthStore";
+import { routing } from '@/i18n/routing';
+import { usePathname, useRouter } from '@/i18n/navigation';
+import { useAuthStore } from '@/store/useAuthStore';
+import { hasLocale, useLocale, useTranslations } from 'next-intl';
 
 interface AdminHeaderProps {
   onMenuClick: () => void;
@@ -9,13 +11,16 @@ interface AdminHeaderProps {
 
 export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const locale = useLocale();
+  const t = useTranslations('AdminNavigation');
 
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
 
   const handleLogout = async () => {
     await logout();
-    router.replace("/admin/login");
+    router.replace('/admin/login');
   };
 
   return (
@@ -24,7 +29,7 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
         <button
           type="button"
           onClick={onMenuClick}
-          aria-label="Open menu"
+          aria-label={t('openMenu')}
           className="flex size-10 items-center justify-center rounded-lg border border-gray-200 text-xl lg:hidden"
         >
           ☰
@@ -36,18 +41,45 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
           </p>
 
           <p className="text-xs text-gray-500">
-            {user?.role}
+            {user?.role ? t(`roles.${user.role}`) : ''}
           </p>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleLogout}
-        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
-      >
-        Logout
-      </button>
+      <div className="flex items-center gap-2 sm:gap-3">
+        <label className="sr-only" htmlFor="admin-language">
+          {t('language')}
+        </label>
+        <select
+          id="admin-language"
+          value={locale}
+          onChange={(event) => {
+            const nextLocale = event.target.value;
+            if (!hasLocale(routing.locales, nextLocale)) return;
+
+            const search = window.location.search;
+            const targetPath = search ? `${pathname}${search}` : pathname;
+
+            router.replace(targetPath, { locale: nextLocale });
+          }}
+          aria-label={t('language')}
+          className="rounded-lg border border-gray-200 bg-white px-2 py-2 text-sm text-gray-700 hover:border-gray-400"
+        >
+          {routing.locales.map((availableLocale) => (
+            <option key={availableLocale} value={availableLocale}>
+              {availableLocale.toUpperCase()}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 sm:px-4"
+        >
+          {t('logout')}
+        </button>
+      </div>
     </header>
   );
 }

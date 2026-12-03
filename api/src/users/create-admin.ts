@@ -54,9 +54,14 @@ try {
     throw new Error('Set a valid ADMIN_EMAIL environment variable');
   }
   if (!username || username.length < 3 || username.length > 64) {
-    throw new Error('Set ADMIN_USERNAME to a value between 3 and 64 characters');
+    throw new Error(
+      'Set ADMIN_USERNAME to a value between 3 and 64 characters',
+    );
   }
-  if (Buffer.byteLength(password, 'utf8') < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+  if (
+    Buffer.byteLength(password, 'utf8') < 8 ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
     throw new Error('Password must be between 8 and 72 bytes');
   }
   if (!Number.isInteger(saltRounds) || saltRounds < 10 || saltRounds > 15) {
@@ -71,7 +76,9 @@ try {
         select: { id: true },
       });
       if (existingAdmin) {
-        throw new Error('An administrator already exists; refusing to create another');
+        throw new Error(
+          'An administrator already exists; refusing to create another',
+        );
       }
 
       await transaction.user.create({
@@ -83,7 +90,9 @@ try {
   );
   stdout.write('Administrator account created.\n');
 } catch (error) {
-  stdout.write(`${error instanceof Error ? error.message : 'Administrator creation failed'}\n`);
+  stdout.write(
+    `${error instanceof Error ? error.message : 'Administrator creation failed'}\n`,
+  );
   process.exitCode = 1;
 } finally {
   await prisma.$disconnect();

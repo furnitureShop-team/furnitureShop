@@ -1,9 +1,7 @@
-import axiosApi from "@/axios";
+import axiosApi from '@/axios';
+import { buildAdminCategoryTree } from './adminCategoryTree';
 
-export type CategorySegment =
-  | "HOME"
-  | "OFFICE"
-  | "COMMON";
+export type CategorySegment = 'HOME' | 'OFFICE' | 'COMMON';
 
 export interface AdminCategory {
   id: string;
@@ -24,17 +22,13 @@ export interface CreateCategoryPayload {
 }
 
 export const getAdminCategories = async () => {
-  const response =
-    await axiosApi.get<AdminCategory[]>("/categories");
+  const response = await axiosApi.get<AdminCategory[]>('/categories');
 
-  return response.data;
+  return buildAdminCategoryTree(response.data);
 };
 
-export const createAdminCategory = async (
-  payload: CreateCategoryPayload,
-) => {
-  const response =
-    await axiosApi.post<AdminCategory>("/categories", payload);
+export const createAdminCategory = async (payload: CreateCategoryPayload) => {
+  const response = await axiosApi.post<AdminCategory>('/categories', payload);
 
   return response.data;
 };
@@ -45,8 +39,10 @@ export const updateAdminCategory = async (
   id: string,
   payload: UpdateCategoryPayload,
 ) => {
-  const response =
-    await axiosApi.patch<AdminCategory>(`/categories/${id}`, payload );
+  const response = await axiosApi.patch<AdminCategory>(
+    `/categories/${id}`,
+    payload,
+  );
 
   return response.data;
 };

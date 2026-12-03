@@ -7,6 +7,7 @@ import { UsersModule } from '../users/users.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
+import { PasswordResetEmailService } from './password-reset-email.service.js';
 
 @Module({
   imports: [
@@ -19,23 +20,38 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
         const accessExpiresIn = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
         const refreshExpiresIn = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
 
-        if (!secret) {
+        if (!secret?.trim()) {
           throw new Error('JWT_SECRET is required');
         }
-        if (!refreshSecret) {
+        if (!refreshSecret?.trim()) {
           throw new Error('JWT_REFRESH_SECRET is required');
+        }
+        if (
+          secret !== secret.trim() ||
+          refreshSecret !== refreshSecret.trim()
+        ) {
+          throw new Error(
+            'JWT secrets must not contain leading or trailing whitespace',
+          );
         }
         if (secret === refreshSecret) {
           throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must differ');
         }
-        if (Buffer.byteLength(secret, 'utf8') < 32 || Buffer.byteLength(refreshSecret, 'utf8') < 32) {
+        if (
+          Buffer.byteLength(secret, 'utf8') < 32 ||
+          Buffer.byteLength(refreshSecret, 'utf8') < 32
+        ) {
           throw new Error('JWT secrets must each be at least 32 characters');
         }
         if (!/^[1-9]\d*[smhd]$/.test(accessExpiresIn)) {
-          throw new Error('JWT_ACCESS_EXPIRES_IN must be a positive duration (for example 15m)');
+          throw new Error(
+            'JWT_ACCESS_EXPIRES_IN must be a positive duration (for example 15m)',
+          );
         }
         if (!/^[1-9]\d*[smhd]$/.test(refreshExpiresIn)) {
-          throw new Error('JWT_REFRESH_EXPIRES_IN must be a positive duration (for example 7d)');
+          throw new Error(
+            'JWT_REFRESH_EXPIRES_IN must be a positive duration (for example 7d)',
+          );
         }
 
         return {
@@ -52,7 +68,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, PasswordResetEmailService, JwtAuthGuard, RolesGuard],
   exports: [JwtAuthGuard, RolesGuard, JwtModule, PrismaModule],
 })
 export class AuthModule {}

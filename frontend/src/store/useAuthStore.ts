@@ -1,14 +1,14 @@
-import axios from "axios";
-import { create } from "zustand";
-import axiosApi, { setAccessToken } from "@/axios";
-import { useCartStore } from "./useCartStore";
+import axios from 'axios';
+import { create } from 'zustand';
+import axiosApi from '@/axios';
+import { useCartStore } from './useCartStore';
 import type {
   AuthUser,
   LoginCredentials,
   LoginResponse,
   RefreshResponse,
   RegisterCredentials,
-} from "@/types/auth";
+} from '@/types/auth';
 
 interface AuthState {
   user: AuthUser | null;
@@ -21,7 +21,9 @@ interface AuthState {
   register: (credentials: RegisterCredentials) => Promise<boolean>;
   restoreSession: () => Promise<void>;
   logout: () => Promise<void>;
+  expireSession: () => Promise<void>;
   clearError: () => void;
+  updateToken: (token: string) => void;
 }
 
 const getErrorMessage = (error: unknown): string => {
@@ -33,16 +35,24 @@ const getErrorMessage = (error: unknown): string => {
     const message = error.response?.data?.message;
 
     if (Array.isArray(message)) {
-      return message.join(", ");
+      return message.join(', ');
     }
 
-    if (typeof message === "string") {
+    if (typeof message === 'string') {
       return message;
     }
   }
 
-  return "Authentication request failed";
+  return 'Authentication request failed';
 };
+
+async function initializeAuthenticatedCart(): Promise<void> {
+  try {
+    await useCartStore.getState().setMode('authed');
+  } catch (error) {
+    console.error('Cart initialization failed', error);
+  }
+}
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
@@ -51,34 +61,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isInitialized: false,
   error: null,
 
-  login: async (credentials) => {
-    set({
-      isLoading: true,
-      error: null,
-    });
+  updateToken: (token) => set({ accessToken: token }),
 
+  login: async (credentials) => {
+    set({ isLoading: true, error: null });
+
+    let data: LoginResponse;
     try {
       const response = await axiosApi.post<LoginResponse>(
-        "/auth/login",
+        '/auth/login',
         credentials,
       );
-
-      setAccessToken(response.data.accessToken);
-
-      set({
-        user: response.data.user,
-        accessToken: response.data.accessToken,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-
-      await useCartStore.getState().setMode("authed");
-
-      return true;
+      data = response.data;
     } catch (error) {
-      setAccessToken(null);
-
       set({
         user: null,
         accessToken: null,
@@ -86,35 +81,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: getErrorMessage(error),
       });
-
       return false;
     }
+
+    set({
+      user: data.user,
+      accessToken: data.accessToken,
+      isLoading: false,
+      isInitialized: true,
+      error: null,
+    });
+
+    await initializeAuthenticatedCart();
+    return true;
   },
 
   register: async (credentials) => {
     set({ isLoading: true, error: null });
 
+    let data: LoginResponse;
     try {
       const response = await axiosApi.post<LoginResponse>(
-        "/auth/register",
+        '/auth/register',
         credentials,
       );
-
-      setAccessToken(response.data.accessToken);
-
-      set({
-        user: response.data.user,
-        accessToken: response.data.accessToken,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-
-      await useCartStore.getState().setMode("authed");
-
-      return true;
+      data = response.data;
     } catch (error) {
-      setAccessToken(null);
       set({
         user: null,
         accessToken: null,
@@ -124,56 +116,70 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       return false;
     }
+
+    set({
+      user: data.user,
+      accessToken: data.accessToken,
+      isLoading: false,
+      isInitialized: true,
+      error: null,
+    });
+
+    await initializeAuthenticatedCart();
+    return true;
   },
 
   restoreSession: async () => {
-    if (get().isInitialized || get().isLoading) {
+    if (get().isInitialized || get().isLoading) return;
+
+    set({ isLoading: true, error: null });
+
+    let user: AuthUser;
+    try {
+      const refreshResponse =
+        await axiosApi.post<RefreshResponse>('/auth/refresh');
+
+      get().updateToken(refreshResponse.data.accessToken);
+
+      const userResponse = await axiosApi.get<AuthUser>('/auth/me');
+      user = userResponse.data;
+    } catch {
+      set({
+        user: null,
+        accessToken: null,
+        isLoading: false,
+        isInitialized: true,
+        error: null,
+      });
+      await useCartStore.getState().setMode('guest');
       return;
     }
 
     set({
-      isLoading: true,
+      user,
+      isLoading: false,
+      isInitialized: true,
       error: null,
     });
 
-    try {
-      const refreshResponse =
-        await axiosApi.post<RefreshResponse>("/auth/refresh");
+    await initializeAuthenticatedCart();
+  },
 
-      setAccessToken(refreshResponse.data.accessToken);
-
-      const userResponse = await axiosApi.get<AuthUser>("/auth/me");
-
-      set({
-        user: userResponse.data,
-        accessToken: refreshResponse.data.accessToken,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-
-      await useCartStore.getState().setMode("authed");
-    } catch {
-      setAccessToken(null);
-
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-
-      await useCartStore.getState().setMode("guest");
-    }
+  expireSession: async () => {
+    set({
+      user: null,
+      accessToken: null,
+      isLoading: false,
+      isInitialized: true,
+      error: null,
+    });
+    await useCartStore.getState().setMode('guest');
   },
 
   logout: async () => {
     try {
-      await axiosApi.post("/auth/logout");
+      await axiosApi.post('/auth/logout');
     } finally {
-      setAccessToken(null);
-
       set({
         user: null,
         accessToken: null,
@@ -181,9 +187,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isInitialized: true,
         error: null,
       });
-
-      await useCartStore.getState().clearCart();
-      useCartStore.getState().setMode("guest");
+      await useCartStore.getState().setMode('guest');
     }
   },
 

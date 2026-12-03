@@ -25,6 +25,15 @@ describe('UpdateProductDto', () => {
     });
   });
 
+  it('trims and validates a partial currency update', async () => {
+    await expect(validate({ currency: ' usd ' })).resolves.toMatchObject({
+      currency: 'USD',
+    });
+    await expect(validate({ currency: 'US DOLLAR' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
   it.each(['price', 'oldPrice', 'wholesalePrice'] as const)(
     'inherits price restrictions for %s',
     async (field) => {
@@ -40,7 +49,7 @@ describe('UpdateProductDto', () => {
     },
   );
 
-  it.each(['name', 'slug', 'price', 'stock', 'categoryId'])(
+  it.each(['name', 'slug', 'price', 'stock', 'categoryId', 'currency'])(
     'rejects null for %s',
     async (field) => {
       await expect(validate({ [field]: null })).rejects.toBeInstanceOf(

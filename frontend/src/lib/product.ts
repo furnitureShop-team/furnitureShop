@@ -1,41 +1,57 @@
 export const PRODUCT_PLACEHOLDER =
-  "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600";
+  'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=600';
 
 interface ImageObject {
+  id?: string | null;
   url?: string | null;
   isMain?: boolean | null;
+  type?: 'IMAGE' | 'VIDEO' | 'PDF' | null;
+  sortOrder?: number | null;
+  createdAt?: string | Date | null;
 }
 
 export function getProductMainImage(
   product?: { images?: Array<ImageObject | string | null | undefined> } | null,
   fallback = PRODUCT_PLACEHOLDER,
 ): string {
-  if (
-    !product ||
-    !Array.isArray(product.images) ||
-    product.images.length === 0
-  ) {
+  const images = product?.images;
+
+  if (!Array.isArray(images) || images.length === 0) {
     return fallback;
   }
 
-  const images = product.images;
+  const imageObjects = images
+    .filter(
+      (item): item is ImageObject =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof item.url === 'string' &&
+        item.url.trim() !== '' &&
+        (item.type === undefined ||
+          item.type === null ||
+          item.type === 'IMAGE'),
+    )
+    .sort(
+      (a, b) =>
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+        String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) ||
+        String(a.id ?? a.url ?? '').localeCompare(String(b.id ?? b.url ?? '')),
+    );
 
-  for (const item of images) {
-    if (typeof item === "object" && item !== null && item.isMain && item.url) {
-      return item.url;
-    }
+  const mainImage = imageObjects.find((image) => image.isMain);
+  if (mainImage?.url) {
+    return mainImage.url;
   }
 
-  for (const item of images) {
-    if (typeof item === "string" && item.trim() !== "") {
-      return item;
-    }
-    if (typeof item === "object" && item !== null && item.url) {
-      return item.url;
-    }
+  if (imageObjects[0]?.url) {
+    return imageObjects[0].url;
   }
 
-  return fallback;
+  const legacyUrl = images.find(
+    (item): item is string => typeof item === 'string' && item.trim() !== '',
+  );
+
+  return legacyUrl ?? fallback;
 }
 
 export function calculateProductDiscount(

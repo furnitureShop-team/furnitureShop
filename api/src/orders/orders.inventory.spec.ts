@@ -1,8 +1,61 @@
-import { OrderStatus, Prisma, Role } from '@prisma/client';
+import { ConflictException } from '@nestjs/common';
+import { OrdersService } from './orders.service.js';
+import {
+  DeliveryFeeStatus,
+  OrderStatus,
+  Prisma,
+  Role,
+  StockMovementType,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InventoryService } from '../inventory/inventory.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { OrdersService } from './orders.service.js';
+import type { OrderWithProductAndUser } from './orders.mapper.js';
+
+function createUpdatedOrder(
+  status: OrderStatus,
+  quantity: number,
+): OrderWithProductAndUser {
+  const date = new Date('2026-11-05T00:00:00.000Z');
+  const unitPrice = new Prisma.Decimal('10.00');
+
+  return {
+    id: 'order-1',
+    status,
+    paymentMethod: 'CASH_ON_DELIVERY',
+    deliveryMethod: 'PICKUP',
+    deliveryFeeStatus: DeliveryFeeStatus.CONFIRMED,
+    userId: null,
+    user: null,
+    customerName: 'Test customer',
+    customerPhone: '+996700123456',
+    customerEmail: null,
+    userType: 'INDIVIDUAL',
+    companyName: null,
+    inn: null,
+    okpo: null,
+    deliveryAddress: null,
+    comment: null,
+    totalAmount: unitPrice.mul(quantity),
+    deliveryFee: new Prisma.Decimal('0.00'),
+    currency: 'KGS',
+    createdAt: date,
+    updatedAt: date,
+    items: [
+      {
+        id: 'order-item-1',
+        orderId: 'order-1',
+        productId: 'product-1',
+        productName: 'Chair',
+        productSlug: 'chair',
+        unitPrice,
+        quantity,
+        createdAt: date,
+        product: null,
+      },
+    ],
+  };
+}
 
 describe('OrdersService warehouse inventory integration', () => {
   let service: OrdersService;
@@ -46,6 +99,8 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        stock: 2,
+        isActive: true,
         inventoryManaged: true,
       },
     ]);
@@ -83,6 +138,8 @@ describe('OrdersService warehouse inventory integration', () => {
         name: 'Chair',
         slug: 'chair',
         price: new Prisma.Decimal(10),
+        stock: 1,
+        isActive: true,
         inventoryManaged: false,
       },
     ]);
@@ -100,51 +157,151 @@ describe('OrdersService warehouse inventory integration', () => {
     expect(tx.product.updateMany).toHaveBeenCalledOnce();
   });
 
-  it('restores reserved units atomically when an order is cancelled', async () => {
-    prisma.order.findUnique.mockResolvedValue({
-      id: 'order-1',
-      status: OrderStatus.NEW,
-      items: [{ productId: 'product-1', quantity: 2 }],
-    });
-    tx.order.findUnique.mockResolvedValue({
-      id: 'order-1',
-      status: OrderStatus.CANCELED,
+  it('rejects an order with an inactive product before any stock or inventory write', async () => {
+    const activeProduct = {
+      id: 'product-1',
+      name: 'Chair',
+      slug: 'chair',
+      price: new Prisma.Decimal(10),
+      isActive: true,
+      inventoryManaged: true,
+      stock: 2,
+    };
+    tx.product.findMany.mockResolvedValue([
+      activeProduct,
+      {
+        ...activeProduct,
+        id: 'product-2',
+        name: 'Inactive table',
+        slug: 'inactive-table',
+        isActive: false,
+      },
+    ]);
+
+    await expect(
+      service.create({
+        customerName: 'Test customer',
+        customerPhone: '+996700123456',
+        paymentMethod: 'CASH_ON_DELIVERY',
+        deliveryMethod: 'PICKUP',
+        items: [
+          { productId: 'product-1', quantity: 1 },
+          { productId: 'product-2', quantity: 1 },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message:
+        'Product "Inactive table" is inactive or removed and cannot be ordered',
     });
 
-    await service.updateStatus(
+    expect(tx.order.create).not.toHaveBeenCalled();
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
+    expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+  });
+
+  it('allows an order after a soft-deleted product has been restored', async () => {
+    tx.product.findMany.mockResolvedValue([
+      {
+        id: 'product-1',
+        name: 'Chair',
+        slug: 'chair',
+        price: new Prisma.Decimal(10),
+        stock: 1,
+        isActive: true,
+        inventoryManaged: false,
+      },
+    ]);
+    tx.order.create.mockResolvedValue({ id: 'order-1' });
+
+    await service.create({
+      customerName: 'Customer',
+      customerPhone: '123',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      deliveryMethod: 'PICKUP',
+      items: [{ productId: 'product-1', quantity: 1 }],
+    } as any);
+
+    expect(tx.order.create).toHaveBeenCalledOnce();
+    expect(tx.product.updateMany).toHaveBeenCalledOnce();
+  });
+
+  it('restores reserved units atomically when an order is cancelled', async () => {
+    tx.order.findUnique
+      .mockResolvedValueOnce({
+        id: 'order-1',
+        status: OrderStatus.NEW,
+        items: [{ productId: 'product-1', quantity: 2 }],
+      })
+      .mockResolvedValueOnce(createUpdatedOrder(OrderStatus.CANCELED, 2));
+
+    tx.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.updateStatus(
       'order-1',
-      { status: OrderStatus.CANCELED } as any,
+      { status: OrderStatus.CANCELED },
       'manager-1',
     );
 
     expect(tx.order.updateMany).toHaveBeenCalledWith({
-      where: { id: 'order-1', status: OrderStatus.NEW },
-      data: { status: OrderStatus.CANCELED },
+      where: {
+        id: 'order-1',
+        status: OrderStatus.NEW,
+      },
+      data: {
+        status: OrderStatus.CANCELED,
+      },
     });
+
     expect(inventory.restoreCanceledOrder).toHaveBeenCalledWith(
       tx,
       'order-1',
       [{ productId: 'product-1', quantity: 2 }],
       'manager-1',
     );
+
+    expect(result).toMatchObject({
+      id: 'order-1',
+      status: OrderStatus.CANCELED,
+      totalAmount: '20',
+      deliveryFee: '0',
+      items: [
+        {
+          productId: 'product-1',
+          unitPrice: '10',
+          quantity: 2,
+        },
+      ],
+      availableTransitions: [],
+    });
   });
 
   it('marks reserved units sold in the delivered-order transaction', async () => {
-    prisma.order.findUnique.mockResolvedValue({
-      id: 'order-1',
-      status: OrderStatus.PROCESSING,
-      items: [{ productId: 'product-1', quantity: 1 }],
-    });
-    tx.order.update.mockResolvedValue({
-      id: 'order-1',
-      status: OrderStatus.DELIVERED,
-    });
+    tx.order.findUnique
+      .mockResolvedValueOnce({
+        id: 'order-1',
+        status: OrderStatus.PROCESSING,
+        items: [{ productId: 'product-1', quantity: 1 }],
+      })
+      .mockResolvedValueOnce(createUpdatedOrder(OrderStatus.DELIVERED, 1));
 
-    await service.updateStatus(
+    tx.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.updateStatus(
       'order-1',
-      { status: OrderStatus.DELIVERED } as any,
+      { status: OrderStatus.DELIVERED },
       'manager-1',
     );
+
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'order-1',
+        status: OrderStatus.PROCESSING,
+      },
+      data: {
+        status: OrderStatus.DELIVERED,
+      },
+    });
 
     expect(inventory.sellReservedOrderUnits).toHaveBeenCalledWith(
       tx,
@@ -152,5 +309,166 @@ describe('OrdersService warehouse inventory integration', () => {
       [{ productId: 'product-1', quantity: 1 }],
       'manager-1',
     );
+
+    expect(result).toMatchObject({
+      id: 'order-1',
+      status: OrderStatus.DELIVERED,
+      totalAmount: '10',
+      deliveryFee: '0',
+      items: [
+        {
+          productId: 'product-1',
+          unitPrice: '10',
+          quantity: 1,
+        },
+      ],
+      availableTransitions: [],
+    });
+  });
+
+  it('should throw ConflictException on invalid transition (DELIVERED -> CANCELED)', async () => {
+    tx.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.DELIVERED,
+      items: [{ productId: 'product-1', quantity: 2 }],
+    });
+
+    await expect(
+      service.updateStatus('order-1', { status: OrderStatus.CANCELED } as any),
+    ).rejects.toThrow(ConflictException);
+
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+    expect(inventory.restoreCanceledOrder).not.toHaveBeenCalled();
+  });
+
+  it('restores an old order once without creating more units on repeated cancellation', async () => {
+    let status: OrderStatus = OrderStatus.PROCESSING;
+    tx.order.findUnique.mockImplementation(async () =>
+      createUpdatedOrder(status, 2),
+    );
+    tx.order.updateMany.mockImplementation(
+      async ({ data }: { data: { status: OrderStatus } }) => {
+        status = data.status;
+        return { count: 1 };
+      },
+    );
+
+    tx.product.findUnique = vi.fn().mockResolvedValue({
+      id: 'product-1',
+      inventoryManaged: true,
+    });
+    tx.product.update = vi.fn().mockResolvedValue({});
+    tx.warehouse = {
+      findFirst: vi.fn().mockResolvedValue({ id: 'warehouse-1' }),
+    };
+    const createUnits = vi.fn(
+      async ({ data }: { data: Prisma.ProductUnitCreateManyInput[] }) => ({
+        count: data.length,
+      }),
+    );
+    tx.productUnit = {
+      findMany: vi.fn().mockResolvedValue([]),
+      createMany: createUnits,
+    };
+    tx.stockMovement = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      createMany: vi.fn().mockResolvedValue({ count: 2 }),
+    };
+
+    const prismaService = prisma as PrismaService;
+    const orders = new OrdersService(
+      prismaService,
+      new InventoryService(prismaService),
+    );
+    const cancel = () =>
+      orders.updateStatus('order-1', { status: OrderStatus.CANCELED });
+
+    await expect(cancel()).resolves.toMatchObject({
+      status: OrderStatus.CANCELED,
+    });
+    await expect(cancel()).rejects.toBeInstanceOf(ConflictException);
+
+    expect(tx.order.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'order-1', status: OrderStatus.PROCESSING },
+      data: { status: OrderStatus.CANCELED },
+    });
+    expect(tx.product.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'product-1' },
+      data: { stock: { increment: 2 } },
+    });
+
+    expect(createUnits).toHaveBeenCalledOnce();
+    const [{ data: units }] = createUnits.mock.calls[0];
+    expect(units).toHaveLength(2);
+    expect(new Set(units.map(({ barcode }) => barcode)).size).toBe(2);
+
+    expect(tx.stockMovement.createMany).toHaveBeenCalledExactlyOnceWith({
+      data: units.map(({ id }) =>
+        expect.objectContaining({
+          productUnitId: id,
+          type: StockMovementType.RELEASED,
+          orderId: 'order-1',
+        }),
+      ),
+    });
+  });
+
+  it('should NOT restore stock twice under concurrent cancellation attempts (race condition guard)', async () => {
+    tx.order.findUnique.mockResolvedValue({
+      id: 'order-1',
+      status: OrderStatus.NEW,
+      items: [{ productId: 'product-1', quantity: 2 }],
+    });
+    tx.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.updateStatus('order-1', { status: OrderStatus.CANCELED } as any),
+    ).rejects.toThrow(ConflictException);
+
+    expect(inventory.restoreCanceledOrder).not.toHaveBeenCalled();
+  });
+
+  it('should throw NotFoundException if order does not exist', async () => {
+    tx.order.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.updateStatus('non-existent', {
+        status: OrderStatus.CANCELED,
+      } as any),
+    ).rejects.toThrow();
+  });
+
+  describe('InventoryService.restoreCanceledOrder idempotency (Task-140 [B-14])', () => {
+    it('does not increment stock or create duplicate units when order release movement already exists', async () => {
+      const realInventory = new InventoryService({} as PrismaService);
+      const localTx: any = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        stockMovement: {
+          findFirst: vi.fn().mockResolvedValue({ id: 'movement-1' }),
+          createMany: vi.fn(),
+        },
+        product: {
+          findUnique: vi.fn(),
+          update: vi.fn(),
+        },
+        productUnit: {
+          findMany: vi.fn(),
+          updateMany: vi.fn(),
+          createMany: vi.fn(),
+        },
+      };
+
+      await realInventory.restoreCanceledOrder(
+        localTx,
+        'order-1',
+        [{ productId: 'product-1', quantity: 2 }],
+        'manager-1',
+      );
+
+      expect(localTx.stockMovement.findFirst).toHaveBeenCalledOnce();
+      expect(localTx.product.update).not.toHaveBeenCalled();
+      expect(localTx.productUnit.createMany).not.toHaveBeenCalled();
+      expect(localTx.stockMovement.createMany).not.toHaveBeenCalled();
+    });
   });
 });

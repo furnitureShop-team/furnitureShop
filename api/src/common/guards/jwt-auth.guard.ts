@@ -35,9 +35,12 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (
-      !payload || typeof payload.sub !== 'string' ||
-      !payload.sub.trim() || typeof payload.exp !== 'number' ||
-      !Number.isFinite(payload.exp) || payload.tokenUse !== 'access'
+      !payload ||
+      typeof payload.sub !== 'string' ||
+      !payload.sub.trim() ||
+      typeof payload.exp !== 'number' ||
+      !Number.isFinite(payload.exp) ||
+      payload.tokenUse !== 'access'
     ) {
       throw new UnauthorizedException();
     }
