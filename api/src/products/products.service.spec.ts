@@ -8,6 +8,93 @@ import { ResourceNotFoundException } from '../common/exceptions/resource-not-fou
 import { Prisma } from '@prisma/client';
 import { publicProductSelect } from './public-product.select.js';
 
+describe('ProductsService public detail lookup', () => {
+  const findUnique = vi.fn();
+  const service = new ProductsService({
+    product: { findUnique },
+  } as unknown as PrismaService);
+
+  const activeProduct = {
+    id: 'product-id',
+    slug: 'oak-chair',
+    isActive: true,
+  };
+
+  beforeEach(() => {
+    findUnique.mockReset();
+  });
+
+  it('finds a product by ID', async () => {
+    findUnique.mockResolvedValueOnce(activeProduct);
+
+    await expect(service.findOne('product-id')).resolves.toBe(activeProduct);
+
+    expect(findUnique).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'product-id' },
+      select: publicProductSelect,
+    });
+  });
+
+  it('falls back to slug when no product has the requested ID', async () => {
+    findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(activeProduct);
+
+    await expect(service.findOne('oak-chair')).resolves.toBe(activeProduct);
+
+    expect(findUnique).toHaveBeenNthCalledWith(1, {
+      where: { id: 'oak-chair' },
+      select: publicProductSelect,
+    });
+    expect(findUnique).toHaveBeenNthCalledWith(2, {
+      where: { slug: 'oak-chair' },
+      select: publicProductSelect,
+    });
+  });
+
+  it('gives an ID match priority over a slug match', async () => {
+    const productWithMatchingId = {
+      ...activeProduct,
+      id: 'shared-value',
+      slug: 'id-match',
+    };
+    findUnique.mockResolvedValueOnce(productWithMatchingId);
+
+    await expect(service.findOne('shared-value')).resolves.toBe(
+      productWithMatchingId,
+    );
+
+    expect(findUnique).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'shared-value' },
+      select: publicProductSelect,
+    });
+  });
+
+  it('does not return an inactive product found by ID', async () => {
+    findUnique.mockResolvedValueOnce({
+      ...activeProduct,
+      isActive: false,
+    });
+
+    await expect(service.findOne('product-id')).rejects.toBeInstanceOf(
+      ResourceNotFoundException,
+    );
+
+    expect(findUnique).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'product-id' },
+      select: publicProductSelect,
+    });
+  });
+
+  it('does not return an inactive product found by slug', async () => {
+    findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...activeProduct, isActive: false });
+
+    await expect(service.findOne('oak-chair')).rejects.toBeInstanceOf(
+      ResourceNotFoundException,
+    );
+  });
+});
+
 describe('ProductsService inventory managed stock', () => {
   let service: ProductsService;
   let prisma: any;

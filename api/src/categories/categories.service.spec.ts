@@ -36,6 +36,19 @@ describe('CategoriesService parent validation', () => {
     service = new CategoriesService(prisma as unknown as PrismaService);
   });
 
+  it('returns an existing category', async () => {
+    await expect(service.findOne('root')).resolves.toMatchObject({
+      id: 'root',
+      slug: 'root',
+    });
+  });
+
+  it('returns 404 when the category does not exist', async () => {
+    await expect(service.findOne('missing')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
   it('returns 400 for self-parent assignment without updating the tree', async () => {
     await expect(
       service.update('root', { parentId: 'root' }),

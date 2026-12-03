@@ -107,19 +107,29 @@ export class ProductsService {
   }
 
   async findOne(idOrSlug: string) {
-    const product = await this.prisma.product.findFirst({
-      where: {
-        isActive: true,
-        OR: [{ id: idOrSlug }, { slug: idOrSlug }],
-      },
+    const productById = await this.prisma.product.findUnique({
+      where: { id: idOrSlug },
       select: publicProductSelect,
     });
 
-    if (!product) {
+    if (productById) {
+      if (!productById.isActive) {
+        throw new ResourceNotFoundException('Product', idOrSlug);
+      }
+
+      return productById;
+    }
+
+    const productBySlug = await this.prisma.product.findUnique({
+      where: { slug: idOrSlug },
+      select: publicProductSelect,
+    });
+
+    if (!productBySlug || !productBySlug.isActive) {
       throw new ResourceNotFoundException('Product', idOrSlug);
     }
 
-    return product;
+    return productBySlug;
   }
 
   async findAllAdmin(query: AdminProductsQueryDto) {

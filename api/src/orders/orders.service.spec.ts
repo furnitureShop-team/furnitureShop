@@ -205,20 +205,29 @@ describe('OrdersService', () => {
       expect(result.customer.deliveryAddress).toBe('ул. ***');
     });
 
-    it('staff query includes product and user data', async () => {
+    it('staff query loads order items without product or user relations', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder);
 
-      await service.findOne('order-1', {
+      const result = await service.findOne('order-1', {
         id: 'm-1',
         role: Role.MANAGER,
       });
 
-      expect(prisma.order.findUnique).toHaveBeenCalledWith({
+      if (!('availableTransitions' in result)) {
+        throw new Error('Expected an admin order response');
+      }
+
+      expect(prisma.order.findUnique).toHaveBeenCalledExactlyOnceWith({
         where: { id: 'order-1' },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
+      });
+
+      expect(result.items[0]).toMatchObject({
+        id: 'item-1',
+        productId: 'prod-1',
+        productSlug: 'stul',
+        unitPrice: '125.00',
+        quantity: 1,
       });
     });
   });
@@ -291,6 +300,7 @@ describe('OrdersService', () => {
       expect(prisma.order.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {},
+          include: { items: true },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: 0,
           take: 25,
@@ -465,10 +475,23 @@ describe('OrdersService', () => {
         'actor-1',
       );
 
+      expect(prisma.order.findUnique).toHaveBeenLastCalledWith({
+        where: { id: mockOrder.id },
+        include: { items: true },
+      });
+
+      expect(result.items[0]).toMatchObject({
+        productId: 'prod-1',
+        productSlug: 'stul',
+        unitPrice: '125.00',
+        quantity: 1,
+      });
+
       expect(prisma.order.updateMany).toHaveBeenCalledExactlyOnceWith({
         where: { id: mockOrder.id, status: from },
         data: { status: to },
       });
+
       expect(result.status).toBe(to);
       expect(result.availableTransitions).toEqual(
         allowedTransitions

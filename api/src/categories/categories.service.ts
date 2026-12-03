@@ -33,7 +33,7 @@ export class CategoriesService {
       },
     });
 
-    if (!productOrCategoryNotFound(category)) {
+    if (!category) {
       throw new ResourceNotFoundException('Category', id);
     }
 
@@ -185,8 +185,4 @@ export class CategoriesService {
 
     return false;
   }
-}
-
-function productOrCategoryNotFound<T>(val: T | null): val is T {
-  return val !== null;
 }
