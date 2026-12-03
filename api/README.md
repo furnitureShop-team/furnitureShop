@@ -87,12 +87,14 @@
 - `SMTP_USER` и `SMTP_PASSWORD` — необязательные учётные данные без дефолтов.
   Задаются вместе при аутентификации SMTP, для локального Mailpit оба пустые.
   Производственные значения хранятся в secret manager.
-- `TRUST_PROXY` — настройка доверенных прокси Express, по умолчанию `false`.
-  Пустое значение также даёт `false`. Код принимает `true` и `false` без
-  учёта регистра и отклоняет числовые значения количества переходов.
-  При прямом доступе используйте `false`. За доверенным прокси укажите только
-  доверенные адреса или CIDR, например адрес сервиса Next.js при соединении
-  с API. Значение `true` доверяет всем прокси.
+- `TRUST_PROXY` — настройка доверенных прокси Express. Если переменная
+  пуста или отсутствует, действует `false`, и API использует IP TCP-соединения.
+  За прокси задавайте IP или CIDR фактических доверенных hops. В production
+  Compose к NestJS подключается Caddy, в том числе при повторном входе
+  Next.js через API-домен. Слишком широкий CIDR увеличивает число источников,
+  которым разрешено передавать forwarded-цепочку. `TRUST_PROXY=true`
+  доверяет всем hops и не подходит как универсальное значение. Числовые
+  hop counts отклоняются. См. [схему доверенного ingress](../frontend/README.md#доверенный-ingress).
 - `ADMIN_EMAIL`, `ADMIN_USERNAME` — обязательны для `npm run admin:create`,
   без дефолтов. Email проверяется и приводится к нижнему регистру, длина
   username после удаления крайних пробелов составляет 3–64 символа.
@@ -946,14 +948,20 @@ JSON-строка `"null"` для даты даёт `400`. В ответах д�
 
 ## Ограничения запросов авторизации
 
-- Счётчики запросов независимы для каждого маршрута и IP.
-- Счётчик увеличивается до проверки DTO и учётных данных.
-- Смена email, username или пароля не сбрасывает счётчик.
+- Счётчики независимы по маршруту и нормализованному IP. Throttler
+  приводит IPv4-mapped IPv6 к IPv4, а обычные IPv6 группирует по `/64`.
+- Guard увеличивает счётчик до проверки DTO и учётных данных. Успешные и
+  неуспешные попытки расходуют квоту. Смена email, username или пароля
+  не сбрасывает счётчик.
+- Счётчики хранятся в памяти API-процесса и сбрасываются при его перезапуске.
+  У нескольких реплик отдельные счётчики. Общая квота потребует общего
+  хранилища.
 
 Настройки окружения:
 
 - `AUTH_LOGIN_LIMIT` — максимальное число запросов к `POST /auth/login`
-  с одного IP за интервал входа. По умолчанию `5` запросов.
+  с одного IP за интервал входа. При настройках по умолчанию первые `5`
+  запросов проходят к обработчику, шестой получает `429`.
 - `AUTH_LOGIN_TTL_MS` — длительность интервала входа. По умолчанию `60000` мс.
 - `AUTH_REGISTER_LIMIT` — максимальное число запросов к `POST /auth/register`
   с одного IP за интервал регистрации. По умолчанию `3` запроса.
@@ -981,10 +989,67 @@ JSON-строка `"null"` для даты даёт `400`. В ответах д�
 кодов относятся к аккаунту. Они действуют отдельно от лимитов запросов по IP.
 
 Общий лимит по умолчанию составляет 60 запросов за 60 секунд на маршрут и IP.
+
 Для `POST /orders` действует лимит 5 запросов за 60 секунд на IP.
 
-Счётчики хранятся в памяти отдельного процесса и сбрасываются при перезапуске.
-Для нескольких экземпляров API требуется общий storage.
+### Проверка входа через Next.js
+
+Установите зависимости с `npm ci` в `api/` и `frontend/`. Создайте новый
+локальный кластер PostgreSQL и отдельную БД с пользователем-владельцем.
+Backend CI ставит маркер внутри своего PostgreSQL-контейнера. Локально
+ставьте маркер только после проверки `data_directory` нового кластера.
+
+Из `api/` в PowerShell подставьте порт и каталог только что созданного
+кластера. Имена ролей, имя БД и пароли ниже приведены как локальный пример.
+Для проверки каталога используйте отдельную роль подготовки кластера.
+Ей нужны доступ к тестовой БД и право читать `data_directory` (например,
+через `pg_read_all_settings`). Маркер и миграции выполняются от обычного
+владельца тестовой БД `ingress_test`.
+
+```powershell
+$port = 55432
+$data = (Resolve-Path -LiteralPath 'D:/temp/furniture-shop-ingress-pg/data' -ErrorAction Stop).Path
+$env:INGRESS_TEST_DATABASE_NAME = 'furniture_shop_ingress_test'
+
+$target = @('-X', '-h', '127.0.0.1', '-p', "$port",
+            '-d', $env:INGRESS_TEST_DATABASE_NAME, '-v', 'ON_ERROR_STOP=1')
+try {
+  $env:PGPASSWORD = 'local-provisioner-only'
+  $actualData = & psql @target -U 'ingress_provisioner' -Atc 'SHOW data_directory'
+  if ($LASTEXITCODE -ne 0 -or !$actualData -or
+      (Resolve-Path -LiteralPath $actualData -ErrorAction Stop).Path -ne $data) {
+    throw 'Подключение ведёт к другому кластеру PostgreSQL'
+  }
+} finally {
+  Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+}
+
+$env:PGPASSWORD = 'local-ingress-only'
+$env:DATABASE_URL = "postgresql://ingress_test:local-ingress-only@127.0.0.1:$port/$($env:INGRESS_TEST_DATABASE_NAME)?schema=public"
+$env:TEST_DATABASE_URL = $env:DATABASE_URL
+
+$env:INGRESS_TEST_DATABASE_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$sql = "SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'furniture-shop-ingress-test:' || :'ingress_token') \gexec"
+$sql | psql @target -U 'ingress_test' -v "ingress_token=$env:INGRESS_TEST_DATABASE_TOKEN"
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось отметить тестовую БД' }
+
+npm.cmd run db:generate
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось сгенерировать Prisma Client' }
+npm.cmd run db:deploy
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось применить миграции' }
+npm.cmd run build
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать Backend' }
+node --test test/auth-login-ingress-support.test.mjs test/auth-login-ingress.integration.test.mjs
+```
+
+`db:deploy` использует `DATABASE_URL`. Интеграционный тест требует явный
+`TEST_DATABASE_URL` и проверяет совпадение обеих строк. До запуска NestJS
+он читает имя и маркер БД из каталога PostgreSQL, без записи в БД. URL
+должен указывать на `127.0.0.1` с явным портом. Из параметров разрешён только
+`schema=public`. Маркер подтверждает БД, которую подготовила тестовая
+инфраструктура. Изоляция кластера и корректность первоначальной проверки
+остаются обязанностью того, кто его создаёт. Для этого прогона используйте
+только выделенную тестовую БД. Фикстуры seed не нужны.
 
 ## Разрешённые origins (`CORS_ORIGINS`)
 
