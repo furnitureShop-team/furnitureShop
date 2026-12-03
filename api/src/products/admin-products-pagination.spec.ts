@@ -69,8 +69,21 @@ describe('Admin product pagination HTTP API', () => {
       },
     ),
     findUnique: vi.fn(
-      async ({ where }: { where: { id: string } }) =>
-        products.find((item) => item.id === where.id) ?? null,
+      async ({
+        where,
+        select,
+      }: {
+        where: { id: string };
+        select?: { wholesalePrice?: boolean };
+      }) => {
+        const item = products.find((candidate) => candidate.id === where.id);
+
+        if (!item) return null;
+
+        const { wholesalePrice: _wholesalePrice, ...publicItem } = item;
+
+        return select && !select.wholesalePrice ? publicItem : item;
+      },
     ),
     findFirst: vi.fn(
       async ({
