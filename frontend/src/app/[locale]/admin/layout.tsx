@@ -19,6 +19,7 @@ const ADMIN_ONLY_PATHS = [
   '/admin/banners',
   '/admin/analytics',
   '/admin/contacts',
+  '/admin/about',
 ];
 
 export default function AdminLayout({ children }: AdminLayoutProps) {

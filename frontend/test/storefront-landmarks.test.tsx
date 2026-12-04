@@ -2,13 +2,12 @@ import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePathname } from 'next/navigation';
-
 import SiteLayout from '@/providers/SiteLayout';
 import AboutPage from '@/app/[locale]/about/page';
 import ContactsPage from '@/app/[locale]/contacts/page';
 import CatalogPage from '@/app/[locale]/catalog/page';
-import { getProductsPage } from '@/lib/serverApi.ts';
 import { NextIntlClientProvider } from 'next-intl';
+import { getAboutContent, getProductsPage } from '@/lib/serverApi.ts';
 
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(),
@@ -17,10 +16,12 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-intl/server', () => ({
   getTranslations: async (namespace: string) => (key: string) =>
     namespace + '.' + key,
+  getLocale: async () => 'ru',
 }));
 
 vi.mock('@/lib/serverApi.ts', () => ({
   getProductsPage: vi.fn(),
+  getAboutContent: vi.fn(),
 }));
 
 vi.mock('@/lib/contactsApi', () => ({
@@ -63,6 +64,11 @@ beforeEach(() => {
     page: 1,
     limit: 25,
     totalPages: 0,
+  });
+  vi.mocked(getAboutContent).mockResolvedValue({
+    title: 'About.title',
+    description: 'About.description',
+    highlights: [],
   });
 });
 

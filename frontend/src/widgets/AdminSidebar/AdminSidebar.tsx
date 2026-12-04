@@ -54,6 +54,11 @@ const navigationItems: NavigationItem[] = [
     roles: ['ADMIN'],
   },
   {
+    href: '/admin/about',
+    labelKey: 'about',
+    roles: ['ADMIN'],
+  },
+  {
     href: '/admin/analytics',
     labelKey: 'analytics',
     roles: ['ADMIN'],
