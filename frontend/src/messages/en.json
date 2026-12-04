@@ -138,6 +138,7 @@
     "validationError": "Please provide your name and phone number",
     "addressRequired": "Enter a delivery address for courier delivery.",
     "submitError": "Failed to place order. Please try again or contact support.",
+    "mergeError": "We couldn't merge your carts. Please try again.",
     "nameRequired": "Enter your name.",
     "phoneRequired": "Enter your phone number."
   },
@@ -435,7 +436,6 @@
     "category": "Category",
     "price": "Price",
     "stock": "Stock",
-    "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it",
     "labels": "Labels",
     "actions": "Actions",
     "delete": "Delete",
@@ -456,11 +456,17 @@
     "restore": "Restore",
     "restoring": "Restoring...",
     "characteristics": "Characteristics",
-    "characteristicsHint": "Enter characteristics as JSON, for example: '{\"material\":\"wood\"}'",
+    "material": "Material",
+    "assemblyRequired": "Assembly required",
+    "notSpecified": "Not specified",
+    "yes": "Yes",
+    "no": "No",
+    "characteristicsLoading": "Loading characteristic options...",
+    "characteristicsLoadError": "Could not load characteristic options. Existing values will be preserved.",
+    "characteristicsEmpty": "There are no material options available in the catalog yet.",
     "selectCategory": "Select Category",
     "categoriesLoading": "Loading categories...",
     "categoriesLoadError": "Failed to load categories",
-    "invalidCharacteristics": "Characteristics must be a valid JSON object",
     "save": "Save",
     "saving": "Saving...",
     "cancel": "Cancel",
@@ -470,7 +476,8 @@
     "slug": "Slug",
     "newLabel": "New",
     "hitLabel": "Bestseller",
-    "saleLabel": "Sale"
+    "saleLabel": "Sale",
+    "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it"
   },
   "AdminProductImages": {
     "title": "Product images",
@@ -531,6 +538,14 @@
       "registerLink": "Register",
       "forgotPasswordLink": "Forgot password?"
     },
+    "validation": {
+      "email": "Enter a valid email",
+      "usernameMin": "Minimum 3 characters",
+      "usernameMax": "Maximum 64 characters",
+      "passwordMin": "Minimum 8 characters",
+      "passwordMismatch": "Passwords do not match",
+      "required": "Required field"
+    },
     "forgotPassword": {
       "title": "Reset your password",
       "description": "Enter your account email. We’ll send an eight-digit code and a secure reset link if an account exists.",
@@ -567,14 +582,6 @@
       "locked": "Too many incorrect codes. Password recovery is locked for one hour.",
       "requestNewLink": "Request a new code or link",
       "backToLogin": "Back to login"
-    },
-    "validation": {
-      "email": "Enter a valid email",
-      "usernameMin": "Minimum 3 characters",
-      "usernameMax": "Maximum 64 characters",
-      "passwordMin": "Minimum 8 characters",
-      "passwordMismatch": "Passwords do not match",
-      "required": "Required field"
     }
   },
   "AdminNavigation": {
@@ -592,7 +599,8 @@
       "orders": "Orders",
       "users": "Users",
       "banners": "Banners",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "contacts": "Contacts"
     },
     "roles": {
       "USER": "Customer",
@@ -768,7 +776,7 @@
     "cancel": "Cancel",
     "empty": "No banners found.",
     "image": "Image",
-    "status": "Status",
+    "status": "Enabled status",
     "order": "Order",
     "actions": "Actions",
     "edit": "Edit",
@@ -778,6 +786,8 @@
     "imageRequired": "A banner image is required.",
     "notFound": "Banner not found.",
     "dateRangeInvalid": "The end date must be later than the start date.",
+    "dateLocalInvalid": "This date or time does not exist in your browser's time zone. Choose another time.",
+    "dateLocalAmbiguous": "This local time occurs twice because the clocks change. Choose a time outside the repeated hour.",
     "invalidImageFormat": "Only JPEG, PNG, WebP and AVIF images are allowed.",
     "imageTooLarge": "The image must be smaller than 5 MB.",
     "imageLabel": "Banner image",
@@ -789,8 +799,54 @@
     "bannerPreviewAlt": "Banner preview",
     "currentBannerAlt": "Current banner",
     "startDate": "Start date and time",
-    "startDateHelp": "Leave empty to display immediately.",
+    "startDateHelp": "Leave empty for no start limit.",
     "endDate": "End date and time",
-    "endDateHelp": "Leave empty for no expiration."
+    "endDateHelp": "Leave empty for no expiration.",
+    "browserTimeZone": "Browser time zone: {timeZone}",
+    "schedule": "Display period",
+    "scheduleStart": "Starts: {date}",
+    "scheduleEnd": "Ends: {date}",
+    "noStartDate": "No start limit",
+    "noEndDate": "No expiration",
+    "scheduleDateUnavailable": "Date unavailable"
+  },
+  "AdminContacts": {
+    "title": "Store contacts",
+    "description": "Manage contact information and social media links.",
+    "loading": "Loading contacts...",
+    "loadError": "Failed to load contacts.",
+    "saveSuccess": "Data saved.",
+    "saveError": "Failed to save data.",
+    "invalidUrl": "Enter a valid HTTP or HTTPS link.",
+    "deleteConfirm": "Delete this entry?",
+    "deleteSuccess": "Entry deleted.",
+    "deleteError": "Failed to delete entry.",
+    "editContact": "Edit contact",
+    "addContact": "Add contact",
+    "type": "Type",
+    "value": "Value",
+    "sortOrder": "Display order",
+    "saving": "Saving...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "emptyContacts": "No contacts have been added yet.",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editSocialLink": "Edit social media link",
+    "addSocialLink": "Add social media link",
+    "platform": "Social network",
+    "url": "Link",
+    "emptySocialLinks": "No social media links have been added yet.",
+    "types": {
+      "PHONE": "Phone",
+      "EMAIL": "Email",
+      "ADDRESS": "Showroom address",
+      "BUSINESS_HOURS": "Business hours"
+    },
+    "platforms": {
+      "INSTAGRAM": "Instagram",
+      "WHATSAPP": "WhatsApp",
+      "TELEGRAM": "Telegram"
+    }
   }
 }

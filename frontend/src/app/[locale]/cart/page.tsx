@@ -24,6 +24,11 @@ export default function CartPage() {
   const entries = useCartStore((state) => state.items);
   const products = useCartStore((state) => state.products);
   const status = useCartStore((state) => state.status);
+  const mode = useCartStore((state) => state.mode);
+  const isMergeCompleted = useCartStore((state) => state.isMergeCompleted);
+  const isMergePending = useCartStore((state) => state.isMergePending);
+  const mergeError = useCartStore((state) => state.mergeError);
+  const retryMerge = useCartStore((state) => state.retryMerge);
   const refreshCart = useCartStore((state) => state.refreshCart);
   const clearCart = useCartStore((state) => state.clearCart);
   const getTotalPrice = useCartStore((state) => state.getTotalPrice);
@@ -85,7 +90,28 @@ export default function CartPage() {
     );
   }
 
-  if (entries.length > 0 && (status === 'idle' || status === 'loading')) {
+  if (mode === 'authed' && !isMergeCompleted && mergeError) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <p role="alert" className="max-w-md text-red-600">
+          {t('mergeError')}
+        </p>
+        <button
+          type="button"
+          onClick={() => void retryMerge()}
+          disabled={isMergePending}
+          className={`bg-brand hover:bg-brand-hover px-6 py-3 rounded-xl disabled:opacity-50 ${focusClass}`}
+        >
+          {t('retry')}
+        </button>
+      </div>
+    );
+  }
+
+  if (
+    (mode === 'authed' && !isMergeCompleted) ||
+    (entries.length > 0 && (status === 'idle' || status === 'loading'))
+  ) {
     return (
       <div
         className="flex min-h-[70vh] items-center justify-center px-4"
@@ -321,9 +347,6 @@ export default function CartPage() {
       </div>
     );
   }
-
-  // Здесь вставь основной JSX return корзины из предыдущего сообщения.
-
   return (
     <div className="min-h-screen bg-bone py-8 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

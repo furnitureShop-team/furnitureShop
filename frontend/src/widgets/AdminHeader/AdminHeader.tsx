@@ -55,9 +55,12 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
           value={locale}
           onChange={(event) => {
             const nextLocale = event.target.value;
-            if (hasLocale(routing.locales, nextLocale)) {
-              router.replace(pathname, { locale: nextLocale });
-            }
+            if (!hasLocale(routing.locales, nextLocale)) return;
+
+            const search = window.location.search;
+            const targetPath = search ? `${pathname}${search}` : pathname;
+
+            router.replace(targetPath, { locale: nextLocale });
           }}
           aria-label={t('language')}
           className="rounded-lg border border-gray-200 bg-white px-2 py-2 text-sm text-gray-700 hover:border-gray-400"

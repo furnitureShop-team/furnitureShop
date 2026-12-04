@@ -58,6 +58,11 @@ const navigationItems: NavigationItem[] = [
     labelKey: 'analytics',
     roles: ['ADMIN'],
   },
+  {
+    href: '/admin/contacts',
+    labelKey: 'contacts',
+    roles: ['ADMIN'],
+  },
 ];
 
 export default function AdminSidebar({

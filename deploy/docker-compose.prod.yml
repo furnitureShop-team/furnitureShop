@@ -1,0 +1,125 @@
+# Production stack for furnitureShop.
+# Lives on the server in /opt/furnitureshop next to .env (see .env.production.example).
+# IMAGE_API, IMAGE_MIGRATE, IMAGE_FRONTEND and IMAGE_TAG are set by deploy.sh.
+#
+#   https://SITE_DOMAIN  -> caddy -> frontend (Next.js; /api/* is proxied by Next to the API)
+#   https://API_DOMAIN   -> caddy -> api      (NestJS; also serves /static/**)
+# Only caddy publishes ports. db, api and frontend are reachable inside the network only.
+
+name: furnitureshop
+
+x-database-url: &database-url postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      # postgres 18 images keep data under /var/lib/postgresql/<major>/
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+
+  migrate:
+    image: ${IMAGE_MIGRATE}:${IMAGE_TAG}
+    restart: "no"
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    profiles: [tools]
+
+  api:
+    image: ${IMAGE_API}:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: *database-url
+      PUBLIC_API_URL: https://${API_DOMAIN}
+      CORS_ORIGINS: https://${SITE_DOMAIN}
+      FRONTEND_BASE_URL: https://${SITE_DOMAIN}
+      DEMO_ASSET_BASE_URL: https://${API_DOMAIN}/static/demo
+      # Requests reach the API only through caddy, which lives in this subnet.
+      TRUST_PROXY: 172.28.0.0/24
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-12}
+      AUTH_LOGIN_LIMIT: ${AUTH_LOGIN_LIMIT:-5}
+      AUTH_LOGIN_TTL_MS: ${AUTH_LOGIN_TTL_MS:-60000}
+      AUTH_REGISTER_LIMIT: ${AUTH_REGISTER_LIMIT:-3}
+      AUTH_REGISTER_TTL_MS: ${AUTH_REGISTER_TTL_MS:-60000}
+      AUTH_FORGOT_PASSWORD_LIMIT: ${AUTH_FORGOT_PASSWORD_LIMIT:-3}
+      AUTH_FORGOT_PASSWORD_TTL_MS: ${AUTH_FORGOT_PASSWORD_TTL_MS:-60000}
+      AUTH_RESET_PASSWORD_LIMIT: ${AUTH_RESET_PASSWORD_LIMIT:-10}
+      AUTH_RESET_PASSWORD_TTL_MS: ${AUTH_RESET_PASSWORD_TTL_MS:-60000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+    volumes:
+      - uploads:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  frontend:
+    image: ${IMAGE_FRONTEND}:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL_SERVER: https://${API_DOMAIN}
+      INGRESS_SHARED_SECRET: ${INGRESS_SHARED_SECRET}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+      INGRESS_SHARED_SECRET: ${INGRESS_SHARED_SECRET}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      internal:
+        ipv4_address: 172.28.0.10
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

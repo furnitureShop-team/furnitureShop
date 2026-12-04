@@ -14,6 +14,7 @@ import { UsersManagementModule } from './users/users-management.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation.js';
+import { ContactsModule } from './contacts/contacts.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { validateEnv } from './config/env.validation.js';
     CartModule,
     AnalyticsModule,
     InventoryModule,
+    ContactsModule,
   ],
   providers: [
     {
