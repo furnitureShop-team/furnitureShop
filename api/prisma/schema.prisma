@@ -136,10 +136,10 @@ model Order {
   deliveryAddress String?
   comment         String?
 
-  totalAmount Decimal @db.Decimal(12, 2)
-  deliveryFee Decimal @default(0) @db.Decimal(12, 2)
+  totalAmount       Decimal           @db.Decimal(12, 2)
+  deliveryFee       Decimal           @default(0) @db.Decimal(12, 2)
   deliveryFeeStatus DeliveryFeeStatus @default(PENDING)
-  currency    String  @default("KGS")
+  currency          String            @default("KGS")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -429,4 +429,28 @@ enum SocialPlatform {
   INSTAGRAM
   WHATSAPP
   TELEGRAM
+}
+
+model AboutPage {
+  id          String   @id @default("main")
+  title       Json
+  description Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  highlights AboutHighlight[]
+}
+
+model AboutHighlight {
+  id          String   @id @default(uuid())
+  title       Json
+  description Json
+  sortOrder   Int      @default(0)
+  pageId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  page AboutPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
 }
