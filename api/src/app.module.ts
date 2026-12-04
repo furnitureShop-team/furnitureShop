@@ -13,6 +13,7 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { UsersManagementModule } from './users/users-management.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { ContactsModule } from './contacts/contacts.module.js';
+import { AboutModule } from './about/about.module.ts';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ContactsModule } from './contacts/contacts.module.js';
     CategoriesModule,
     OrdersModule,
     BannersModule,
+    AboutModule,
     CartModule,
     AnalyticsModule,
     InventoryModule,
