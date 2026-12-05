@@ -1,0 +1,26 @@
+name: Release guard
+
+# Releases go feature -> dev -> master. A pull request into master must come from dev.
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  source-branch:
+    name: PR into master comes from dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Pull requests into master must come from dev of this repository (got '$HEAD_REPO:$HEAD_REF')."
+            exit 1
+          fi
+          echo "OK: dev -> master"

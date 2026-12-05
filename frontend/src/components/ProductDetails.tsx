@@ -120,17 +120,17 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
       setMessage(t('addedToCart', { count: amount }));
     } catch (err) {
       console.error('Failed to add to cart:', err);
-      setErrorMsg('Не удалось добавить товар в корзину');
+      setErrorMsg(t('addToCartError'));
     } finally {
       setIsAdding(false);
     }
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 md:py-8">
+    <section className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6 md:py-8 lg:px-8">
       <nav
         aria-label={t('breadcrumbs')}
-        className="flex flex-wrap items-center gap-2 text-sm text-gray-500 mb-8"
+        className="mb-5 flex flex-wrap items-center gap-2 text-sm text-gray-500 sm:mb-8"
       >
         <Link href="/" className="hover:text-brand-dark">
           {t('home')}
@@ -140,14 +140,14 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
           {t('catalog')}
         </Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-charcoal break-words">
+        <span aria-current="page" className="break-words text-charcoal">
           {product.name}
         </span>
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
         <div className="min-w-0">
-          <div className="relative aspect-[4/3] bg-white rounded-3xl border border-gray-100 overflow-hidden">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-gray-100 bg-white">
             {selectedImage ? (
               <Image
                 key={selectedImage.id}
@@ -156,18 +156,18 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                 fill
                 unoptimized
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-contain p-4 sm:p-8"
+                className="object-contain"
                 onError={() => handleImageError(selectedImage.id)}
               />
             ) : (
-              <div className="flex items-center justify-center h-full text-gray-500">
+              <div className="flex h-full items-center justify-center text-gray-500">
                 {t('noImage')}
               </div>
             )}
           </div>
 
           {images.length > 1 && (
-            <div className="flex flex-wrap gap-3 mt-4">
+            <div className="mt-4 flex flex-wrap gap-3">
               {images.map((image, index) => (
                 <button
                   key={image.id}
@@ -175,7 +175,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                   aria-label={t('showImage', { number: index + 1 })}
                   aria-pressed={selectedImage?.id === image.id}
                   onClick={() => setSelectedImageId(image.id)}
-                  className={`relative w-20 h-20 rounded-xl overflow-hidden bg-white border-2 transition ${
+                  className={`relative h-20 w-20 overflow-hidden rounded-xl border-2 bg-white transition ${
                     selectedImage?.id === image.id
                       ? 'border-brand'
                       : 'border-gray-100 hover:border-gray-300'
@@ -197,45 +197,47 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
         </div>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="mb-4 flex flex-wrap gap-2">
             {product.isHit && (
-              <span className="bg-brand text-charcoal text-xs font-semibold px-3 py-1 rounded-lg">
+              <span className="rounded-lg bg-brand px-3 py-1 text-xs font-semibold text-charcoal">
                 {t('hit')}
               </span>
             )}
             {product.isNew && (
-              <span className="bg-charcoal text-white text-xs font-semibold px-3 py-1 rounded-lg">
+              <span className="rounded-lg bg-charcoal px-3 py-1 text-xs font-semibold text-white">
                 {t('new')}
               </span>
             )}
             {hasDiscount && (
-              <span className="bg-red-50 text-red-600 text-xs font-semibold px-3 py-1 rounded-lg">
+              <span className="rounded-lg bg-red-50 px-3 py-1 text-xs font-semibold text-red-600">
                 -{discountPercent}%
               </span>
             )}
           </div>
 
-          <h1 className="text-3xl md:text-4xl font-bold text-charcoal break-words">
+          <h1 className="break-words text-2xl font-bold leading-tight text-charcoal sm:text-3xl md:text-4xl">
             {product.name}
           </h1>
 
           {product.category?.name && (
-            <p className="text-gray-500 mt-3">{product.category.name}</p>
+            <p className="mt-3 break-words text-gray-500">
+              {product.category.name}
+            </p>
           )}
 
-          <div className="mt-8">
+          <div className="mt-6 sm:mt-8">
             {hasDiscount && (
-              <p className="text-gray-400 line-through mb-1">
+              <p className="mb-1 break-words text-gray-400 line-through">
                 {formatPrice(oldPrice)}
               </p>
             )}
 
-            <p className="text-3xl md:text-4xl font-bold text-charcoal">
+            <p className="break-words text-3xl font-bold text-charcoal md:text-4xl">
               {formatPrice(price)}
             </p>
 
             {hasDiscount && (
-              <p className="text-sm text-red-600 mt-2">
+              <p className="mt-2 break-words text-sm text-red-600">
                 {t('saving', {
                   amount: formatPrice(oldPrice - price),
                 })}
@@ -253,9 +255,9 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               : tp('outOfStock')}
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 mt-6">
+          <div className="mt-6 flex flex-col gap-4 sm:flex-row">
             {inStock && remaining > 0 && (
-              <div className="flex items-center justify-between border border-gray-200 rounded-xl bg-white">
+              <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white">
                 <button
                   type="button"
                   aria-label={t('decrease', { name: product.name })}
@@ -265,7 +267,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                     setMessage('');
                     setErrorMsg('');
                   }}
-                  className="w-12 h-12 text-xl disabled:opacity-30 enabled:cursor-pointer disabled:cursor-default"
+                  className="h-12 w-12 text-xl enabled:cursor-pointer disabled:cursor-default disabled:opacity-30"
                 >
                   −
                 </button>
@@ -286,7 +288,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
                     setMessage('');
                     setErrorMsg('');
                   }}
-                  className="cursor-pointer w-12 h-12 text-xl disabled:opacity-30"
+                  className="h-12 w-12 cursor-pointer text-xl disabled:opacity-30"
                 >
                   +
                 </button>
@@ -297,8 +299,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
               type="button"
               onClick={handleAddToCart}
               disabled={remaining === 0 || isAdding}
-              className="cursor-pointer flex-1 bg-brand hover:bg-brand-hover text-charcoal px-8 py-3 rounded-xl
-              font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex-1 cursor-pointer rounded-xl bg-brand px-4 py-3 font-semibold text-charcoal transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-8"
             >
               {isAdding
                 ? '...'
@@ -310,12 +311,12 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
             </button>
           </div>
 
-          <p role="status" className="min-h-6 mt-3 text-sm text-green-700">
+          <p role="status" className="mt-3 min-h-6 text-sm text-green-700">
             {message}
           </p>
 
           {errorMsg && (
-            <p role="alert" className="min-h-6 mt-1 text-sm text-red-600">
+            <p role="alert" className="mt-1 min-h-6 text-sm text-red-600">
               {errorMsg}
             </p>
           )}
@@ -323,29 +324,33 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
       </div>
 
       {(product.description?.trim() || characteristics.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 mt-12 pt-10 border-t border-gray-200">
+        <div className="mt-10 grid grid-cols-1 gap-8 border-t border-gray-200 pt-8 md:mt-12 md:grid-cols-2 md:gap-12 md:pt-10">
           {product.description?.trim() && (
-            <div>
-              <h2 className="text-2xl font-bold mb-5">{t('description')}</h2>
-              <p className="text-gray-600 leading-relaxed whitespace-pre-line break-words">
+            <div className="min-w-0">
+              <h2 className="mb-5 text-xl font-bold sm:text-2xl">
+                {t('description')}
+              </h2>
+              <p className="break-words whitespace-pre-line leading-relaxed text-gray-600">
                 {product.description}
               </p>
             </div>
           )}
 
           {characteristics.length > 0 && (
-            <div>
-              <h2 className="text-2xl font-bold mb-5">
+            <div className="min-w-0">
+              <h2 className="mb-5 text-xl font-bold sm:text-2xl">
                 {t('characteristics')}
               </h2>
               <dl>
                 {characteristics.map((item) => (
                   <div
                     key={item.key}
-                    className="grid grid-cols-2 gap-4 py-3 border-b border-gray-200"
+                    className="grid grid-cols-2 gap-4 border-b border-gray-200 py-3"
                   >
-                    <dt className="text-gray-500 break-words">{item.label}</dt>
-                    <dd className="text-charcoal font-medium text-right break-words">
+                    <dt className="min-w-0 break-words text-gray-500">
+                      {item.label}
+                    </dt>
+                    <dd className="min-w-0 break-words text-right font-medium text-charcoal">
                       {item.value}
                     </dd>
                   </div>

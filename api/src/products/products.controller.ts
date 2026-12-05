@@ -28,6 +28,7 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
 
@@ -52,6 +53,13 @@ export class ProductsController {
   @Get('admin/list')
   findAllAdmin(@Query() query: AdminProductsQueryDto) {
     return this.productsService.findAllAdmin(query);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Get('admin/characteristics')
+  findAdminCharacteristics() {
+    return this.productsService.findAdminCharacteristics();
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -107,12 +115,7 @@ export class ProductsController {
       );
     }
 
-    const uploadsDirectory = join(
-      process.cwd(),
-      'public',
-      'uploads',
-      'products',
-    );
+    const uploadsDirectory = resolvePublicAssetPath('uploads', 'products');
 
     await mkdir(uploadsDirectory, {
       recursive: true,

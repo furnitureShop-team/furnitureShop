@@ -27,15 +27,15 @@ interface CustomSelectProps {
 }
 
 export function CustomSelect({
-                               value,
-                               options,
-                               onChange,
-                               ariaLabel,
-                               disabled = false,
-                               className = '',
-                               buttonClassName = '',
-                               menuClassName = 'admin-dark-select-menu',
-                             }: CustomSelectProps) {
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  disabled = false,
+  className = '',
+  buttonClassName = '',
+  menuClassName = 'admin-dark-select-menu',
+}: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(() =>
     Math.max(

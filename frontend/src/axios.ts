@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getLocaleFromPath, getSafeReturnPath } from '@/lib/safeAuthRedirect';
 
 const axiosApi = axios.create({
   baseURL: '/api',
@@ -12,15 +13,14 @@ let failedQueue: Array<{
   reject: (reason?: unknown) => void;
 }> = [];
 
-const processQueue = (
-  error: AxiosError | null,
-  token: string | null = null,
-) => {
+type QueueResult = { ok: true; token: string } | { ok: false; reason: unknown };
+
+const processQueue = (result: QueueResult) => {
   failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
+    if (result.ok) {
+      prom.resolve(result.token);
     } else {
-      prom.resolve(token);
+      prom.reject(result.reason);
     }
   });
   failedQueue = [];
@@ -80,19 +80,29 @@ axiosApi.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       }
 
-      processQueue(null, newAccessToken);
+      processQueue({ ok: true, token: newAccessToken });
 
       return axiosApi(originalRequest);
-    } catch (refreshError) {
-      processQueue(refreshError as AxiosError, null);
+    } catch (refreshError: unknown) {
+      processQueue({ ok: false, reason: refreshError });
 
-      void useAuthStore
-        .getState()
-        .logout()
-        .catch(() => undefined);
+      await useAuthStore.getState().expireSession();
 
       if (typeof window !== 'undefined') {
-        window.location.href = '/login';
+        const { pathname, search, hash } = window.location;
+
+        const locale = getLocaleFromPath(pathname);
+
+        const returnTo = getSafeReturnPath(
+          `${pathname}${search}${hash}`,
+          locale,
+        );
+
+        const params = new URLSearchParams({ returnTo });
+
+        const loginUrl = `/${locale}/login?${params.toString()}`;
+
+        window.location.replace(loginUrl);
       }
 
       return Promise.reject(refreshError);

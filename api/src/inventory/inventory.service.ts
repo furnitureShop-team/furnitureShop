@@ -27,7 +27,7 @@ export class InventoryService {
   findProducts() {
     return this.prisma.product.findMany({
       where: { isActive: true },
-      select: { id: true, name: true },
+      select: { id: true, name: true, isActive: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
   }
@@ -449,15 +449,55 @@ export class InventoryService {
     items: OrderItemForInventory[],
     actorId?: string,
   ) {
-    for (const item of items) {
-      if (!item.productId) continue;
+    const quantities = new Map<string, number>();
+    for (const { productId, quantity } of items) {
+      if (!productId) continue;
+
+      const totalQuantity = (quantities.get(productId) ?? 0) + quantity;
+      if (
+        !Number.isInteger(quantity) ||
+        quantity <= 0 ||
+        totalQuantity > 2_147_483_647
+      ) {
+        throw new BadRequestException(
+          'Invalid order quantity for inventory restoration',
+        );
+      }
+      quantities.set(productId, totalQuantity);
+    }
+    if (!quantities.size) return;
+
+    const productIds = [...quantities.keys()].sort();
+    for (const productId of productIds) {
+      await tx.$queryRaw(Prisma.sql`
+        SELECT "id" FROM "Product" WHERE "id" = ${productId} FOR UPDATE
+      `);
+    }
+
+    const previousReleases = await tx.$queryRaw<{ productId: string }[]>(
+      Prisma.sql`
+        SELECT DISTINCT unit."productId"
+        FROM "StockMovement" AS movement
+        JOIN "ProductUnit" AS unit ON unit."id" = movement."productUnitId"
+        WHERE movement."orderId" = ${orderId}
+          AND movement."type" = ${StockMovementType.RELEASED}::"StockMovementType"
+          AND unit."productId" IN (${Prisma.join(productIds)})
+      `,
+    );
+    const productsWithPreviousReleases = new Set(
+      previousReleases.map(({ productId }) => productId),
+    );
+
+    for (const productId of productIds) {
+      if (productsWithPreviousReleases.has(productId)) continue;
 
       const product = await tx.product.findUnique({
-        where: { id: item.productId },
+        where: { id: productId },
         select: { id: true, inventoryManaged: true },
       });
       if (!product) continue;
 
+      const quantity = quantities.get(productId)!;
       if (product.inventoryManaged) {
         const reserved = await tx.productUnit.findMany({
           where: {
@@ -467,7 +507,7 @@ export class InventoryService {
           },
           select: { id: true },
         });
-        if (reserved.length > item.quantity) {
+        if (reserved.length > quantity) {
           throw new BadRequestException(
             'Reserved inventory exceeds the order quantity',
           );
@@ -490,7 +530,7 @@ export class InventoryService {
           });
         }
 
-        const missingUnits = item.quantity - reserved.length;
+        const missingUnits = quantity - reserved.length;
         if (missingUnits > 0) {
           const primaryWarehouse = await tx.warehouse.findFirst({
             where: { isPrimary: true, isActive: true },
@@ -515,7 +555,7 @@ export class InventoryService {
 
       await tx.product.update({
         where: { id: product.id },
-        data: { stock: { increment: item.quantity } },
+        data: { stock: { increment: quantity } },
       });
     }
   }

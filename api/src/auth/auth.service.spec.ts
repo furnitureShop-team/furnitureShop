@@ -21,12 +21,21 @@ describe('AuthService', () => {
   };
 
   const prismaService = {
+    user: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
+    $transaction: vi.fn(),
     refreshToken: {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
     },
+  };
+  const passwordResetEmailService = {
+    sendPasswordResetEmail: vi.fn(),
   };
 
   let service: AuthService;
@@ -45,6 +54,7 @@ describe('AuthService', () => {
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
       prismaService as unknown as PrismaService,
+      passwordResetEmailService as never,
     );
   });
 
@@ -111,20 +121,31 @@ describe('AuthService', () => {
   });
 
   describe('logout', () => {
-    it('revokes the token in the database (successful logout)', async () => {
-      const rawToken = 'test-refresh-token';
-      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    it('revokes multiple unique tokens in one database update', async () => {
+      const firstToken = 'first-refresh-token';
+      const secondToken = 'second-refresh-token';
+      const firstTokenHash = createHash('sha256')
+        .update(firstToken)
+        .digest('hex');
+      const secondTokenHash = createHash('sha256')
+        .update(secondToken)
+        .digest('hex');
 
-      await service.logout(rawToken);
+      await service.logout([firstToken, secondToken, firstToken, '']);
 
+      expect(prismaService.refreshToken.updateMany).toHaveBeenCalledTimes(1);
       expect(prismaService.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { tokenHash, revokedAt: null },
+        where: {
+          tokenHash: { in: [firstTokenHash, secondTokenHash] },
+          revokedAt: null,
+        },
         data: { revokedAt: expect.any(Date) },
       });
     });
 
-    it('does not throw if no token is provided (idempotency)', async () => {
-      await expect(service.logout(undefined)).resolves.not.toThrow();
+    it('skips the database update when the token list is empty', async () => {
+      await service.logout([]);
+
       expect(prismaService.refreshToken.updateMany).not.toHaveBeenCalled();
     });
   });

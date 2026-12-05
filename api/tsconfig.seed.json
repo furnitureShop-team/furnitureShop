@@ -3,10 +3,11 @@
   "compilerOptions": {
     "rootDir": "./prisma",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "incremental": false,
     "erasableSyntaxOnly": true,
     "types": ["node"]
   },
-  "include": ["prisma/seed.ts"],
+  "include": ["prisma/seed.ts", "prisma/seed-utils.ts"],
   "exclude": ["node_modules", "dist"]
 }
