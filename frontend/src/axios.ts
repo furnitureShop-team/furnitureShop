@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getLocaleFromPath, getSafeReturnPath } from '@/lib/safeAuthRedirect';
 
 const axiosApi = axios.create({
   baseURL: '/api',
@@ -85,13 +86,23 @@ axiosApi.interceptors.response.use(
     } catch (refreshError: unknown) {
       processQueue({ ok: false, reason: refreshError });
 
-      void useAuthStore
-        .getState()
-        .logout()
-        .catch(() => undefined);
+      await useAuthStore.getState().expireSession();
 
       if (typeof window !== 'undefined') {
-        window.location.href = '/login';
+        const { pathname, search, hash } = window.location;
+
+        const locale = getLocaleFromPath(pathname);
+
+        const returnTo = getSafeReturnPath(
+          `${pathname}${search}${hash}`,
+          locale,
+        );
+
+        const params = new URLSearchParams({ returnTo });
+
+        const loginUrl = `/${locale}/login?${params.toString()}`;
+
+        window.location.replace(loginUrl);
       }
 
       return Promise.reject(refreshError);

@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
   fireEvent,
+  act,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -154,42 +155,130 @@ it('shows the fallback on network failure', async () => {
   );
 });
 
-it.each(['assignments', 'roles', 'history'] as const)(
-  'keeps creation success and retries only the GET from the %s tab',
-  async (tab) => {
-    const { user, submit } = await openForm();
+it.each([
+  { locale: 'en', messages: en },
+  { locale: 'ru', messages: ru },
+  { locale: 'ky', messages: ky },
+])(
+  'keeps a creation error when a pending user-list request succeeds in $locale',
+  async ({ locale, messages }) => {
+    const { user, submit } = await openForm(locale, messages);
+    let resolveList!: (result: typeof empty) => void;
+    vi.mocked(getAdminUsers).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+    await user.type(
+      screen.getByRole('searchbox', { name: messages.AdminUsers.searchLabel }),
+      'staff',
+    );
+    await waitFor(() => expect(getAdminUsers).toHaveBeenCalledTimes(2));
+    vi.mocked(createAdminUser).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: { message: 'Email or username is already in use' },
+      },
+    });
+    submit();
+    await screen.findByText(messages.AdminUsers.createConflict);
+    await act(async () => {
+      resolveList(empty);
+    });
+    expect(screen.getByRole('alert').textContent).toBe(
+      messages.AdminUsers.createConflict,
+    );
+    expect(
+      (
+        screen.getByLabelText(
+          messages.AdminUsers.form.email,
+        ) as HTMLInputElement
+      ).value,
+    ).toBe(created.email);
+    expect(createAdminUser).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('keeps creation and list-loading failures separate', async () => {
+  const { user, submit } = await openForm();
+  let rejectList!: (error: Error) => void;
+  vi.mocked(getAdminUsers).mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      rejectList = reject;
+    }),
+  );
+  await user.type(
+    screen.getByRole('searchbox', { name: en.AdminUsers.searchLabel }),
+    'staff',
+  );
+  await waitFor(() => expect(getAdminUsers).toHaveBeenCalledTimes(2));
+  vi.mocked(createAdminUser).mockRejectedValueOnce(
+    new Error('Network unavailable'),
+  );
+  submit();
+  await screen.findByText(en.AdminUsers.createError);
+  await act(async () => {
+    rejectList(new Error('List unavailable'));
+  });
+  expect(screen.getByText(en.AdminUsers.createError)).toBeTruthy();
+  expect(screen.getByText(en.AdminUsers.loadError)).toBeTruthy();
+  expect(createAdminUser).toHaveBeenCalledTimes(1);
+});
+
+it.each(
+  [
+    { locale: 'en', messages: en },
+    { locale: 'ru', messages: ru },
+    { locale: 'ky', messages: ky },
+  ].flatMap(({ locale, messages }) =>
+    (['assignments', 'roles', 'history'] as const).map((tab) => ({
+      locale,
+      messages,
+      tab,
+    })),
+  ),
+)(
+  'keeps creation success and retries only the GET from the $tab tab in $locale',
+  async ({ locale, messages, tab }) => {
+    const { user, submit } = await openForm(locale, messages);
+    const success = messages.AdminUsers.userCreated
+      .replace('{email}', created.email)
+      .replace('{role}', messages.AdminUsers.roles.MANAGER);
     vi.mocked(getAdminUsers).mockRejectedValueOnce(
       new Error('Refresh unavailable'),
     );
     submit();
-    await screen.findByText(en.AdminUsers.usersRefreshWarning);
+    await screen.findByText(messages.AdminUsers.usersRefreshWarning);
+    expect(screen.getByText(success)).toBeTruthy();
+    expect(screen.queryByText(messages.AdminUsers.createError)).toBeNull();
     expect(
-      screen.getByText('Created staff@example.com with the Manager role.'),
-    ).toBeTruthy();
-    expect(screen.queryByText(en.AdminUsers.createError)).toBeNull();
-    expect(screen.queryByLabelText(en.AdminUsers.form.password)).toBeNull();
+      screen.queryByLabelText(messages.AdminUsers.form.password),
+    ).toBeNull();
     if (tab !== 'assignments') {
       await user.click(
-        screen.getByRole('tab', { name: en.AdminUsers.tabs[tab] }),
+        screen.getByRole('tab', { name: messages.AdminUsers.tabs[tab] }),
       );
     }
     expect(getAdminUsers).toHaveBeenCalledTimes(2);
     await user.click(
-      screen.getByRole('button', { name: en.AdminUsers.retryUsersRefresh }),
+      screen.getByRole('button', {
+        name: messages.AdminUsers.retryUsersRefresh,
+      }),
     );
     await waitFor(() => expect(getAdminUsers).toHaveBeenCalledTimes(3));
     expect(
       screen
-        .getByRole('tab', { name: en.AdminUsers.tabs.assignments })
+        .getByRole('tab', { name: messages.AdminUsers.tabs.assignments })
         .getAttribute('aria-selected'),
     ).toBe('true');
     await waitFor(() =>
-      expect(screen.queryByText(en.AdminUsers.usersRefreshWarning)).toBeNull(),
+      expect(
+        screen.queryByText(messages.AdminUsers.usersRefreshWarning),
+      ).toBeNull(),
     );
     expect(getAdminUsers).toHaveBeenCalledTimes(3);
     expect(createAdminUser).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByText('Created staff@example.com with the Manager role.'),
-    ).toBeTruthy();
+    expect(screen.getByText(success)).toBeTruthy();
   },
 );

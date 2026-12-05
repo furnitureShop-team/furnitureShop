@@ -6,8 +6,10 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import {
   createAdminProduct,
+  getAdminProductCharacteristics,
   updateAdminProduct,
   type AdminProduct,
+  type AdminProductCharacteristicsOptions,
   type AdminProductPayload,
 } from '@/lib/adminProductsApi';
 import {
@@ -29,7 +31,6 @@ interface FormState {
   wholesalePrice: string;
   currency: string;
   stock: string;
-  characteristics: string;
   categoryId: string;
   isNew: boolean;
   isHit: boolean;
@@ -90,6 +91,28 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
   const [wholesalePriceTouched, setWholesalePriceTouched] = useState(false);
   const [stockTouched, setStockTouched] = useState(false);
 
+  const [material, setMaterial] = useState(() =>
+    typeof product?.characteristics?.material === 'string'
+      ? product.characteristics.material
+      : '',
+  );
+
+  const [assemblyRequired, setAssemblyRequired] = useState(() => {
+    const value = product?.characteristics?.assemblyRequired;
+
+    return typeof value === 'boolean' ? String(value) : '';
+  });
+
+  const [characteristicsOptions, setCharacteristicsOptions] =
+    useState<AdminProductCharacteristicsOptions>({
+      material: [],
+      assemblyRequired: [],
+    });
+
+  const [characteristicsLoading, setCharacteristicsLoading] = useState(true);
+  const [characteristicsLoadError, setCharacteristicsLoadError] =
+    useState(false);
+
   const [form, setForm] = useState<FormState>(() => ({
     name: product?.name ?? '',
     slug: product?.slug ?? '',
@@ -99,7 +122,6 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
     wholesalePrice: product?.wholesalePrice?.toString() ?? '',
     currency: product?.currency ?? 'KGS',
     stock: product?.stock?.toString() ?? '0',
-    characteristics: JSON.stringify(product?.characteristics ?? {}, null, 2),
     categoryId: product?.categoryId ?? '',
     isNew: product?.isNew ?? false,
     isHit: product?.isHit ?? false,
@@ -131,6 +153,31 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
     };
   }, [t]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    getAdminProductCharacteristics()
+      .then((data) => {
+        if (!cancelled) {
+          setCharacteristicsOptions(data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCharacteristicsLoadError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCharacteristicsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const updateField = <K extends keyof FormState>(
     field: K,
     value: FormState[K],
@@ -146,24 +193,27 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
     setError(null);
 
-    let characteristics: Record<string, unknown> = {};
+    const existingCharacteristics = product?.characteristics;
 
-    try {
-      const parsed = JSON.parse(form.characteristics || '{}');
+    const characteristics: Record<string, unknown> =
+      existingCharacteristics &&
+      typeof existingCharacteristics === 'object' &&
+      !Array.isArray(existingCharacteristics)
+        ? { ...existingCharacteristics }
+        : {};
 
-      if (
-        typeof parsed !== 'object' ||
-        parsed === null ||
-        Array.isArray(parsed)
-      ) {
-        setError(t('invalidCharacteristics'));
-        return;
-      }
+    if (material.trim()) {
+      characteristics.material = material.trim();
+    } else if (typeof characteristics.material === 'string') {
+      delete characteristics.material;
+    }
 
-      characteristics = parsed;
-    } catch {
-      setError(t('invalidCharacteristics'));
-      return;
+    if (assemblyRequired === 'true') {
+      characteristics.assemblyRequired = true;
+    } else if (assemblyRequired === 'false') {
+      characteristics.assemblyRequired = false;
+    } else if (typeof characteristics.assemblyRequired === 'boolean') {
+      delete characteristics.assemblyRequired;
     }
 
     const wholesalePricePayload = product
@@ -230,6 +280,21 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
   };
 
   const flatCategories = flattenCategories(categories);
+
+  const materialOptions = Array.from(
+    new Set([
+      ...characteristicsOptions.material,
+      ...(typeof product?.characteristics?.material === 'string' &&
+      product.characteristics.material.trim()
+        ? [product.characteristics.material]
+        : []),
+      ...(material.trim() ? [material] : []),
+    ]),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const assemblyRequiredOptions = Array.from(
+    new Set([...characteristicsOptions.assemblyRequired, true, false]),
+  ).sort((a, b) => Number(a) - Number(b));
 
   return (
     <form onSubmit={handleSubmit} className="max-w-4xl space-y-8">
@@ -416,16 +481,77 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
           {t('characteristics')}
         </h2>
 
-        <textarea
-          rows={8}
-          value={form.characteristics}
-          onChange={(event) =>
-            updateField('characteristics', event.target.value)
-          }
-          className="mt-6 w-full rounded-xl border border-gray-300 px-4 py-3 font-mono text-sm"
-        />
+        {characteristicsLoading && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-4 text-sm text-gray-500"
+          >
+            {t('characteristicsLoading')}
+          </p>
+        )}
 
-        <p className="mt-2 text-xs text-gray-500">{t('characteristicsHint')}</p>
+        {characteristicsLoadError && (
+          <p
+            role="alert"
+            className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          >
+            {t('characteristicsLoadError')}
+          </p>
+        )}
+
+        {!characteristicsLoading &&
+          !characteristicsLoadError &&
+          characteristicsOptions.material.length === 0 &&
+          materialOptions.length === 0 && (
+            <p role="status" className="mt-4 text-sm text-gray-500">
+              {t('characteristicsEmpty')}
+            </p>
+          )}
+
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-gray-700">
+              {t('material')}
+            </span>
+
+            <select
+              value={material}
+              disabled={characteristicsLoading}
+              onChange={(event) => setMaterial(event.target.value)}
+              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
+            >
+              <option value="">{t('notSpecified')}</option>
+
+              {materialOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-gray-700">
+              {t('assemblyRequired')}
+            </span>
+
+            <select
+              value={assemblyRequired}
+              disabled={characteristicsLoading}
+              onChange={(event) => setAssemblyRequired(event.target.value)}
+              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
+            >
+              <option value="">{t('notSpecified')}</option>
+
+              {assemblyRequiredOptions.map((option) => (
+                <option key={String(option)} value={String(option)}>
+                  {option ? t('yes') : t('no')}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </section>
 
       <section className="flex flex-wrap gap-6 rounded-2xl border border-gray-200 bg-white p-6">

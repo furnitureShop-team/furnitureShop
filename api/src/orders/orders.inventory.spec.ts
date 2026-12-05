@@ -371,7 +371,6 @@ describe('OrdersService warehouse inventory integration', () => {
       createMany: createUnits,
     };
     tx.stockMovement = {
-      findFirst: vi.fn().mockResolvedValue(null),
       createMany: vi.fn().mockResolvedValue({ count: 2 }),
     };
 
@@ -442,11 +441,11 @@ describe('OrdersService warehouse inventory integration', () => {
     it('does not increment stock or create duplicate units when order release movement already exists', async () => {
       const realInventory = new InventoryService({} as PrismaService);
       const localTx: any = {
-        $queryRaw: vi.fn().mockResolvedValue([]),
-        stockMovement: {
-          findFirst: vi.fn().mockResolvedValue({ id: 'movement-1' }),
-          createMany: vi.fn(),
-        },
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([{ productId: 'product-1' }]),
+        stockMovement: { createMany: vi.fn() },
         product: {
           findUnique: vi.fn(),
           update: vi.fn(),
@@ -465,7 +464,12 @@ describe('OrdersService warehouse inventory integration', () => {
         'manager-1',
       );
 
-      expect(localTx.stockMovement.findFirst).toHaveBeenCalledOnce();
+      expect(localTx.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(localTx.$queryRaw.mock.calls[1][0].values).toEqual([
+        'order-1',
+        StockMovementType.RELEASED,
+        'product-1',
+      ]);
       expect(localTx.product.update).not.toHaveBeenCalled();
       expect(localTx.productUnit.createMany).not.toHaveBeenCalled();
       expect(localTx.stockMovement.createMany).not.toHaveBeenCalled();

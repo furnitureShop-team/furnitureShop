@@ -1,0 +1,56 @@
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Next.js calls the API through this proxy from inside the Docker
+		# network; keep the client IP it forwards. Anyone else is untrusted,
+		# so their X-Forwarded-* headers are replaced.
+		trusted_proxies static private_ranges
+	}
+}
+
+# Storefront (Next.js). Trusted ingress as required by frontend/README.md:
+# client-supplied forwarding headers and the ingress secret are dropped,
+# then set from what this proxy actually observed.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy frontend:3000 {
+		header_up -Forwarded
+		header_up -X-Forwarded-For
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Real-IP {remote_host}
+		header_up X-Ingress-Proxy-Secret {$INGRESS_SHARED_SECRET}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Public API origin (PUBLIC_API_URL / API_URL_SERVER): REST + /static/** images.
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy api:3001 {
+		header_up -Forwarded
+		header_up -X-Real-IP
+		header_up -X-Ingress-Proxy-Secret
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

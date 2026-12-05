@@ -53,6 +53,7 @@ export default function AdminUsersPage() {
     null,
   );
   const [error, setError] = useState('');
+  const [usersLoadError, setUsersLoadError] = useState('');
   const [auditError, setAuditError] = useState('');
   const [success, setSuccess] = useState('');
   const [createForm, setCreateForm] = useState({
@@ -92,7 +93,7 @@ export default function AdminUsersPage() {
         setUserTotalPages(result.totalPages);
         setLoadedUsersQueryKey(usersQueryKey);
         setUsersRefreshWarning('');
-        setError('');
+        setUsersLoadError('');
         if (result.totalPages > 0 && userPage > result.totalPages) {
           setUserPage(result.totalPages);
         }
@@ -101,9 +102,10 @@ export default function AdminUsersPage() {
         console.error('Failed to load managed users:', requestError);
         if (!cancelled) {
           if (usersReloadKey > 0) {
+            setUsersLoadError('');
             setUsersRefreshWarning(t('usersRefreshWarning'));
           } else {
-            setError(t('loadError'));
+            setUsersLoadError(t('loadError'));
           }
           setLoadedUsersQueryKey(usersQueryKey);
         }
@@ -273,6 +275,14 @@ export default function AdminUsersPage() {
           role="alert"
         >
           {error}
+        </div>
+      )}
+      {usersLoadError && (
+        <div
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          role="alert"
+        >
+          {usersLoadError}
         </div>
       )}
       {success && (

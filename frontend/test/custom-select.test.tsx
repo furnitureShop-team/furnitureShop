@@ -39,6 +39,7 @@ it.each([false, true])(
     const { user, trigger, onChange } = setup();
     await user.click(trigger);
     expect(screen.getByRole('listbox')).toBeTruthy();
+    await user.keyboard('{ArrowDown}');
     await user.tab({ shift });
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: shift ? 'Before' : 'After' }),

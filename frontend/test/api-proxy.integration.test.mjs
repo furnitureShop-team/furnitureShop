@@ -138,6 +138,19 @@ test(
       nextLogs.join(''),
     );
 
+    for (const locale of ['ru', 'ky', 'en']) {
+      const warehouseResponse = await fetch(
+        `${nextUrl}/${locale}/warehouse?source=test`,
+        { redirect: 'manual' },
+      );
+
+      assert.equal(warehouseResponse.status, 308);
+      assert.equal(
+        warehouseResponse.headers.get('location'),
+        `/${locale}/admin/warehouse?source=test`,
+      );
+    }
+
     const directResponse = await fetch(`${nextUrl}/api/client-ip`, {
       headers: {
         'X-Real-IP': '203.0.113.42',

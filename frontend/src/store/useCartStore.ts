@@ -23,6 +23,9 @@ interface CartStore {
 
   isMergeCompleted: boolean;
   isMergePending: boolean;
+  mergeError: string | null;
+  pendingGuestItems: CartEntry[];
+  retryMerge: () => Promise<void>;
 
   setMode: (mode: 'guest' | 'authed') => Promise<void>;
   addToCart: (product: Product, quantity?: number) => Promise<void>;
@@ -71,17 +74,23 @@ function readSavedItems(savedState: unknown): CartEntry[] {
   }));
 }
 
+function parseServerCart(items: ServerCartItem[]) {
+  const products: Record<string, Product> = {};
+  const entries: CartEntry[] = items.map((item) => {
+    products[item.productId] = item.product;
+    return { productId: item.productId, quantity: item.quantity };
+  });
+
+  return { items: entries, products };
+}
+
 function applyServerCart(
   items: ServerCartItem[],
   set: StoreApi<CartStore>['setState'],
 ) {
-  const products: Record<string, Product> = {};
-  const entries: CartEntry[] = items.map((i) => {
-    products[i.productId] = i.product;
-    return { productId: i.productId, quantity: i.quantity };
-  });
-  set({ items: entries, products, status: 'ready' });
+  set({ ...parseServerCart(items), status: 'ready' });
 }
+let cartModeRevision = 0;
 
 export const useCartStore = create<CartStore>()(
   persist(
@@ -92,60 +101,113 @@ export const useCartStore = create<CartStore>()(
       status: 'idle',
       isMergeCompleted: false,
       isMergePending: false,
+      mergeError: null,
+      pendingGuestItems: [],
 
       setMode: async (mode) => {
         const state = get();
-        if (state.mode === mode) return;
 
         if (mode === 'guest') {
+          if (state.mode === 'guest') return;
+
+          const pendingItems =
+            !state.isMergeCompleted && state.pendingGuestItems.length > 0
+              ? state.pendingGuestItems.map(({ productId, quantity }) => ({
+                  productId,
+                  quantity,
+                }))
+              : [];
+
+          cartModeRevision += 1;
           set({
             mode: 'guest',
-            items: [],
-            products: {},
-            status: 'idle',
+            items: pendingItems,
+            products: pendingItems.length > 0 ? state.products : {},
+            status: pendingItems.length > 0 ? 'ready' : 'idle',
             isMergeCompleted: false,
+            isMergePending: false,
+            mergeError: null,
+            pendingGuestItems: [],
           });
           return;
         }
 
-        if (state.isMergeCompleted) {
-          set({ mode: 'authed', status: 'loading' });
-          try {
-            const data = await cartApi.get();
-            applyServerCart(data.items, set);
-          } catch {
-            set({ status: 'error' });
+        if (state.isMergePending) return;
+        if (state.mode === 'authed' && state.isMergeCompleted) return;
+        const guestItems =
+          state.pendingGuestItems.length > 0
+            ? state.pendingGuestItems.map(({ productId, quantity }) => ({
+                productId,
+                quantity,
+              }))
+            : state.mode === 'guest'
+              ? state.items.map(({ productId, quantity }) => ({
+                  productId,
+                  quantity,
+                }))
+              : [];
+
+        const revision = ++cartModeRevision;
+
+        set({
+          mode: 'authed',
+          status: 'loading',
+          isMergePending: true,
+          isMergeCompleted: false,
+          pendingGuestItems: guestItems,
+          mergeError: null,
+        });
+
+        try {
+          const data =
+            guestItems.length > 0
+              ? await cartApi.merge(guestItems)
+              : await cartApi.get();
+
+          if (revision !== cartModeRevision || get().mode !== 'authed') {
+            return;
           }
+
+          set({
+            ...parseServerCart(data.items),
+            mode: 'authed',
+            status: 'ready',
+            isMergeCompleted: true,
+            isMergePending: false,
+            pendingGuestItems: [],
+            mergeError: null,
+          });
+        } catch (error) {
+          if (revision !== cartModeRevision || get().mode !== 'authed') {
+            return;
+          }
+
+          set({
+            status: 'error',
+            isMergePending: false,
+            isMergeCompleted: false,
+            mergeError: 'Не удалось объединить корзины. Попробуйте ещё раз.',
+          });
+          console.error('Cart synchronization failed', error);
+        }
+      },
+
+      retryMerge: async () => {
+        const state = get();
+        if (
+          state.mode !== 'authed' ||
+          state.isMergeCompleted ||
+          state.isMergePending
+        ) {
           return;
         }
 
-        if (state.isMergePending) return;
-
-        const guestItems = state.items.map(({ productId, quantity }) => ({
-          productId,
-          quantity,
-        }));
-
-        set({ mode: 'authed', status: 'loading', isMergePending: true });
-
-        try {
-          if (guestItems.length > 0) {
-            const data = await cartApi.merge(guestItems);
-            applyServerCart(data.items, set);
-            useCartStore.persist.clearStorage();
-          } else {
-            const data = await cartApi.get();
-            applyServerCart(data.items, set);
-          }
-          set({ isMergeCompleted: true, isMergePending: false });
-        } catch (error) {
-          set({ status: 'error', isMergePending: false, mode: 'guest' });
-          console.error('Cart merge failed', error);
-        }
+        await get().setMode('authed');
       },
 
       addToCart: async (product, quantity = 1) => {
         if (!Number.isSafeInteger(quantity) || quantity <= 0) return;
+        if (get().mode === 'authed' && !get().isMergeCompleted) return;
 
         if (get().mode === 'guest') {
           set((state) => {
@@ -213,17 +275,19 @@ export const useCartStore = create<CartStore>()(
       },
 
       updateQuantity: async (productId, quantity) => {
+        if (get().mode === 'authed' && !get().isMergeCompleted) return;
+
         if (get().mode === 'guest') {
           if (!Number.isSafeInteger(quantity)) return;
           if (quantity <= 0) {
-            get().removeFromCart(productId);
+            await get().removeFromCart(productId);
             return;
           }
           const product = get().products[productId];
           if (!product) return;
           const nextQuantity = Math.min(quantity, getStock(product));
           if (nextQuantity === 0) {
-            get().removeFromCart(productId);
+            await get().removeFromCart(productId);
             return;
           }
           set((state) => ({
@@ -263,6 +327,8 @@ export const useCartStore = create<CartStore>()(
       },
 
       removeFromCart: async (productId) => {
+        if (get().mode === 'authed' && !get().isMergeCompleted) return;
+
         if (get().mode === 'guest') {
           set((state) => ({
             items: state.items.filter((i) => i.productId !== productId),
@@ -283,6 +349,8 @@ export const useCartStore = create<CartStore>()(
       },
 
       clearCart: async () => {
+        if (get().mode === 'authed' && !get().isMergeCompleted) return;
+
         if (get().mode === 'guest') {
           set({ items: [], products: {} });
           return;
@@ -300,20 +368,36 @@ export const useCartStore = create<CartStore>()(
       },
 
       refreshCart: async () => {
-        if (get().status === 'loading') return;
+        const currentState = get();
+        if (currentState.status === 'loading') return;
 
-        if (get().mode === 'authed') {
+        if (currentState.mode === 'authed' && !currentState.isMergeCompleted) {
+          return;
+        }
+
+        const revision = cartModeRevision;
+
+        if (currentState.mode === 'authed') {
           set({ status: 'loading' });
           try {
             const data = await cartApi.get();
+            if (
+              revision !== cartModeRevision ||
+              get().mode !== 'authed' ||
+              !get().isMergeCompleted
+            ) {
+              return;
+            }
             applyServerCart(data.items, set);
           } catch {
-            set({ status: 'error' });
+            if (revision === cartModeRevision && get().mode === 'authed') {
+              set({ status: 'error' });
+            }
           }
           return;
         }
 
-        const productIds = get().items.map((item) => item.productId);
+        const productIds = currentState.items.map((item) => item.productId);
         set({ status: 'loading' });
         try {
           const results = await Promise.all(
@@ -322,6 +406,9 @@ export const useCartStore = create<CartStore>()(
               return [productId, product] as const;
             }),
           );
+
+          if (revision !== cartModeRevision || get().mode !== 'guest') return;
+
           set((state) => {
             const products = { ...state.products };
             for (const [productId, product] of results) {
@@ -337,7 +424,9 @@ export const useCartStore = create<CartStore>()(
             return { products, items, status: 'ready' };
           });
         } catch {
-          set({ status: 'error' });
+          if (revision === cartModeRevision && get().mode === 'guest') {
+            set({ status: 'error' });
+          }
         }
       },
 
@@ -359,7 +448,11 @@ export const useCartStore = create<CartStore>()(
       version: 2,
       partialize: (state) => ({
         items:
-          state.mode === 'guest' && !state.isMergeCompleted ? state.items : [],
+          state.mode === 'guest'
+            ? state.items
+            : state.isMergeCompleted
+              ? []
+              : state.pendingGuestItems,
       }),
       migrate: (savedState) => {
         return { items: readSavedItems(savedState) };

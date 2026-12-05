@@ -7,6 +7,7 @@ import { configureApp } from '../src/configure-app.js';
 import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { configureStaticAssets } from '../src/common/utils/static-assets.js';
+import { createHash, randomUUID } from 'node:crypto';
 
 describe('API (e2e)', () => {
   let app: INestApplication | undefined;
@@ -48,6 +49,51 @@ describe('API (e2e)', () => {
       .expect(200);
 
     expect(Array.isArray(response.body)).toBe(true);
+  });
+
+  it('returns an empty page for an unknown category slug and overflowing skip', async () => {
+    const categorySlug = `task-176-missing-${randomUUID()}`;
+
+    const response = await request(app!.getHttpServer())
+      .get('/products')
+      .query({ categorySlug, page: '1e308', limit: '100' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      data: [],
+      total: 0,
+      page: 1e308,
+      limit: 100,
+      totalPages: 0,
+    });
+  });
+
+  it('returns 400 for an existing category slug and overflowing skip', async () => {
+    const prisma = app!.get(PrismaService);
+    const categorySlug = `task-176-existing-${randomUUID()}`;
+
+    const category = await prisma.category.create({
+      data: {
+        name: `Task 176 category ${randomUUID()}`,
+        slug: categorySlug,
+      },
+    });
+
+    try {
+      const response = await request(app!.getHttpServer())
+        .get('/products')
+        .query({ categorySlug, page: '1e308', limit: '100' })
+        .expect(400);
+
+      expect(response.body).toMatchObject({
+        statusCode: 400,
+        message: 'Invalid request data',
+      });
+    } finally {
+      await prisma.category.delete({
+        where: { id: category.id },
+      });
+    }
   });
 
   it('POST /orders rejects an invalid payload with the standard error response', async () => {
@@ -148,5 +194,105 @@ describe('API (e2e)', () => {
 
       expect(throttledResponse.status).toBe(429);
     });
+  });
+
+  it('POST /auth/logout revokes supplied sessions and leaves unrelated sessions active', async () => {
+    const prisma = app!.get(PrismaService);
+    const suffix = randomUUID();
+    const user = await prisma.user.create({
+      data: {
+        email: `task-185-${suffix}@example.test`,
+        username: `task-185-${suffix}`,
+        password: 'unused-test-password',
+      },
+    });
+
+    const activeTokenA = `active-token-a-${suffix}`;
+    const activeTokenB = `active-token-b-${suffix}`;
+    const expiredToken = `expired-token-${suffix}`;
+    const alreadyRevokedToken = `revoked-token-${suffix}`;
+    const unrelatedToken = `unrelated-token-${suffix}`;
+    const alreadyRevokedAt = new Date(Date.now() - 60_000);
+
+    const hashToken = (token: string) =>
+      createHash('sha256').update(token).digest('hex');
+
+    try {
+      await prisma.refreshToken.createMany({
+        data: [
+          {
+            tokenHash: hashToken(activeTokenA),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+          {
+            tokenHash: hashToken(activeTokenB),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+          {
+            tokenHash: hashToken(expiredToken),
+            userId: user.id,
+            expiresAt: new Date(Date.now() - 60_000),
+          },
+          {
+            tokenHash: hashToken(alreadyRevokedToken),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+            revokedAt: alreadyRevokedAt,
+          },
+          {
+            tokenHash: hashToken(unrelatedToken),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        ],
+      });
+
+      const cookie = [
+        `refresh_token=${activeTokenA}`,
+        `refresh_token=${activeTokenB}`,
+        `refresh_token=${activeTokenA}`,
+        `refresh_token=${expiredToken}`,
+        `refresh_token=${alreadyRevokedToken}`,
+        `refresh_token=invalid-${suffix}`,
+      ].join('; ');
+
+      const server = app!.getHttpServer();
+
+      await request(server)
+        .post('/auth/logout')
+        .set('Cookie', cookie)
+        .expect(204);
+
+      await request(server)
+        .post('/auth/logout')
+        .set('Cookie', cookie)
+        .expect(204);
+
+      const sessions = await prisma.refreshToken.findMany({
+        where: { userId: user.id },
+        select: { tokenHash: true, revokedAt: true },
+      });
+      const revokedAtByHash = new Map(
+        sessions.map((session) => [session.tokenHash, session.revokedAt]),
+      );
+
+      expect(revokedAtByHash.get(hashToken(activeTokenA))).toEqual(
+        expect.any(Date),
+      );
+      expect(revokedAtByHash.get(hashToken(activeTokenB))).toEqual(
+        expect.any(Date),
+      );
+      expect(revokedAtByHash.get(hashToken(expiredToken))).toEqual(
+        expect.any(Date),
+      );
+      expect(revokedAtByHash.get(hashToken(alreadyRevokedToken))).toEqual(
+        alreadyRevokedAt,
+      );
+      expect(revokedAtByHash.get(hashToken(unrelatedToken))).toBeNull();
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } });
+    }
   });
 });
