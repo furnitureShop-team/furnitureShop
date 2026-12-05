@@ -56,6 +56,11 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Verify legacy product images in production
+        run: node --test test/api-proxy.integration.test.mjs
+        env:
+          TASK_171_PRODUCTION_IMAGE_TEST: "1"
+
       - name: Install Chromium for browser regression tests
         run: npx playwright install --with-deps chromium
 

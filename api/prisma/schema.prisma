@@ -204,6 +204,12 @@ model Banner {
   @@index([isActive, sortOrder])
 }
 
+// Committed before unlink: UUID filenames must never be referenced again.
+model BannerImageDeletion {
+  fileKey   String   @id
+  createdAt DateTime @default(now())
+}
+
 // избранное
 model Wishlist {
   id        String   @id @default(uuid())
