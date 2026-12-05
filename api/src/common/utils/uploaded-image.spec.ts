@@ -2,6 +2,7 @@ import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { MAX_IMAGE_BYTES, normalizeUploadedImage } from './uploaded-image.js';
+import { animatedPngFixture } from '../../../test/fixtures/animated-png.js';
 
 async function fixture(format: 'jpeg' | 'png' | 'webp' | 'avif' | 'gif') {
   return sharp({
@@ -12,6 +13,11 @@ async function fixture(format: 'jpeg' | 'png' | 'webp' | 'avif' | 'gif') {
 }
 
 describe('uploaded image content', () => {
+  it('rejects APNG even when the decoder exposes only its default frame', async () => {
+    const buffer = await animatedPngFixture();
+    await expect(sharp(buffer).raw().toBuffer()).resolves.toBeDefined();
+    await expect(normalizeUploadedImage({ buffer })).rejects.toThrow('APNG');
+  });
   it.each([
     ['jpeg', '.jpg'],
     ['png', '.png'],

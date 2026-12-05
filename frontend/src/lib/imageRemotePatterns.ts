@@ -11,6 +11,12 @@ export function getImageRemotePatterns(
   const apiUrl = new URL(apiOrigin);
   const assetUrl = new URL(publicOrigin);
 
+  if (/[?#]/u.test(apiOrigin) || /[?#]/u.test(publicOrigin)) {
+    throw new Error(
+      'API origins must not contain query or fragment delimiters',
+    );
+  }
+
   for (const url of [apiUrl, assetUrl]) {
     if (
       !['http:', 'https:'].includes(url.protocol) ||

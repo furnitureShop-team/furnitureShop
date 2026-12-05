@@ -5,10 +5,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deleteStoredBannerImage,
   getManagedBannerFilename,
+  getManagedBannerFileKey,
+  assertStoredBannerImageExists,
 } from './banner-image-storage.js';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 describe('Banner image storage', () => {
+  it('compares Windows filenames without case and preserves case on Linux', () => {
+    const lower =
+      'http://localhost:3001/static/uploads/banners/12345678-abcd-1234-1234-123456789abc.webp';
+    const upper = lower.replace(
+      '12345678-abcd-1234-1234-123456789abc.webp',
+      '12345678-ABCD-1234-1234-123456789ABC.WEBP',
+    );
+    expect(getManagedBannerFileKey(upper, 'win32')).toBe(
+      getManagedBannerFileKey(lower, 'win32'),
+    );
+    expect(getManagedBannerFileKey(upper, 'linux')).not.toBe(
+      getManagedBannerFileKey(lower, 'linux'),
+    );
+  });
+
+  it('rejects a new reference to an already removed managed file', async () => {
+    await expect(
+      assertStoredBannerImageExists(
+        `http://localhost:3001/static/uploads/banners/${randomUUID()}.png`,
+      ),
+    ).rejects.toThrow('no longer exists');
+  });
   beforeEach(() => {
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
   });

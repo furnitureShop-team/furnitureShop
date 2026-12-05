@@ -35,6 +35,8 @@ describe('banner image URL policy', () => {
     'https://assets.example.test/static/demo/a.html',
     'https://assets.example.test/static/demo/a.svg',
     'https://assets.example.test/static/demo/banner.webp?v=1',
+    'https://assets.example.test/static/demo/banner.webp?',
+    'https://assets.example.test/static/demo/banner.webp#',
     'https://assets.example.test/static/demo/banner.webp#fragment',
     'https://user:password@assets.example.test/static/demo/banner.webp',
     'https://assets.example.test/static/demo/../demo/banner.webp',

@@ -17,6 +17,8 @@ describe('BannersService', () => {
   let service: BannersService;
 
   const prismaMock = {
+    $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
     banner: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -29,6 +31,8 @@ describe('BannersService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    prismaMock.$transaction.mockImplementation((work) => work(prismaMock));
+    prismaMock.$executeRaw.mockResolvedValue(0);
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     prismaMock.banner.findMany.mockResolvedValue([]);
     prismaMock.banner.count.mockResolvedValue(0);

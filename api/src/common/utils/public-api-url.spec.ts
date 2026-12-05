@@ -22,6 +22,8 @@ describe('public API origin', () => {
     'ftp://assets.example.test',
     'https://assets.example.test/static',
     'https://assets.example.test/?query=1',
+    'https://assets.example.test/?',
+    'https://assets.example.test/#',
     'https://assets.example.test/#fragment',
     'https://user:password@assets.example.test',
   ])('rejects an invalid origin: %s', (value) => {

@@ -23,6 +23,7 @@ import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../src/common/guards/roles.guard.js';
 import { configureApp } from '../src/configure-app.js';
 import { MAX_IMAGE_BYTES } from '../src/common/utils/uploaded-image.js';
+import { animatedPngFixture } from './fixtures/animated-png.js';
 import {
   publicAssetsDirectory,
   resolvePublicAssetPath,
@@ -69,6 +70,7 @@ describe('image upload HTTP routes', () => {
   const fixtures = new Map<string, Buffer>();
 
   beforeAll(async () => {
+    fixtures.set('apng', await animatedPngFixture());
     for (const format of ['jpeg', 'png', 'webp', 'avif', 'gif'] as const) {
       fixtures.set(
         format,
@@ -176,12 +178,12 @@ describe('image upload HTTP routes', () => {
       },
     );
 
-    it.each(['html', 'svg', 'unknown', 'gif', 'truncated-png'])(
+    it.each(['html', 'svg', 'unknown', 'gif', 'apng', 'truncated-png'])(
       'rejects %s with no saved file',
       async (type) => {
         const buffer =
-          type === 'gif'
-            ? fixtures.get('gif')!
+          type === 'gif' || type === 'apng'
+            ? fixtures.get(type)!
             : type === 'truncated-png'
               ? fixtures.get('png')!.subarray(0, 35)
               : Buffer.from(
@@ -201,6 +203,22 @@ describe('image upload HTTP routes', () => {
       await upload(Buffer.alloc(MAX_IMAGE_BYTES + 1)).expect(413);
       expectNoPersistence();
       expect(await files()).toEqual([]);
+    });
+
+    it('accepts a valid image exactly at the multipart 5 MiB boundary', async () => {
+      const png = fixtures.get('png')!;
+      await upload(
+        Buffer.concat([png, Buffer.alloc(MAX_IMAGE_BYTES - png.length)]),
+      ).expect(route.status);
+    });
+
+    it('accepts a valid image just below the multipart byte boundary', async () => {
+      const png = fixtures.get('png')!;
+      const padded = Buffer.concat([
+        png,
+        Buffer.alloc(MAX_IMAGE_BYTES - 1 - png.length),
+      ]);
+      await upload(padded).expect(route.status);
     });
 
     it('removes the new file when the service fails', async () => {

@@ -180,3 +180,17 @@ the production server. Changing either origin requires a new build. The public
 origin must serve `/static/` and be reachable from the browser and Next.js.
 Private IP optimization remains enabled only in development; do not disable
 that production protection to use an internal API address for public images.
+
+Product images in the catalogue, cart, details and admin previews are loaded
+directly from their stored URLs (`unoptimized`). This preserves existing image
+URLs when the API and public asset origins differ, without adding old or internal
+hosts to the Image Optimizer allowlist. The original URL must remain reachable
+from the browser; moving the asset server still requires keeping old URLs
+reachable or a separate data migration. Product previews trade Next.js resizing
+and caching for compatibility. Banner optimization and its legacy fallback are
+unchanged.
+
+Docker builds accept an optional `PUBLIC_API_URL` build argument in addition to
+`API_URL_SERVER`; keep the same values at runtime. Production image compatibility
+is covered by the frontend CI regression using
+`TASK_171_PRODUCTION_IMAGE_TEST=1` with `test/api-proxy.integration.test.mjs`.

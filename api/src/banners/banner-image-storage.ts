@@ -1,5 +1,5 @@
-import { Logger } from '@nestjs/common';
-import { unlink } from 'node:fs/promises';
+import { BadRequestException, Logger } from '@nestjs/common';
+import { access, unlink } from 'node:fs/promises';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 import { getPublicApiOrigin } from '../common/utils/public-api-url.js';
 
@@ -26,6 +26,30 @@ export function getManagedBannerFilename(
     return decodeURIComponent(image.pathname).match(bannerPathPattern)?.[1];
   } catch {
     return undefined;
+  }
+}
+
+export function getManagedBannerFileKey(
+  imageUrl: string | null | undefined,
+  platform = process.platform,
+): string | undefined {
+  const filename = getManagedBannerFilename(imageUrl);
+  return platform === 'win32' ? filename?.toLowerCase() : filename;
+}
+
+export async function assertStoredBannerImageExists(imageUrl: string) {
+  const filename = getManagedBannerFilename(imageUrl);
+  if (!filename) return;
+
+  try {
+    await access(resolvePublicAssetPath('uploads', 'banners', filename));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new BadRequestException(
+        'Banner image no longer exists; upload it again',
+      );
+    }
+    throw error;
   }
 }
 

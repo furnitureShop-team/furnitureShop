@@ -2,6 +2,13 @@ name: Frontend CI
 
 on:
   pull_request:
+  push:
+    branches: [dev]
+  workflow_call:
+
+concurrency:
+  group: frontend-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -48,3 +55,11 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+      - name: Verify legacy product images in production
+        run: node --test test/api-proxy.integration.test.mjs
+        env:
+          TASK_171_PRODUCTION_IMAGE_TEST: "1"
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical

@@ -5,7 +5,7 @@ const approvedPath =
   /^\/static\/(?:demo|uploads\/banners)\/[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$/;
 
 export function isApprovedBannerImageUrl(value: unknown): value is string {
-  if (typeof value !== 'string' || /[\s\\]/u.test(value)) {
+  if (typeof value !== 'string' || /[\s\\?#]/u.test(value)) {
     return false;
   }
 

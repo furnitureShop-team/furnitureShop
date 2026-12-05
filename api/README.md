@@ -591,6 +591,19 @@ Slug подчиняется тому же формату, что у товара
 | `PATCH /inventory/units/:id/status`   | `WAREHOUSE`, `ADMIN` | ID единицы и `{status, note?}`, `status` равен `WRITTEN_OFF` или `LOST` | `200`, обновлённая единица с `product` и `warehouse`.                                           | `400` при неверном DTO, если единица не `IN_STOCK`, остаток несогласован или запись изменилась конкурентно. `404` при отсутствии единицы.                                 |
 | `GET /inventory/movements`            | `WAREHOUSE`, `ADMIN` | Фильтры движений и пагинация                               | `200`, страница движений с `productUnit` и связанными `actor`, `order`, `fromWarehouse`, `toWarehouse`. | `400` при неверных фильтрах.                                                                                                                                             |
 
+Оба маршрута по штрихкоду остаются поддерживаемыми для `WAREHOUSE` и `ADMIN`.
+`GET /inventory/scan/:barcode` ищет единицу по точному штрихкоду и возвращает
+товар, склад и до 10 последних складских движений.
+`GET /inventory/units/:barcode/label` возвращает JSON для печати этикетки с
+полями `format: "CODE128"`, `value`, `productName` и `warehouseName`.
+
+После Task-165 фронтенд не вызывает эти маршруты. Поддержка сохраняется до
+подтверждения отсутствия внешних клиентов. Перед объявлением устаревания нужно
+сверить журналы запросов за обычный период работы склада и уточнить у
+владельцев складских терминалов, принтеров и других интеграций, используют ли
+они эти маршруты. Отключение допустимо после проверки совместимости и согласования
+срока перехода с потребителями.
+
 Склад содержит `id`, `code`, `name`, `address`, `isActive`, `isPrimary`,
 `createdAt`, `updatedAt`. Для нового склада `isActive` равен `true`,
 `isPrimary` равен `false`, `address` может быть `null`. Единица содержит
@@ -1028,18 +1041,30 @@ image content. Supported formats are JPEG, PNG, WebP and AVIF.
 
 Images are decoded and re-encoded before storage. Client-provided filenames
 and MIME types do not determine the stored extension. Files use server-generated
-UUID names. The input and processed output limits are 5 MiB; images exceeding
-25 million pixels and animated images are rejected. Invalid content returns
+UUID names. Both the multipart file and processed output may be at most
+5 MiB (5,242,880 bytes), including files exactly at that boundary.
+Multipart framing is not included in the file limit.
+Images exceeding 25 million pixels and animated images
+(including APNG) are rejected, rather than silently keeping only one frame.
+APNG is recognized by its PNG animation control chunk, even if the decoder
+reports only the default frame. Invalid content returns
 HTTP 400; oversized uploads return HTTP 413.
 
 Failed persistence rolls back the newly stored file. Banner cleanup only
 removes unreferenced UUID files inside `public/uploads/banners`. References
 using query strings, fragments or encoded filenames are also taken into account.
+Filename comparisons respect Windows case-insensitive filenames.
+Reference changes and cleanup use the same PostgreSQL advisory lock across API
+instances. Reference changes commit before cleanup; cleanup rechecks references
+while holding the lock. A new reference to a removed managed file returns 400,
+so a concurrent request cannot successfully save an already deleted image.
 Demo images and files outside the managed banner directory are preserved.
 
 New banner image URLs must use `PUBLIC_API_URL` and either
 `/static/demo/<filename>` or `/static/uploads/banners/<filename>` with a supported
-image extension. Credentials, query strings and fragments are not accepted.
+image extension. Credentials, query strings and fragments are not accepted,
+including empty `?` and `#` delimiters. The public origin setting also rejects
+these delimiters, even when no query or fragment value follows them.
 
 Existing banner image URLs remain unchanged when editing other fields.
 Resubmitting the same legacy HTTPS image URL is supported. Replacing an image

@@ -4,6 +4,11 @@ export function getPublicApiOrigin(): string {
   if (!value || value !== value.trim()) {
     throw new Error('PUBLIC_API_URL must be configured without whitespace');
   }
+  if (/[?#]/u.test(value)) {
+    throw new Error(
+      'PUBLIC_API_URL must not contain query or fragment delimiters',
+    );
+  }
 
   let url: URL;
 

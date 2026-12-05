@@ -1,0 +1,180 @@
+name: Deploy
+
+# Runs when a pull request dev -> master is merged:
+# guard -> backend + frontend CI -> build & push images to GHCR -> deploy to the server
+# (DB backup -> prisma migrate deploy -> restart -> health check -> rollback on failure).
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Only code that reached master through a merged pull request is deployed.
+  guard:
+    name: Came from a merged PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check the commit belongs to a merged PR into master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::Deploy runs only from master (got $GITHUB_REF)."
+            exit 1
+          fi
+          prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "master") | "#\(.number) \(.head.ref) -> \(.base.ref)"] | join(", ")')"
+          if [ -z "$prs" ]; then
+            echo "::error::Commit ${GITHUB_SHA::7} was pushed to master directly, not through a merged pull request. Deploy refused."
+            exit 1
+          fi
+          echo "Merged PR: $prs"
+          echo "Deploying ${GITHUB_SHA::7} from PR $prs" >> "$GITHUB_STEP_SUMMARY"
+
+  backend-ci:
+    needs: guard
+    uses: ./.github/workflows/backend-ci.yml
+
+  frontend-ci:
+    needs: guard
+    uses: ./.github/workflows/frontend-ci.yml
+
+  build:
+    name: Build & push ${{ matrix.name }}
+    needs: [backend-ci, frontend-ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: api
+            context: api
+            target: runtime
+          - name: api-migrate
+            context: api
+            target: migrate
+          - name: frontend
+            context: frontend
+            target: runtime
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check repository variables
+        env:
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+        run: |
+          if [ -z "$API_DOMAIN" ]; then
+            echo "::error::Repository variable API_DOMAIN is not set (Settings -> Secrets and variables -> Actions -> Variables)."
+            exit 1
+          fi
+
+      - name: Image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+          build-args: |
+            API_URL_SERVER=https://${{ vars.API_DOMAIN }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy to server
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://${{ vars.SITE_DOMAIN }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      APP_DIR: /opt/furnitureshop
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is not set."; exit 1; fi
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          {
+            echo "Host deploy-target"
+            echo "  HostName $DEPLOY_HOST"
+            echo "  User $DEPLOY_USER"
+            echo "  IdentityFile ~/.ssh/deploy_key"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+            echo "  ServerAliveInterval 30"
+          } >> ~/.ssh/config
+
+      - name: Upload deploy files
+        run: |
+          scp deploy/docker-compose.prod.yml deploy/Caddyfile deploy/deploy.sh \
+            deploy/.env.production.example "deploy-target:$APP_DIR/"
+          ssh deploy-target "chmod +x $APP_DIR/deploy.sh"
+
+      - name: Log the server in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | \
+            ssh deploy-target "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+
+      - name: Deploy
+        run: |
+          ssh deploy-target \
+            "IMAGE_TAG='$GITHUB_SHA' IMAGE_PREFIX='ghcr.io/${GITHUB_REPOSITORY,,}' $APP_DIR/deploy.sh"
+
+      - name: Log the server out of GHCR
+        if: always()
+        run: ssh deploy-target "docker logout ghcr.io" || true
+
+      - name: Summary
+        if: success()
+        run: echo "### Deployed \`${GITHUB_SHA::7}\` to https://${{ vars.SITE_DOMAIN }}" >> "$GITHUB_STEP_SUMMARY"

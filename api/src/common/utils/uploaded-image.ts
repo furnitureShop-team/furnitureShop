@@ -18,6 +18,19 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 25_000_000;
 const logger = new Logger('UploadedImageStorage');
 
+function hasPngAnimation(buffer: Buffer): boolean {
+  if (!buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')))
+    return false;
+  for (let offset = 8; offset + 12 <= buffer.length;) {
+    const length = buffer.readUInt32BE(offset);
+    if (length > buffer.length - offset - 12) return false;
+    if (buffer.toString('ascii', offset + 4, offset + 8) === 'acTL')
+      return true;
+    offset += length + 12;
+  }
+  return false;
+}
+
 export async function normalizeUploadedImage(
   file: UploadedImageFile | undefined,
 ): Promise<{ buffer: Buffer; extension: string }> {
@@ -27,6 +40,13 @@ export async function normalizeUploadedImage(
 
   if (file.buffer.length > MAX_IMAGE_BYTES) {
     throw new PayloadTooLargeException('Image exceeds the 5 MiB limit');
+  }
+
+  // libvips can report only the default frame of APNG as an ordinary PNG.
+  if (hasPngAnimation(file.buffer)) {
+    throw new BadRequestException(
+      'Animated images, including APNG, are not supported',
+    );
   }
 
   try {

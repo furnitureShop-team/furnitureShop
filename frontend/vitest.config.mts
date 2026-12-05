@@ -15,6 +15,7 @@ export default defineConfig({
       'test/admin-icon-action.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/storefront-banner.test.tsx',
+      'test/product-image-compatibility.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
       'test/cart-merge-retry.vitest.ts',

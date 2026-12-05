@@ -165,6 +165,8 @@ describe('public image origin', () => {
     'https://user:password@assets.example.test',
     'https://assets.example.test/static',
     'https://assets.example.test/?query=1',
+    'https://assets.example.test/?',
+    'https://assets.example.test/#',
     'https://assets.example.test/#fragment',
   ])('rejects an invalid public origin: %s', (origin) => {
     expect(() => getImageRemotePatterns('http://api:3001', origin)).toThrow();
