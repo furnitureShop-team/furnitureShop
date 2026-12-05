@@ -7,7 +7,7 @@ import { configureApp } from '../src/configure-app.js';
 import { parseTrustProxy } from '../src/main.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { configureStaticAssets } from '../src/common/utils/static-assets.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import helmet from 'helmet';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolvePublicAssetPath } from '../src/common/utils/public-assets.js';
