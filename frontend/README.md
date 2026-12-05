@@ -178,3 +178,22 @@ continue to share one refresh attempt.
 
 Existing locale-switch query preservation and Task-131 cart recovery remain
 covered by their regression tests.
+
+After the client returns from login, AuthProvider restores the exact validated
+fragment for that recovery destination. This avoids a Next.js 16 route-cache
+case that appends the initial page fragment twice, without reloading the document
+or changing unrelated navigation.
+
+Browser regression tests use the production build and an isolated API fixture:
+
+```sh
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+The tests cover Russian, Kyrgyz and English URLs and assert that the complete
+return URL is unchanged after successful login and no document reload occurs.
+To use an installed Chrome instead of bundled Chromium, set
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`. The test server uses port 3100 by default;
+set `AUTH_RECOVERY_TEST_PORT` to use a different port.

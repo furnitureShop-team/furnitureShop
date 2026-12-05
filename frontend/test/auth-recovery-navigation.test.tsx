@@ -20,6 +20,7 @@ const { session, router } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
+  usePathname: () => window.location.pathname,
 }));
 
 vi.mock('@/store/useAuthStore', () => ({
@@ -75,6 +76,57 @@ afterEach(() => {
 });
 
 describe('authentication recovery navigation', () => {
+  it.each(['#results', '#part#two', '#%not-encoded', ''])(
+    'restores the exact recovery fragment %s after the client route commits',
+    (hash) => {
+      const returnTo = `/en/catalog?categorySlug=chairs&page=2${hash}`;
+      window.history.replaceState(null, '', returnTo);
+      const view = mountProvider();
+      redirectToLocalizedLogin();
+      window.history.replaceState(null, '', router.replace.mock.calls[0][0]);
+      view.rerender(<AuthProvider>Login</AuthProvider>);
+
+      const nextHistoryState = { __NA: true, marker: 'preserve-router-state' };
+      window.history.replaceState(
+        nextHistoryState,
+        '',
+        `${returnTo}${hash || '#stale'}`,
+      );
+      view.rerender(<AuthProvider>Catalog</AuthProvider>);
+
+      expect(
+        `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      ).toBe(returnTo);
+      expect(window.history.state).toEqual(nextHistoryState);
+      expect(router.replace).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('does not overwrite a different destination after leaving login', () => {
+    window.history.replaceState(null, '', '/en/catalog?page=2#results');
+    const view = mountProvider();
+    redirectToLocalizedLogin();
+    window.history.replaceState(null, '', router.replace.mock.calls[0][0]);
+    view.rerender(<AuthProvider>Login</AuthProvider>);
+    window.history.replaceState(null, '', '/en/about#other');
+    view.rerender(<AuthProvider>About</AuthProvider>);
+    window.history.replaceState(null, '', '/en/catalog?page=2#other');
+    view.rerender(<AuthProvider>Catalog</AuthProvider>);
+    expect(window.location.hash).toBe('#other');
+  });
+
+  it('does not overwrite different query parameters after login', () => {
+    window.history.replaceState(null, '', '/en/catalog?page=2#results');
+    const view = mountProvider();
+    redirectToLocalizedLogin();
+    window.history.replaceState(null, '', router.replace.mock.calls[0][0]);
+    view.rerender(<AuthProvider>Login</AuthProvider>);
+    window.history.replaceState(null, '', '/en/catalog?page=3#other');
+    view.rerender(<AuthProvider>Catalog</AuthProvider>);
+    expect(window.location.search).toBe('?page=3');
+    expect(window.location.hash).toBe('#other');
+  });
+
   it.each(['ru', 'ky', 'en'])(
     'keeps the current path, query and hash after failed refresh in %s',
     async (locale) => {

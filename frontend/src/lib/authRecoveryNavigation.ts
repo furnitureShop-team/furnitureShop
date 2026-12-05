@@ -1,6 +1,6 @@
 import { getLocaleFromPath, getSafeReturnPath } from '@/lib/safeAuthRedirect';
 
-type AuthRecoveryNavigator = (href: string) => void;
+type AuthRecoveryNavigator = (href: string, returnTo: string) => void;
 
 let activeNavigator: AuthRecoveryNavigator | undefined;
 
@@ -26,7 +26,7 @@ export function redirectToLocalizedLogin(): void {
   const href = `/${locale}/login?${params.toString()}`;
 
   if (activeNavigator) {
-    activeNavigator(href);
+    activeNavigator(href, returnTo);
     return;
   }
 
