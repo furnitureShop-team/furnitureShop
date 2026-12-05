@@ -6,11 +6,49 @@ import {
   deleteStoredBannerImage,
   getManagedBannerFilename,
   getManagedBannerFileKey,
+  getBannerImageReferenceKey,
   assertStoredBannerImageExists,
 } from './banner-image-storage.js';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 
 describe('Banner image storage', () => {
+  it.each([
+    'https://legacy.example/static/uploads/banners/12345678-abcd-1234-1234-123456789abc.webp',
+    'https://legacy.example/static/uploads/banners/%312345678-abcd-1234-1234-123456789abc.webp?version=1#preview',
+    'http://old-api:3001/static/uploads/banners/12345678-abcd-1234-1234-123456789abc.webp',
+  ])(
+    'recognizes a potential legacy reference without allowing deletion: %s',
+    (url) => {
+      expect(getBannerImageReferenceKey(url)).toBe(
+        '12345678-abcd-1234-1234-123456789abc.webp',
+      );
+      expect(getManagedBannerFilename(url)).toBeUndefined();
+    },
+  );
+
+  it('respects platform filename semantics for legacy references', () => {
+    const url =
+      'https://legacy.example/static/uploads/banners/12345678-ABCD-1234-1234-123456789ABC.WEBP';
+    expect(getBannerImageReferenceKey(url, 'win32')).toBe(
+      '12345678-abcd-1234-1234-123456789abc.webp',
+    );
+    expect(getBannerImageReferenceKey(url, 'linux')).toBe(
+      '12345678-ABCD-1234-1234-123456789ABC.WEBP',
+    );
+  });
+
+  it.each([
+    'https://legacy.example/static/demo/12345678-abcd-1234-1234-123456789abc.webp',
+    'https://legacy.example/static/uploads/products/12345678-abcd-1234-1234-123456789abc.webp',
+    'https://legacy.example/static/uploads/banners/%ZZ.webp',
+    'https://legacy.example/static/uploads/banners/not-a-uuid.webp',
+    'file:///static/uploads/banners/12345678-abcd-1234-1234-123456789abc.webp',
+  ])(
+    'does not treat unrelated paths or protocols as shared banner files: %s',
+    (url) => {
+      expect(getBannerImageReferenceKey(url)).toBeUndefined();
+    },
+  );
   it('compares Windows filenames without case and preserves case on Linux', () => {
     const lower =
       'http://localhost:3001/static/uploads/banners/12345678-abcd-1234-1234-123456789abc.webp';

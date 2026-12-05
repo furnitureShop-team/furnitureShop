@@ -6,6 +6,7 @@ import { UpdateBannerDto } from './dto/update-banner.dto.js';
 import {
   deleteStoredBannerImage,
   getManagedBannerFileKey,
+  getBannerImageReferenceKey,
   assertStoredBannerImageExists,
 } from './banner-image-storage.js';
 import { assertApprovedBannerImageUrl } from './banner-image-policy.js';
@@ -116,7 +117,7 @@ export class BannersService {
     this.validateSchedule(startsAt, endsAt);
 
     return this.withImageLock(async (db) => {
-      await assertStoredBannerImageExists(image);
+      await this.assertImageAvailable(db, image);
       return db.banner.create({
         data: {
           title: dto.title,
@@ -154,7 +155,7 @@ export class BannersService {
 
       if (newImage !== undefined && newImage !== banner.image) {
         assertApprovedBannerImageUrl(newImage);
-        await assertStoredBannerImageExists(newImage);
+        await this.assertImageAvailable(db, newImage);
       }
 
       const startsAt =
@@ -224,7 +225,7 @@ export class BannersService {
 
       if (image !== banner.image) {
         assertApprovedBannerImageUrl(image);
-        await assertStoredBannerImageExists(image);
+        await this.assertImageAvailable(db, image);
       }
 
       const updatedBanner = await db.banner.update({
@@ -264,12 +265,30 @@ export class BannersService {
   ): Promise<T> {
     return this.prisma.$transaction(
       async (db) => {
-        // All API instances serialize reference writes and file deletion in PostgreSQL.
+        // All API instances serialize reference writes and deletion intent.
         await db.$executeRaw`SELECT pg_advisory_xact_lock(171, 1)`;
         return work(db);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
+  }
+
+  private async assertImageAvailable(
+    db: Prisma.TransactionClient,
+    image: string,
+  ) {
+    const fileKey = getManagedBannerFileKey(image);
+    if (fileKey) {
+      const deletion = await db.bannerImageDeletion.findUnique({
+        where: { fileKey },
+      });
+      if (deletion) {
+        throw new BadRequestException(
+          'Banner image is being removed; upload it again',
+        );
+      }
+    }
+    await assertStoredBannerImageExists(image);
   }
 
   private async removeUnusedImage(
@@ -281,9 +300,9 @@ export class BannersService {
     }
 
     try {
-      // The reference mutation above has committed. Only cleanup runs in this
-      // transaction, so a rollback cannot restore a reference to a deleted file.
-      await this.withImageLock(async (db) => {
+      // Commit an irreversible deletion intent while holding the same lock as
+      // writers. No filesystem work may start before that commit succeeds.
+      const shouldDelete = await this.withImageLock(async (db) => {
         const references = await db.banner.count({
           where: {
             image: oldImage,
@@ -301,13 +320,22 @@ export class BannersService {
         });
 
         const isShared = remainingImages.some(
-          (banner) => getManagedBannerFileKey(banner.image) === filename,
+          (banner) => getBannerImageReferenceKey(banner.image) === filename,
         );
 
-        if (!isShared) {
-          await deleteStoredBannerImage(oldImage, requestOrigin);
-        }
+        if (isShared) return false;
+
+        await db.bannerImageDeletion.upsert({
+          where: { fileKey: filename },
+          create: { fileKey: filename },
+          update: {},
+        });
+        return true;
       });
+
+      // A slow unlink can outlive any transaction timeout. The committed marker
+      // prevents all API instances from saving this filename while it runs.
+      if (shouldDelete) await deleteStoredBannerImage(oldImage, requestOrigin);
     } catch (error) {
       this.logger.warn(
         `Failed to clean up banner image: ${

@@ -1,7 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
+import { fork, type ChildProcess } from 'node:child_process';
 import { access, mkdir, rm, writeFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import sharp from 'sharp';
 import {
@@ -84,6 +87,9 @@ describe('banner image references in PostgreSQL', () => {
     await prisma.banner.deleteMany({
       where: { title: { startsWith: prefix } },
     });
+    await prisma.bannerImageDeletion.deleteMany({
+      where: { fileKey: { in: [...files].map((path) => basename(path)) } },
+    });
     await Promise.all([...files].map((path) => rm(path, { force: true })));
     files.clear();
   });
@@ -133,7 +139,7 @@ describe('banner image references in PostgreSQL', () => {
   });
 
   it.each(['create', 'update', 'updateImage'] as const)(
-    'serializes %s with cleanup and rejects a reference after deletion',
+    'rejects %s while a committed deletion is still pending',
     async (operation) => {
       const stored = await image();
       const owner = await app
@@ -167,16 +173,13 @@ describe('banner image references in PostgreSQL', () => {
           () => 'unexpected success',
           (error: Error) => error,
         );
-        // Wait for PostgreSQL to prove the second client is actually waiting.
-        await vi.waitFor(
-          async () => {
-            const rows = await prisma.$queryRaw<
-              { count: bigint }[]
-            >`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = 171 AND objid = 1 AND NOT granted`;
-            expect(Number(rows[0].count)).toBeGreaterThan(0);
-          },
-          { timeout: 2000 },
-        );
+        await expect(access(stored.path)).resolves.toBeUndefined();
+        expect(await reference).toMatchObject({ status: 400 });
+        expect(
+          await prisma.bannerImageDeletion.findUnique({
+            where: { fileKey: basename(stored.path) },
+          }),
+        ).not.toBeNull();
       } finally {
         release.resolve();
         await removing;
@@ -190,4 +193,174 @@ describe('banner image references in PostgreSQL', () => {
         .expect(404);
     },
   );
+
+  it.each(['replace', 'delete'] as const)(
+    'preserves a file shared through a legacy HTTPS origin during %s',
+    async (operation) => {
+      const stored = await image();
+      const owner = await app.get(BannersService).create({
+        title: prefix + 'owner',
+        image: stored.url,
+      });
+      const legacyUrl = stored.url.replace(
+        origin,
+        'https://old-assets.example',
+      );
+      const legacy = await secondClient.banner.create({
+        data: { title: prefix + 'legacy', image: legacyUrl },
+      });
+
+      if (operation === 'replace') {
+        await request(app.getHttpServer())
+          .patch(`/banners/${owner.id}`)
+          .send({ image: demo })
+          .expect(200);
+      } else {
+        await request(app.getHttpServer())
+          .delete(`/banners/${owner.id}`)
+          .expect(204);
+      }
+
+      expect((await secondService.findOne(legacy.id)).image).toBe(legacyUrl);
+      await request(app.getHttpServer())
+        .get(new URL(legacyUrl).pathname)
+        .expect(200);
+      expect(
+        await prisma.bannerImageDeletion.findUnique({
+          where: { fileKey: basename(stored.path) },
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it('prevents a concurrent PATCH after the transaction timeout while unlink is paused in another API process', async () => {
+    const stored = await image();
+    const owner = await app.get(BannersService).create({
+      title: prefix + 'owner',
+      image: stored.url,
+    });
+    const other = await secondService.create({
+      title: prefix + 'other',
+      image: demo,
+    });
+    const workers: ChildProcess[] = [];
+
+    function startWorker(pausedFilename = '') {
+      const child = fork(
+        fileURLToPath(
+          new URL('./fixtures/banner-image-api.mjs', import.meta.url),
+        ),
+        [],
+        {
+          env: { ...process.env, TASK171_PAUSE_UNLINK: pausedFilename },
+          stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+        },
+      );
+      workers.push(child);
+      let output = '';
+      child.stdout?.on('data', (chunk) => {
+        output = (output + String(chunk)).slice(-4000);
+      });
+      child.stderr?.on('data', (chunk) => {
+        output = (output + String(chunk)).slice(-4000);
+      });
+      const deleting = barrier();
+      const ready = new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error(`API worker did not start: ${output}`)),
+          10_000,
+        );
+        child.on('message', (message: { event: string; port?: number }) => {
+          if (message.event === 'deleting') deleting.resolve();
+          if (message.event === 'ready') {
+            clearTimeout(timer);
+            resolve(`http://127.0.0.1:${message.port}`);
+          }
+        });
+        child.once('error', (error) => {
+          clearTimeout(timer);
+          reject(error);
+        });
+        child.once('exit', (code) => {
+          clearTimeout(timer);
+          reject(new Error(`API worker exited (${code}): ${output}`));
+        });
+      });
+      return { child, ready, deleting: deleting.promise };
+    }
+
+    const cleaner = startWorker(basename(stored.path));
+    const writer = startWorker();
+    let cleanup: Promise<Response> | undefined;
+    try {
+      const [cleanerUrl, writerUrl] = await Promise.all([
+        cleaner.ready,
+        writer.ready,
+      ]);
+      cleanup = fetch(`${cleanerUrl}/banners/${owner.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: demo }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      await Promise.race([
+        cleaner.deleting,
+        cleanup.then(() => {
+          throw new Error(
+            'Cleanup completed without reaching the unlink barrier',
+          );
+        }),
+      ]);
+
+      // Exceed the worker's real 1s Prisma transaction timeout, then prove that
+      // PostgreSQL has released the lock while the physical file still exists.
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await vi.waitFor(
+        async () => {
+          const locks = await prisma.$queryRaw<{ count: bigint }[]>`
+          SELECT count(*) FROM pg_locks
+          WHERE locktype = 'advisory' AND classid = 171 AND objid = 1 AND granted
+        `;
+          expect(Number(locks[0].count)).toBe(0);
+        },
+        { timeout: 2000 },
+      );
+      await request(writerUrl).get(new URL(stored.url).pathname).expect(200);
+      await request(writerUrl)
+        .patch(`/banners/${other.id}`)
+        .send({ image: stored.url })
+        .expect(400);
+      expect((await secondService.findOne(other.id)).image).toBe(demo);
+
+      cleaner.child.send('release');
+      expect((await cleanup).status).toBe(200);
+      await request(writerUrl).get(new URL(stored.url).pathname).expect(404);
+      expect(await prisma.banner.count({ where: { image: stored.url } })).toBe(
+        0,
+      );
+    } finally {
+      if (cleaner.child.connected) cleaner.child.send('release');
+      await cleanup?.catch(() => {});
+      await Promise.all(
+        workers.map(
+          (child) =>
+            new Promise<void>((resolve) => {
+              if (child.exitCode !== null || child.signalCode !== null) {
+                resolve();
+                return;
+              }
+              const timer = setTimeout(() => {
+                child.kill();
+              }, 3000);
+              child.once('exit', () => {
+                clearTimeout(timer);
+                resolve();
+              });
+              if (child.connected) child.send('stop');
+              else child.kill();
+            }),
+        ),
+      );
+    }
+  }, 20_000);
 });

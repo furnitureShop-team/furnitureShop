@@ -45,6 +45,10 @@ describe('Banner scheduling HTTP API', () => {
   const prisma = {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
+    bannerImageDeletion: {
+      findUnique: vi.fn(),
+      upsert: vi.fn(),
+    },
     banner: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -132,6 +136,8 @@ describe('Banner scheduling HTTP API', () => {
     vi.resetAllMocks();
     prisma.$transaction.mockImplementation((work) => work(prisma));
     prisma.$executeRaw.mockResolvedValue(0);
+    prisma.bannerImageDeletion.findUnique.mockResolvedValue(null);
+    prisma.bannerImageDeletion.upsert.mockResolvedValue({});
     prisma.banner.count.mockResolvedValue(0);
 
     prisma.banner.create.mockResolvedValue({

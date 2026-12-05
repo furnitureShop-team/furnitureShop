@@ -8,22 +8,34 @@ const logger = new Logger('BannerImageStorage');
 const bannerPathPattern =
   /^\/static\/uploads\/banners\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp|avif))$/i;
 
-export function getManagedBannerFilename(
-  imageUrl: string | null | undefined,
-): string | undefined {
+function getBannerImageLocation(imageUrl: string | null | undefined) {
   if (!imageUrl) return undefined;
 
   try {
     const image = new URL(imageUrl);
     if (
-      image.origin !== getPublicApiOrigin() ||
+      !['http:', 'https:'].includes(image.protocol) ||
       image.username ||
       image.password
     ) {
       return undefined;
     }
 
-    return decodeURIComponent(image.pathname).match(bannerPathPattern)?.[1];
+    const filename = decodeURIComponent(image.pathname).match(
+      bannerPathPattern,
+    )?.[1];
+    return filename ? { origin: image.origin, filename } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getManagedBannerFilename(
+  imageUrl: string | null | undefined,
+): string | undefined {
+  try {
+    const image = getBannerImageLocation(imageUrl);
+    return image?.origin === getPublicApiOrigin() ? image.filename : undefined;
   } catch {
     return undefined;
   }
@@ -34,6 +46,16 @@ export function getManagedBannerFileKey(
   platform = process.platform,
 ): string | undefined {
   const filename = getManagedBannerFilename(imageUrl);
+  return platform === 'win32' ? filename?.toLowerCase() : filename;
+}
+
+export function getBannerImageReferenceKey(
+  imageUrl: string | null | undefined,
+  platform = process.platform,
+): string | undefined {
+  // Legacy hosts may proxy the same upload directory. Conservatively retain
+  // matching files without trusting that host for new URLs or for deletion.
+  const filename = getBannerImageLocation(imageUrl)?.filename;
   return platform === 'win32' ? filename?.toLowerCase() : filename;
 }
 

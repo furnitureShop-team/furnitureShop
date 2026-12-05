@@ -236,6 +236,8 @@ SMTP_FROM="Furniture Shop <no-reply@example.test>"
 - `npm run test:e2e` — запуск HTTP e2e. Подготовьте отдельную пустую БД,
   примените к ней `npm run db:deploy` с `DATABASE_URL` этой БД, затем передайте
   ту же строку в `TEST_DATABASE_URL` в окружении тестового процесса.
+  Перед тестами выполните `npm run db:generate` и `npm run build`: проверка
+  гонки удаления запускает два отдельных API-процесса из актуального `dist/`.
 - `npm run db:generate` — Сгенерировать Prisma Client.
 - `npm run db:migrate -- --name ...` — создать и применить миграцию в локальной базе.
 - `npm run db:deploy` — применить ожидающие миграции.
@@ -256,6 +258,7 @@ SMTP_FROM="Furniture Shop <no-reply@example.test>"
 - `OrderItem` — Позиция. Снимок `productName`, `productSlug`, `unitPrice`.
 - `Review` — Отзыв. `@@unique([userId, productId])`.
 - `Banner` — Баннер с расписанием показа.
+- `BannerImageDeletion` — сохранённое намерение удалить файл баннера; блокирует повторное использование его имени.
 - `Wishlist` — Избранное. `@@unique([userId, productId])`.
 - `CartItem` — позиция корзины пользователя. `@@unique([userId, productId])`.
 - `RefreshToken` — хеш refresh-токена, срок действия и данные об отзыве и замене.
@@ -468,7 +471,7 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 | `PATCH /products/:id` | ID товара и частичное тело товара. | `200`, изменённая запись. `400` при неверном теле или изменении `stock` у товара с `inventoryManaged: true`. `404` при неизвестном товаре или категории, `409` при занятом slug. |
 | `DELETE /products/:id` | ID товара. | `204`, устанавливает `isActive: false`. Повторная деактивация также даёт `204`. `404` при неизвестном ID. |
 | `PATCH /products/:id/restore` | ID товара. | `200`, административный объект активного товара. Повторное восстановление возвращает текущий объект. `404` при неизвестном ID. |
-| `POST /products/:id/images` | ID товара и обязательный файл `image` в `multipart/form-data`. | `201`, запись `ProductImage` типа `IMAGE`. `400` при отсутствии файла или недопустимом содержимом изображения, `413` при размере от 5 МиБ, `404` при неизвестном товаре. |
+| `POST /products/:id/images` | ID товара и обязательный файл `image` в `multipart/form-data`. | `201`, запись `ProductImage` типа `IMAGE`. `400` при отсутствии файла или недопустимом содержимом изображения, `413` при размере больше 5 МиБ, `404` при неизвестном товаре. |
 | `PATCH /products/:id/images/:imageId` | ID товара и медиа. Тело `{alt?, isMain?, sortOrder?}`. | `200`, обновлённая запись `ProductImage`. `400` при неверном теле, `404`, если медиа не найдено у этого товара. |
 | `DELETE /products/:id/images/:imageId` | ID товара и медиа. | `204`, удаляет запись и пытается удалить связанный локальный файл. `404`, если медиа не найдено у этого товара. |
 
@@ -487,8 +490,9 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 
 #### Загрузка изображений
 
-Для товаров и баннеров размер каждого файла должен быть строго меньше 5 МиБ.
-Размер ровно 5 МиБ или больше даёт `413`. Формат определяется по содержимому:
+Для товаров и баннеров размер каждого файла может быть не больше 5 МиБ
+(5 242 880 байт): ровно 5 МиБ допускается, превышение даёт `413`.
+Такое же ограничение действует на результат обработки. Формат определяется по содержимому:
 изображение полностью декодируется и перекодируется перед сохранением.
 Поддерживаются JPEG, PNG, WebP и AVIF. Заявленные MIME и исходное имя файла
 не определяют расширение. Недопустимое или повреждённое содержимое даёт `400`.
@@ -836,9 +840,9 @@ curl -H 'Authorization: Bearer <accessToken>' \
 
 | Метод и путь | Тело | Успех и ошибки |
 | --- | --- | --- |
-| `POST /banners` | JSON или `multipart/form-data`. Обязательны `title` и один источник изображения (URL или файл в поле `image`). | `201`. Ошибка валидации DTO, неверное расписание, отсутствие изображения, два источника или неподдерживаемое или повреждённое содержимое изображения дают `400`. Размер файла от 5 МиБ даёт `413`. |
-| `PATCH /banners/:id` | ID и частичное тело JSON или `multipart/form-data`. Изображение можно заменить одним из способов создания. | `200`. `400` при отклонении запроса DTO или сервисом, в том числе при неверном расписании или `image: null`. `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
-| `POST /banners/:id/image` | ID и обязательный файл `image` в `multipart/form-data`. | `201`. `400` при отсутствии файла или недопустимом содержимом изображения, `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
+| `POST /banners` | JSON или `multipart/form-data`. Обязательны `title` и один источник изображения (URL или файл в поле `image`). | `201`. Ошибка валидации DTO, неверное расписание, отсутствие изображения, два источника или неподдерживаемое или повреждённое содержимое изображения дают `400`. Размер файла больше 5 МиБ даёт `413`. |
+| `PATCH /banners/:id` | ID и частичное тело JSON или `multipart/form-data`. Изображение можно заменить одним из способов создания. | `200`. `400` при отклонении запроса DTO или сервисом, в том числе при неверном расписании или `image: null`. `404` при неизвестном ID, `413` при размере файла больше 5 МиБ. |
+| `POST /banners/:id/image` | ID и обязательный файл `image` в `multipart/form-data`. | `201`. `400` при отсутствии файла или недопустимом содержимом изображения, `404` при неизвестном ID, `413` при размере файла больше 5 МиБ. |
 | `DELETE /banners/:id` | ID баннера, без тела. | `204`. Неизвестный ID даёт `404`. |
 
 `title` — непустая строка до 255 символов. `image` в текстовом поле — публичный
@@ -1054,10 +1058,19 @@ Failed persistence rolls back the newly stored file. Banner cleanup only
 removes unreferenced UUID files inside `public/uploads/banners`. References
 using query strings, fragments or encoded filenames are also taken into account.
 Filename comparisons respect Windows case-insensitive filenames.
-Reference changes and cleanup use the same PostgreSQL advisory lock across API
-instances. Reference changes commit before cleanup; cleanup rechecks references
-while holding the lock. A new reference to a removed managed file returns 400,
-so a concurrent request cannot successfully save an already deleted image.
+Legacy HTTP(S) origins with the same managed path are conservatively treated as
+potential references to that physical file. They can prevent deletion but do
+not become approved origins for new URLs or authorize deletion of external files.
+Reference changes and deletion intent use the same PostgreSQL advisory lock
+across API instances. Cleanup rechecks references and commits a
+`BannerImageDeletion` record before unlinking outside the transaction. Writers
+reject marked filenames even while the file still exists, so a slow unlink or a
+transaction timeout cannot make a successfully saved image disappear. If the
+intent transaction fails, unlink is never started. Deletion records remain in
+the database; generated UUID filenames must not be reused. An interrupted or
+failed unlink may leave an unreferenced file, but cannot create a broken reference.
+Apply the migration before starting updated API instances. All instances sharing
+the upload directory must run the updated reference-writing and cleanup logic.
 Demo images and files outside the managed banner directory are preserved.
 
 New banner image URLs must use `PUBLIC_API_URL` and either
