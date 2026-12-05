@@ -57,6 +57,13 @@ export class ProductsController {
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
+  @Get('admin/characteristics')
+  findAdminCharacteristics() {
+    return this.productsService.findAdminCharacteristics();
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   @Get('admin/:id')
   findOneAdmin(@Param('id') id: string) {
     return this.productsService.findOneAdmin(id);

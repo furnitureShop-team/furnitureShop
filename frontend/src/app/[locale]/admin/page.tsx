@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/useAuthStore';
+import ManagerDashboard from '@/components/ManagerDashboard/ManagerDashboard';
 
 export default function AdminPage() {
   const t = useTranslations('AdminAuth');
@@ -9,6 +10,10 @@ export default function AdminPage() {
 
   if (!user) {
     return null;
+  }
+
+  if (user.role === 'MANAGER') {
+    return <ManagerDashboard />;
   }
 
   return (

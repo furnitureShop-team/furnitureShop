@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePathname } from 'next/navigation';
 
@@ -8,6 +8,7 @@ import AboutPage from '@/app/[locale]/about/page';
 import ContactsPage from '@/app/[locale]/contacts/page';
 import CatalogPage from '@/app/[locale]/catalog/page';
 import { getProductsPage } from '@/lib/serverApi.ts';
+import { NextIntlClientProvider } from 'next-intl';
 
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(),
@@ -20,6 +21,13 @@ vi.mock('next-intl/server', () => ({
 
 vi.mock('@/lib/serverApi.ts', () => ({
   getProductsPage: vi.fn(),
+}));
+
+vi.mock('@/lib/contactsApi', () => ({
+  getPublicContacts: vi.fn().mockResolvedValue({
+    contacts: [],
+    socialLinks: [],
+  }),
 }));
 
 vi.mock('@/widgets/Header/Header', () => ({
@@ -87,14 +95,31 @@ describe('storefront main landmarks', () => {
     {
       route: 'contacts',
       heading: 'Contacts.title',
-      createPage: ContactsPage,
+      createPage: () => <ContactsPage />,
     },
   ])(
     'keeps the layout main on $route',
     async ({ route, heading, createPage }) => {
       vi.mocked(usePathname).mockReturnValue('/ru/' + route);
       const page = await createPage();
-      const { container } = render(<SiteLayout>{page}</SiteLayout>);
+      const messages = {
+        Contacts: {
+          title: 'Contacts.title',
+          subtitle: 'Contacts.subtitle',
+        },
+      };
+
+      const { container } = render(
+        <NextIntlClientProvider locale="ru" messages={messages}>
+          <SiteLayout>{page}</SiteLayout>
+        </NextIntlClientProvider>,
+      );
+
+      if (route === 'contacts') {
+        await waitFor(() =>
+          expect(container.querySelector('[aria-busy="false"]')).toBeTruthy(),
+        );
+      }
 
       expectSingleMain(container);
       expect(

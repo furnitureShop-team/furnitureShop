@@ -2,6 +2,13 @@ name: Backend CI
 
 on:
   pull_request:
+  push:
+    branches: [dev]
+  workflow_call:
+
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -10,19 +17,39 @@ jobs:
   test-and-lint:
     name: Backend tests and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     defaults:
       run:
         working-directory: api
 
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: furniture_shop_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/furniture_shop_ci?schema=public
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/furniture_shop_ci?schema=public
       JWT_SECRET: ci-only-access-secret-for-automated-tests
       JWT_REFRESH_SECRET: ci-only-refresh-secret-for-automated-tests
       JWT_ACCESS_EXPIRES_IN: 15m
       JWT_REFRESH_EXPIRES_IN: 7d
       BCRYPT_SALT_ROUNDS: "10"
+      PUBLIC_API_URL: http://localhost:3001
+      CORS_ORIGINS: http://localhost:3000
+      DEMO_ASSET_BASE_URL: http://localhost:3001/static/demo
+      DEMO_PASSWORD: ci-only-demo-password
 
     steps:
       - name: Check out repository
@@ -41,6 +68,9 @@ jobs:
       - name: Generate Prisma Client
         run: npm run db:generate
 
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
       - name: Check formatting
         run: npm run format:check
 
@@ -52,3 +82,31 @@ jobs:
 
       - name: Build API
         run: npm run build
+
+      - name: Apply migrations to a clean database
+        run: npm run db:deploy
+
+      - name: Check schema.prisma has no changes without a migration
+        run: |
+          set +e
+          npx prisma migrate diff \
+            --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma/schema.prisma \
+            --exit-code > drift.sql
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then
+            echo "::error::schema.prisma differs from prisma/migrations. Create a migration: npm run db:migrate -- --name <change>"
+            cat drift.sql
+            exit 1
+          fi
+          exit "$code"
+
+      - name: Seed demo data
+        run: npm run db:seed
+
+      - name: Run e2e tests
+        run: npm run test:e2e
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical
