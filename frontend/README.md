@@ -159,3 +159,41 @@ URL браузер загружает напрямую. Если origin загр
 **Корзина:**
 - `useCartStore.ts` — Zustand + `localStorage`.
 - `useCartHydrated` из `@/store/useCartStore` — общий хук состояния гидратации для Header и страницы корзины. При серверном рендеринге возвращает `false`, на клиенте отслеживает начало и завершение гидратации.
+
+## Authentication recovery (Task-151)
+
+Failed access-token refresh expires the session and redirects to the login
+route for the active locale.
+
+AuthProvider connects recovery to Next.js router.replace, avoiding a full
+document reload while the application is mounted. Before the router is
+available, recovery retains a browser-navigation fallback.
+
+The validated returnTo parameter includes the current pathname, query and
+fragment. The location is read when refresh fails, so navigation during a
+pending request does not restore an outdated destination.
+
+Successful refresh retries the protected request. Concurrent 401 responses
+continue to share one refresh attempt.
+
+Existing locale-switch query preservation and Task-131 cart recovery remain
+covered by their regression tests.
+
+After the client returns from login, AuthProvider restores the exact validated
+fragment for that recovery destination. This avoids a Next.js 16 route-cache
+case that appends the initial page fragment twice, without reloading the document
+or changing unrelated navigation.
+
+Browser regression tests use the production build and an isolated API fixture:
+
+```sh
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+The tests cover Russian, Kyrgyz and English URLs and assert that the complete
+return URL is unchanged after successful login and no document reload occurs.
+To use an installed Chrome instead of bundled Chromium, set
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`. The test server uses port 3100 by default;
+set `AUTH_RECOVERY_TEST_PORT` to use a different port.
