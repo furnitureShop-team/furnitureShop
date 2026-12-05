@@ -236,4 +236,104 @@ describe('API (e2e)', () => {
       expect(throttledResponse.status).toBe(429);
     });
   });
+
+  it('POST /auth/logout revokes supplied sessions and leaves unrelated sessions active', async () => {
+    const prisma = app!.get(PrismaService);
+    const suffix = randomUUID();
+    const user = await prisma.user.create({
+      data: {
+        email: `task-185-${suffix}@example.test`,
+        username: `task-185-${suffix}`,
+        password: 'unused-test-password',
+      },
+    });
+
+    const activeTokenA = `active-token-a-${suffix}`;
+    const activeTokenB = `active-token-b-${suffix}`;
+    const expiredToken = `expired-token-${suffix}`;
+    const alreadyRevokedToken = `revoked-token-${suffix}`;
+    const unrelatedToken = `unrelated-token-${suffix}`;
+    const alreadyRevokedAt = new Date(Date.now() - 60_000);
+
+    const hashToken = (token: string) =>
+      createHash('sha256').update(token).digest('hex');
+
+    try {
+      await prisma.refreshToken.createMany({
+        data: [
+          {
+            tokenHash: hashToken(activeTokenA),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+          {
+            tokenHash: hashToken(activeTokenB),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+          {
+            tokenHash: hashToken(expiredToken),
+            userId: user.id,
+            expiresAt: new Date(Date.now() - 60_000),
+          },
+          {
+            tokenHash: hashToken(alreadyRevokedToken),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+            revokedAt: alreadyRevokedAt,
+          },
+          {
+            tokenHash: hashToken(unrelatedToken),
+            userId: user.id,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        ],
+      });
+
+      const cookie = [
+        `refresh_token=${activeTokenA}`,
+        `refresh_token=${activeTokenB}`,
+        `refresh_token=${activeTokenA}`,
+        `refresh_token=${expiredToken}`,
+        `refresh_token=${alreadyRevokedToken}`,
+        `refresh_token=invalid-${suffix}`,
+      ].join('; ');
+
+      const server = app!.getHttpServer();
+
+      await request(server)
+        .post('/auth/logout')
+        .set('Cookie', cookie)
+        .expect(204);
+
+      await request(server)
+        .post('/auth/logout')
+        .set('Cookie', cookie)
+        .expect(204);
+
+      const sessions = await prisma.refreshToken.findMany({
+        where: { userId: user.id },
+        select: { tokenHash: true, revokedAt: true },
+      });
+      const revokedAtByHash = new Map(
+        sessions.map((session) => [session.tokenHash, session.revokedAt]),
+      );
+
+      expect(revokedAtByHash.get(hashToken(activeTokenA))).toEqual(
+        expect.any(Date),
+      );
+      expect(revokedAtByHash.get(hashToken(activeTokenB))).toEqual(
+        expect.any(Date),
+      );
+      expect(revokedAtByHash.get(hashToken(expiredToken))).toEqual(
+        expect.any(Date),
+      );
+      expect(revokedAtByHash.get(hashToken(alreadyRevokedToken))).toEqual(
+        alreadyRevokedAt,
+      );
+      expect(revokedAtByHash.get(hashToken(unrelatedToken))).toBeNull();
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } });
+    }
+  });
 });
