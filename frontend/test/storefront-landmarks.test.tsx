@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-intl/server', () => ({
   getTranslations: async (namespace: string) => (key: string) =>
     namespace + '.' + key,
+  getLocale: async () => 'ru',
 }));
 
 vi.mock('@/lib/serverApi.ts', () => ({
