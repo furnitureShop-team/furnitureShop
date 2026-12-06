@@ -363,6 +363,7 @@
     "receiveTitle": "Принять товар",
     "receiveDescription": "Укажите товар, склад и количество принимаемых единиц.",
     "product": "Товар",
+    "hiddenProduct": "Скрытый",
     "warehouse": "Склад",
     "quantity": "Количество",
     "noteOptional": "Комментарий (необязательно)",

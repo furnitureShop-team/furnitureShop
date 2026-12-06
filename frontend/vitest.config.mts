@@ -19,6 +19,7 @@ export default defineConfig({
       'test/storefront-banner.test.tsx',
       'test/product-image-compatibility.test.tsx',
       'test/warehouse-dashboard.test.tsx',
+      'test/warehouse-api.test.ts',
       'test/storefront-landmarks.test.tsx',
       'test/cart-merge-retry.vitest.ts',
       'test/auth-cart.vitest.ts',
