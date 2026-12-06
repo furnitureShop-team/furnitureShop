@@ -44,19 +44,22 @@ log() { printf '\n==> %s\n' "$*"; }
 # compose for the new release
 dc() { IMAGE_TAG="$IMAGE_TAG" CERT_NAME="$cert_name" ./dc "$@"; }
 
-# compose for the previous release: its own compose file and nginx config
+# compose for the previous release: its compose files, nginx config and .env
 # (saved in .last-good after each successful deploy), image tag and certificate.
-prev_dc() {
+# Runs in a subshell so the previous .env (domains etc.) replaces the new one.
+prev_dc() (
   if [[ -f .last-good/docker-compose.prod.yml ]]; then
-    local prefix
+    set -a; source .last-good/.env; set +a
+    local prefix files=(-f .last-good/docker-compose.prod.yml)
     prefix="$(cat .last-good/image-prefix)"
+    [[ -f .last-good/docker-compose.override.yml ]] && files+=(-f .last-good/docker-compose.override.yml)
     IMAGE_TAG="$previous_tag" CERT_NAME="$previous_cert" \
       IMAGE_API="$prefix-api" IMAGE_MIGRATE="$prefix-api-migrate" IMAGE_FRONTEND="$prefix-frontend" \
-      docker compose -f .last-good/docker-compose.prod.yml "$@"
+      docker compose "${files[@]}" "$@"
   else
     IMAGE_TAG="$previous_tag" CERT_NAME="$previous_cert" ./dc "$@"
   fi
-}
+)
 
 running() { [[ -n "$1" && "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == true ]]; }
 
@@ -90,7 +93,7 @@ start_legacy_proxy() {
 can_rollback_app() {
   [[ -n "$previous_tag" && "$previous_tag" != "$IMAGE_TAG" ]] || return 1
   if (( schema_changed )) && [[ "${ROLLBACK_AFTER_MIGRATIONS:-false}" != true ]]; then
-    echo "WARNING: new migrations were applied, $previous_tag is not started automatically." >&2
+    echo "WARNING: migrations were applied (or their state is unknown), $previous_tag is not started automatically." >&2
     echo "  If they are backward compatible, set ROLLBACK_AFTER_MIGRATIONS=true in .env." >&2
     echo "  Database backup before migrations: $backup" >&2
     return 1
@@ -160,7 +163,16 @@ cert_nginx_ok() {
     -e TRUSTED_PROXY_CIDR=172.28.0.0/24 -e NGINX_RESOLVER=127.0.0.11 \
     -v "$PWD/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
     -v furnitureshop_letsencrypt:/etc/letsencrypt:ro \
-    "$(dc config --images nginx)" /docker-entrypoint.sh nginx -t
+    "$(nginx_image)" /docker-entrypoint.sh nginx -t
+}
+
+# Image of the nginx service only (config --images also lists its dependencies).
+nginx_image() {
+  local image
+  image="$(dc config nginx 2>/dev/null |
+    awk '/^  nginx:$/ { s = 1; next } /^  [^ ]/ { s = 0 } s && /^    image: / { print $2; exit }')"
+  [[ -n "$image" ]] || { echo "ERROR: cannot read the nginx image from compose" >&2; return 1; }
+  echo "$image"
 }
 
 ensure_cert() {
@@ -178,6 +190,7 @@ ensure_cert() {
     fi
     dc run --rm --no-deps "${run_args[@]}" --entrypoint certbot certbot \
       certonly "${mode[@]}" --non-interactive --agree-tos -m "$ACME_EMAIL" \
+      ${ACME_SERVER:+--server "$ACME_SERVER"} \
       --cert-name "$cert_name" -d "$SITE_DOMAIN" -d "$API_DOMAIN"
     start_legacy_proxy
   fi
@@ -189,10 +202,14 @@ ensure_cert() {
 
 # ---- database --------------------------------------------------------------------
 
+# Prints the number of applied migrations; fails if it cannot be read.
 applied_migrations() {
-  dc exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc \
+  local count
+  count="$(dc exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc \
     "select count(*) from _prisma_migrations where finished_at is not null and rolled_back_at is null" \
-    2>/dev/null | tr -d '[:space:]' || true
+    2>/dev/null | tr -d '[:space:]')" || return 1
+  [[ "$count" =~ ^[0-9]+$ ]] || return 1
+  echo "$count"
 }
 
 # ---- health check ----------------------------------------------------------------
@@ -205,7 +222,7 @@ healthy() {
 
 health_check() {
   local site api
-  for _ in $(seq 1 40); do
+  for _ in $(seq 1 "${HEALTH_ATTEMPTS:-40}"); do
     if healthy api && healthy frontend; then
       site="$(curl -sS -L -o /dev/null --max-time 15 -w '%{http_code}' "https://$SITE_DOMAIN/" 2>/dev/null || true)"
       api="$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$API_DOMAIN/categories" 2>/dev/null || true)"
@@ -217,16 +234,36 @@ health_check() {
   return 1
 }
 
+# Saves the release state. Everything is written to temporary files first and
+# then renamed; on any error the previous state is put back, so .release,
+# .cert-name and .last-good always describe the same release.
 save_release() {
-  echo "$IMAGE_TAG" > .release
-  echo "$cert_name" > .cert-name
-  rm -rf .last-good.new
-  mkdir -p .last-good.new/nginx
-  cp docker-compose.prod.yml .last-good.new/
-  cp nginx/default.conf.template .last-good.new/nginx/
-  echo "$IMAGE_PREFIX" > .last-good.new/image-prefix
-  rm -rf .last-good
-  mv .last-good.new .last-good
+  rm -rf .last-good.new .last-good.old .release.new .cert-name.new
+  mkdir -p .last-good.new/nginx &&
+    cp docker-compose.prod.yml .last-good.new/ &&
+    { [[ ! -f docker-compose.override.yml ]] || cp docker-compose.override.yml .last-good.new/; } &&
+    cp nginx/default.conf.template .last-good.new/nginx/ &&
+    install -m 600 .env .last-good.new/.env &&
+    echo "$IMAGE_PREFIX" > .last-good.new/image-prefix &&
+    echo "$IMAGE_TAG" > .release.new &&
+    echo "$cert_name" > .cert-name.new || return 1
+
+  cp -p .release .release.old 2>/dev/null || rm -f .release.old
+  cp -p .cert-name .cert-name.old 2>/dev/null || rm -f .cert-name.old
+  if { [[ ! -d .last-good ]] || mv .last-good .last-good.old; } &&
+     mv .last-good.new .last-good &&
+     mv .release.new .release &&
+     mv .cert-name.new .cert-name; then
+    rm -rf .last-good.old .release.old .cert-name.old
+    return 0
+  fi
+
+  echo "ERROR: could not save the release state, restoring the previous one" >&2
+  if [[ -d .last-good.old ]]; then rm -rf .last-good && mv .last-good.old .last-good; fi
+  if [[ -f .release.old ]]; then mv .release.old .release; else rm -f .release; fi
+  if [[ -f .cert-name.old ]]; then mv .cert-name.old .cert-name; else rm -f .cert-name; fi
+  rm -rf .last-good.new .release.new .cert-name.new
+  return 1
 }
 
 # ---- deploy ------------------------------------------------------------------------
@@ -248,9 +285,15 @@ ls -1t backups/*.sql.gz | tail -n +"$(( ${BACKUP_KEEP:-14} + 1 ))" | xargs -r rm
 echo "$backup"
 
 log "Migrate"
-migrations_before="$(applied_migrations)"
+migrations_before="$(applied_migrations || true)"
 dc --profile tools run --rm migrate
-[[ "$(applied_migrations)" == "$migrations_before" ]] || schema_changed=1
+migrations_after="$(applied_migrations || true)"
+if [[ -z "$migrations_before" || -z "$migrations_after" ]]; then
+  echo "WARNING: could not read the migration state, treating the schema as changed" >&2
+  schema_changed=1
+elif [[ "$migrations_after" != "$migrations_before" ]]; then
+  schema_changed=1
+fi
 
 log "Start $IMAGE_TAG"
 switched=1
@@ -264,7 +307,7 @@ if ! health_check; then
   exit 1
 fi
 
-save_release
+save_release || { echo "ERROR: release state not saved, rolling back" >&2; exit 1; }
 finished=1
 if [[ -n "$legacy_proxy" ]]; then
   docker rm -f "$legacy_proxy" >/dev/null || true

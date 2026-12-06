@@ -13,4 +13,9 @@ export IMAGE_API="$prefix-api"
 export IMAGE_MIGRATE="$prefix-api-migrate"
 export IMAGE_FRONTEND="$prefix-frontend"
 
-exec docker compose -f docker-compose.prod.yml "$@"
+files=(-f docker-compose.prod.yml)
+# optional server-local overrides (deploy/ci tests use it too)
+if [[ -f docker-compose.override.yml ]]; then
+  files+=(-f docker-compose.override.yml)
+fi
+exec docker compose "${files[@]}" "$@"

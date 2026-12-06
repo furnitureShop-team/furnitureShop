@@ -119,3 +119,46 @@ jobs:
           IMAGE_PREFIX: furnitureshop
           IMAGE_TAG: ci
         run: bash deploy/ci/ingress-rate-limit.sh
+
+  deploy-scenarios:
+    name: Deploy script scenarios
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Load api image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          target: runtime
+          load: true
+          tags: furnitureshop-api:ci
+          cache-from: type=gha,scope=api
+
+      - name: Load api-migrate image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          target: migrate
+          load: true
+          tags: furnitureshop-api-migrate:ci
+          cache-from: type=gha,scope=api-migrate
+
+      - name: Load frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          target: runtime
+          load: true
+          tags: furnitureshop-frontend:ci
+          build-args: |
+            API_URL_SERVER=https://api.example.com
+          cache-from: type=gha,scope=frontend
+
+      - name: Run deploy.sh with failure scenarios
+        run: bash deploy/ci/deploy-scenarios.sh
