@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Called from GitHub Actions:
 #   IMAGE_TAG=<sha> IMAGE_PREFIX=ghcr.io/<owner>/<repo> ./deploy.sh
-# pull -> tls cert (first run) -> backup db -> migrate -> restart -> health check -> rollback
+#
+# pull -> backup db -> migrate -> tls certificate -> restart -> health check
+#
+# Failure handling:
+# - the previous proxy (Caddy on the first switch to nginx) is started again on
+#   any failure after it was stopped, including failed migrations or startup;
+# - app containers are rolled back to the previous release if the health check fails;
+# - the current certificate is kept until a new one is issued and validated.
 set -Eeuo pipefail
 cd "$(dirname "$0")"
 
@@ -27,8 +34,95 @@ fi
 echo "$IMAGE_PREFIX" > .image-prefix
 previous_tag="$(cat .release 2>/dev/null || true)"
 dc() { IMAGE_TAG="$1" ./dc "${@:2}"; }
-
 log() { printf '\n==> %s\n' "$*"; }
+
+# ---- previous proxy recovery -------------------------------------------------
+
+legacy_proxy="$(docker ps -aq --filter name=furnitureshop-caddy)"
+legacy_stopped=0
+nginx_started=0
+finished=0
+
+stop_legacy_proxy() {
+  if [[ -n "$legacy_proxy" && "$(docker inspect -f '{{.State.Running}}' "$legacy_proxy" 2>/dev/null)" == true ]]; then
+    log "Stop previous proxy"
+    docker stop "$legacy_proxy" >/dev/null
+    legacy_stopped=1
+  fi
+}
+
+restore_legacy_proxy() {
+  (( legacy_stopped )) || return 0
+  log "Restore previous proxy"
+  if (( nginx_started )); then
+    dc "$IMAGE_TAG" stop nginx certbot >/dev/null 2>&1 || true
+  fi
+  docker start "$legacy_proxy" >/dev/null && echo "Previous proxy is running again" >&2
+}
+
+on_exit() {
+  local code=$?
+  if (( code != 0 && ! finished )); then
+    restore_legacy_proxy || echo "ERROR: could not restore the previous proxy" >&2
+  fi
+  exit "$code"
+}
+trap on_exit EXIT
+
+reload_nginx() {
+  local id
+  id="$(dc "$IMAGE_TAG" ps -q nginx 2>/dev/null || true)"
+  [[ -n "$id" ]] || return 0
+  dc "$IMAGE_TAG" exec -T nginx nginx -s reload >/dev/null 2>&1 || true
+}
+
+# ---- tls certificate -----------------------------------------------------------
+
+# Valid certificate that covers both domains.
+cert_ready() {
+  local info
+  info="$(dc "$IMAGE_TAG" run --rm --no-deps --entrypoint certbot certbot \
+    certificates --cert-name furnitureshop 2>/dev/null || true)"
+  grep -q "(VALID:" <<<"$info" &&
+    grep -Eq "Domains:.*(^| )${SITE_DOMAIN//./\\.}( |$)" <<<"$info" &&
+    grep -Eq "Domains:.*(^| )${API_DOMAIN//./\\.}( |$)" <<<"$info"
+}
+
+nginx_running() {
+  local id
+  id="$(dc "$IMAGE_TAG" ps -q nginx 2>/dev/null || true)"
+  [[ -n "$id" && "$(docker inspect -f '{{.State.Running}}' "$id" 2>/dev/null)" == true ]]
+}
+
+# Issues or updates the certificate. certbot replaces the files of the
+# "furnitureshop" lineage only after the new certificate is issued, so the
+# current one keeps working if issuance fails.
+ensure_cert() {
+  cert_ready && return 0
+
+  log "Issue TLS certificate for $SITE_DOMAIN and $API_DOMAIN"
+  local mode=() run_args=()
+  if nginx_running; then
+    # nginx answers ACME challenges on port 80: no downtime.
+    mode=(--webroot -w /var/www/certbot)
+  else
+    # First switch: port 80 must be free for the standalone server.
+    stop_legacy_proxy
+    mode=(--standalone)
+    run_args=(-p 80:80)
+  fi
+
+  dc "$IMAGE_TAG" run --rm --no-deps "${run_args[@]}" --entrypoint certbot certbot \
+    certonly "${mode[@]}" --non-interactive --agree-tos -m "$ACME_EMAIL" \
+    --cert-name furnitureshop -d "$SITE_DOMAIN" -d "$API_DOMAIN"
+
+  if ! cert_ready; then
+    echo "ERROR: certificate was not issued or does not cover both domains" >&2
+    exit 1
+  fi
+}
+
+# ---- health check ----------------------------------------------------------------
 
 healthy() {
   local service="$1" id
@@ -50,43 +144,11 @@ health_check() {
   return 1
 }
 
-# Issues the certificate once (and again if the domains change).
-# Port 80 must be free for certbot --standalone, so the proxy is stopped
-# for a few seconds; on failure the old proxy is started again.
-ensure_cert() {
-  local domains="$SITE_DOMAIN $API_DOMAIN"
-  if [[ "$(cat .cert-domains 2>/dev/null)" == "$domains" ]] &&
-     dc "$IMAGE_TAG" run --rm --no-deps --entrypoint test certbot \
-       -f /etc/letsencrypt/live/furnitureshop/fullchain.pem; then
-    return 0
-  fi
-
-  log "Issue TLS certificate for $domains"
-  local old_proxy
-  old_proxy="$(docker ps -q --filter name=furnitureshop-caddy --filter name=furnitureshop-nginx)"
-  [[ -n "$old_proxy" ]] && docker stop $old_proxy >/dev/null
-
-  if [[ -f .cert-domains ]]; then   # domains changed: drop the old cert
-    dc "$IMAGE_TAG" run --rm --no-deps --entrypoint certbot certbot \
-      delete --cert-name furnitureshop --non-interactive >/dev/null 2>&1 || true
-  fi
-
-  if dc "$IMAGE_TAG" run --rm --no-deps -p 80:80 --entrypoint certbot certbot \
-       certonly --standalone --non-interactive --agree-tos -m "$ACME_EMAIL" \
-       --cert-name furnitureshop -d "$SITE_DOMAIN" -d "$API_DOMAIN"; then
-    echo "$domains" > .cert-domains
-  else
-    echo "ERROR: could not get a certificate" >&2
-    [[ -n "$old_proxy" ]] && docker start $old_proxy >/dev/null
-    exit 1
-  fi
-}
+# ---- deploy ------------------------------------------------------------------------
 
 log "Pull $IMAGE_TAG"
 dc "$IMAGE_TAG" --profile tools pull migrate api frontend
 dc "$IMAGE_TAG" pull db nginx certbot
-
-ensure_cert
 
 log "Start database"
 dc "$IMAGE_TAG" up -d --wait db
@@ -101,23 +163,33 @@ echo "$backup"
 log "Migrate"
 dc "$IMAGE_TAG" --profile tools run --rm migrate
 
+ensure_cert
+
 log "Start app"
-dc "$IMAGE_TAG" up -d --remove-orphans api frontend nginx certbot
+stop_legacy_proxy
+nginx_started=1
+dc "$IMAGE_TAG" up -d api frontend nginx certbot
+reload_nginx
 
 log "Health check"
 if health_check; then
   echo "$IMAGE_TAG" > .release
+  finished=1
+  if [[ -n "$legacy_proxy" ]]; then
+    docker rm -f "$legacy_proxy" >/dev/null || true
+  fi
   docker image prune -af --filter "until=168h" >/dev/null || true
   log "$IMAGE_TAG is live: https://$SITE_DOMAIN"
   exit 0
 fi
 
 echo "ERROR: health check failed" >&2
-dc "$IMAGE_TAG" logs --tail=80 api frontend >&2 || true
+dc "$IMAGE_TAG" logs --tail=80 api frontend nginx >&2 || true
 
 if [[ -n "$previous_tag" && "$previous_tag" != "$IMAGE_TAG" ]]; then
-  log "Rollback to $previous_tag"
+  log "Rollback app to $previous_tag"
   dc "$previous_tag" up -d api frontend
+  reload_nginx
   echo "App rolled back. Migrations are not reverted, backup: $backup" >&2
 fi
 exit 1

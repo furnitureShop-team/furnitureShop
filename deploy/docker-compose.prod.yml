@@ -96,6 +96,10 @@ services:
       SITE_DOMAIN: ${SITE_DOMAIN}
       API_DOMAIN: ${API_DOMAIN}
       INGRESS_SHARED_SECRET: ${INGRESS_SHARED_SECRET}
+      SITE_UPSTREAM: frontend:3000
+      API_UPSTREAM: api:3001
+      TRUSTED_PROXY_CIDR: 172.28.0.0/24
+      NGINX_RESOLVER: 127.0.0.11
     volumes:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - letsencrypt:/etc/letsencrypt:ro

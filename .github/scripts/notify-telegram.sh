@@ -6,6 +6,9 @@
 #
 # Env: TG_TOKEN, TG_CHAT, SITE_URL, COMMIT_MSG, RUN_URL,
 #      S_GUARD, S_BACKEND, S_FRONTEND, S_BUILD, S_DEPLOY (job results)
+#
+# Never fails the job: every Telegram request is bounded by a timeout and
+# errors only print a warning.
 set -uo pipefail
 
 mode="${1:-}"
@@ -76,11 +79,18 @@ text="${text}
 
 api="https://api.telegram.org/bot${TG_TOKEN}"
 
+# POST JSON from stdin to a Bot API method, at most ~10s per attempt.
+telegram() {
+  curl -sS --connect-timeout 5 --max-time 10 --retry 1 --retry-max-time 20 \
+    -X POST "$api/$1" -H 'Content-Type: application/json' -d @- ||
+    echo "WARNING: Telegram $1 failed" >&2
+}
+
 send_new() {
   jq -n --arg chat "$TG_CHAT" --arg text "$text" \
     '{chat_id: $chat, text: $text, parse_mode: "HTML", disable_web_page_preview: true}' |
-    curl -sS -X POST "$api/sendMessage" -H 'Content-Type: application/json' -d @- |
-    jq -r '.result.message_id // empty'
+    telegram sendMessage |
+    jq -r '.result.message_id // empty' 2>/dev/null
 }
 
 if [[ "$mode" == "start" || -z "$message_id" ]]; then
@@ -88,8 +98,8 @@ if [[ "$mode" == "start" || -z "$message_id" ]]; then
 else
   ok="$(jq -n --arg chat "$TG_CHAT" --arg text "$text" --argjson mid "$message_id" \
     '{chat_id: $chat, message_id: $mid, text: $text, parse_mode: "HTML", disable_web_page_preview: true}' |
-    curl -sS -X POST "$api/editMessageText" -H 'Content-Type: application/json' -d @- |
-    jq -r '.ok')"
+    telegram editMessageText |
+    jq -r '.ok' 2>/dev/null)"
   id="$message_id"
   [[ "$ok" == "true" ]] || id="$(send_new)"
 fi
