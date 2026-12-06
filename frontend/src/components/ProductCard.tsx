@@ -57,6 +57,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
           <Link href={`/catalog/${product.id}`} className="block h-full w-full">
             <Image
               src={mainImage}
+              unoptimized
               alt={product.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"

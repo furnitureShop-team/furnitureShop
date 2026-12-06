@@ -10,27 +10,64 @@ import {
   getAdminBanners,
   updateAdminBanner,
 } from '@/lib/adminBannersApi';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 import { getAdminBannerMutationErrorMessage } from '@/lib/adminBannerMutationError';
 
-const toDateTimeLocal = (value: string | null): string => {
+function toDateTimeLocal(value: string | Date | null): string {
   if (!value) return '';
 
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return '';
+
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const [month, day, hours, minutes, seconds] = [
+    date.getMonth() + 1,
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+  ].map((part) => String(part).padStart(2, '0'));
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+}
+
+type LocalDateError = 'dateLocalInvalid' | 'dateLocalAmbiguous';
+
+function parseDateTimeLocal(
+  value: string,
+): { iso: string | null } | { error: LocalDateError } {
+  if (!value) return { iso: null };
+
   const date = new Date(value);
+  if (toDateTimeLocal(date) !== value) return { error: 'dateLocalInvalid' };
 
-  const localDate = new Date(
-    date.getTime() - date.getTimezoneOffset() * 60_000,
-  );
+  const nextDay = new Date(date);
+  nextDay.setDate(date.getDate() + 1);
+  const clockShift = nextDay.getTime() - date.getTime() - 86_400_000;
+  if (
+    clockShift > 0 &&
+    toDateTimeLocal(new Date(date.getTime() + clockShift)) === value
+  ) {
+    return { error: 'dateLocalAmbiguous' };
+  }
 
-  return localDate.toISOString().slice(0, 19);
-};
+  return { iso: date.toISOString() };
+}
+
+function withSeconds(value: string): string {
+  return /T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
+}
 
 export default function AdminBannersPage() {
   const [banners, setBanners] = useState<AdminBanner[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [scheduleError, setScheduleError] = useState<{
+    field: 'startsAt' | 'endsAt';
+    message: LocalDateError | 'dateRangeInvalid';
+  } | null>(null);
   const [success, setSuccess] = useState('');
   const [title, setTitle] = useState('');
   const [image, setImage] = useState('');
@@ -50,6 +87,7 @@ export default function AdminBannersPage() {
 
   const accessT = useTranslations('CatalogAccess');
   const t = useTranslations('AdminBanners');
+  const locale = useLocale();
   const getBannerMutationError = (error: unknown, fallback: string) =>
     getCatalogMutationErrorMessage(
       error,
@@ -114,6 +152,7 @@ export default function AdminBannersPage() {
     setIsActive(true);
     setStartsAt('');
     setEndsAt('');
+    setScheduleError(null);
   };
 
   const handleEdit = (banner: AdminBanner) => {
@@ -128,6 +167,7 @@ export default function AdminBannersPage() {
     setIsActive(banner.isActive);
     setStartsAt(toDateTimeLocal(banner.startsAt));
     setEndsAt(toDateTimeLocal(banner.endsAt));
+    setScheduleError(null);
     setError('');
     setSuccess('');
 
@@ -145,6 +185,9 @@ export default function AdminBannersPage() {
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setScheduleError(null);
+    setError('');
+    setSuccess('');
 
     if (!editingBannerId && !imageFile) {
       setError(t('imageRequired'));
@@ -161,45 +204,43 @@ export default function AdminBannersPage() {
     }
 
     const startsAtChanged =
-      !originalBanner || startsAt !== toDateTimeLocal(originalBanner.startsAt);
+      !editingBanner || startsAt !== toDateTimeLocal(editingBanner.startsAt);
 
     const endsAtChanged =
-      !originalBanner || endsAt !== toDateTimeLocal(originalBanner.endsAt);
+      !editingBanner || endsAt !== toDateTimeLocal(editingBanner.endsAt);
+
+    const start = startsAtChanged
+      ? parseDateTimeLocal(startsAt)
+      : { iso: originalBanner?.startsAt ?? null };
+    if ('error' in start) {
+      setScheduleError({ field: 'startsAt', message: start.error });
+      return;
+    }
+
+    const end = endsAtChanged
+      ? parseDateTimeLocal(endsAt)
+      : { iso: originalBanner?.endsAt ?? null };
+    if ('error' in end) {
+      setScheduleError({ field: 'endsAt', message: end.error });
+      return;
+    }
+
+    if (start.iso && end.iso && new Date(end.iso) <= new Date(start.iso)) {
+      setScheduleError({ field: 'endsAt', message: 'dateRangeInvalid' });
+      return;
+    }
 
     try {
       setIsSubmitting(true);
-      setError('');
-      setSuccess('');
-
-      const newStartsAt = startsAt ? new Date(startsAt).toISOString() : null;
-
-      const newEndsAt = endsAt ? new Date(endsAt).toISOString() : null;
-
-      const effectiveStartsAt = startsAtChanged
-        ? newStartsAt
-        : (originalBanner?.startsAt ?? null);
-
-      const effectiveEndsAt = endsAtChanged
-        ? newEndsAt
-        : (originalBanner?.endsAt ?? null);
-
-      if (
-        effectiveStartsAt &&
-        effectiveEndsAt &&
-        new Date(effectiveEndsAt) <= new Date(effectiveStartsAt)
-      ) {
-        setError(t('dateRangeInvalid'));
-        return;
-      }
 
       const payload = {
         title,
         isActive,
         sortOrder,
 
-        ...(startsAtChanged ? { startsAt: newStartsAt } : {}),
+        ...(startsAtChanged ? { startsAt: start.iso } : {}),
 
-        ...(endsAtChanged ? { endsAt: newEndsAt } : {}),
+        ...(endsAtChanged ? { endsAt: end.iso } : {}),
       };
 
       const wasEditing = editingBannerId !== null;
@@ -257,6 +298,26 @@ export default function AdminBannersPage() {
       </div>
     );
   }
+
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'long',
+  });
+  const browserTimeZone = t('browserTimeZone', {
+    timeZone: dateFormatter.resolvedOptions().timeZone,
+  });
+  const startDateError = scheduleError?.field === 'startsAt';
+  const endDateError = scheduleError?.field === 'endsAt';
+
+  const formatScheduleDate = (
+    value: string,
+    field: 'scheduleStart' | 'scheduleEnd',
+  ) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return t('scheduleDateUnavailable');
+
+    return t(field, { date: dateFormatter.format(date) });
+  };
 
   const handleToggleActive = async (banner: AdminBanner) => {
     try {
@@ -494,6 +555,13 @@ export default function AdminBannersPage() {
             />
           </div>
 
+          <p
+            id="banner-schedule-time-zone"
+            className="text-xs text-gray-600 [overflow-wrap:anywhere] md:col-span-2"
+          >
+            {browserTimeZone}
+          </p>
+
           <div>
             <label
               htmlFor="banner-starts-at"
@@ -508,11 +576,21 @@ export default function AdminBannersPage() {
               type="datetime-local"
               step={1}
               value={startsAt}
-              onChange={(event) => setStartsAt(event.target.value)}
+              aria-describedby={`banner-start-date-help banner-schedule-time-zone${startDateError ? ' banner-schedule-error' : ''}`}
+              aria-invalid={startDateError || undefined}
+              onChange={(event) => {
+                setStartsAt(withSeconds(event.target.value));
+                setScheduleError(null);
+              }}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
 
-            <p className="mt-1 text-xs text-gray-500">{t('startDateHelp')}</p>
+            <p
+              id="banner-start-date-help"
+              className="mt-1 text-xs text-gray-500"
+            >
+              {t('startDateHelp')}
+            </p>
           </div>
 
           <div>
@@ -529,12 +607,18 @@ export default function AdminBannersPage() {
               type="datetime-local"
               step={1}
               value={endsAt}
-              min={startsAt || undefined}
-              onChange={(event) => setEndsAt(event.target.value)}
+              aria-describedby={`banner-end-date-help banner-schedule-time-zone${endDateError ? ' banner-schedule-error' : ''}`}
+              aria-invalid={endDateError || undefined}
+              onChange={(event) => {
+                setEndsAt(withSeconds(event.target.value));
+                setScheduleError(null);
+              }}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
 
-            <p className="mt-1 text-xs text-gray-500">{t('endDateHelp')}</p>
+            <p id="banner-end-date-help" className="mt-1 text-xs text-gray-500">
+              {t('endDateHelp')}
+            </p>
           </div>
 
           <div>
@@ -574,7 +658,21 @@ export default function AdminBannersPage() {
           </div>
         </div>
 
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {scheduleError && (
+          <p
+            id="banner-schedule-error"
+            role="alert"
+            className="mt-4 text-sm text-red-600"
+          >
+            {t(scheduleError.message)}
+          </p>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-4 text-sm text-red-600">
+            {error}
+          </p>
+        )}
 
         {success && <p className="mt-4 text-sm text-green-600">{success}</p>}
 
@@ -623,6 +721,13 @@ export default function AdminBannersPage() {
                     {t('status')}
                   </th>
 
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-500">
+                    <span className="uppercase">{t('schedule')}</span>
+                    <span className="mt-1 block font-normal">
+                      {browserTimeZone}
+                    </span>
+                  </th>
+
                   <th className="px-4 py-3 text-xs font-semibold uppercase text-gray-500">
                     {t('order')}
                   </th>
@@ -669,6 +774,19 @@ export default function AdminBannersPage() {
                       >
                         {banner.isActive ? t('active') : t('inactive')}
                       </span>
+                    </td>
+
+                    <td className="px-4 py-4 text-sm text-gray-600">
+                      <p>
+                        {banner.startsAt
+                          ? formatScheduleDate(banner.startsAt, 'scheduleStart')
+                          : t('noStartDate')}
+                      </p>
+                      <p className="mt-1">
+                        {banner.endsAt
+                          ? formatScheduleDate(banner.endsAt, 'scheduleEnd')
+                          : t('noEndDate')}
+                      </p>
                     </td>
 
                     <td className="px-4 py-4 text-sm text-gray-600">

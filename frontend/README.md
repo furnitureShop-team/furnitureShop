@@ -33,8 +33,12 @@
   пути и завершающего `/`.
 - `src/lib/serverApi.ts` обращается к backend напрямую. Браузерный клиент
   использует относительный `/api`, а rewrite Next.js передаёт запрос на
-  `API_URL_SERVER`, снимая префикс. `remotePatterns` для Next Image разрешает
-  `/static/**` на том же протоколе, хосте и порту, а также `https://images.unsplash.com`.
+  `API_URL_SERVER`, снимая префикс.
+- `PUBLIC_API_URL` — публичный HTTP(S) origin изображений, совпадающий со значением
+  в API. Если переменная пуста или отсутствует, используется `API_URL_SERVER`.
+  `remotePatterns` разрешает `/static/**` на публичном origin и
+  `https://images.unsplash.com`. Внутренний адрес API отдельно не разрешается,
+  если публичный origin отличается.
 - `INGRESS_SHARED_SECRET` — приватное значение для проверки входящих `/api`
   запросов. В development его можно оставить пустым. При заданном значении
   dev-прокси требует совпадающий заголовок, иначе возвращает `404`.
@@ -47,15 +51,27 @@
 - `npm run start` — Запуск прод-сборки (после build).
 - `npm run lint` — Проверка кода ESLint.
 
+## Расписание баннеров
+
+В админской форме и таблице даты показаны в часовом поясе браузера. Таблица
+форматирует даты по выбранному языку интерфейса. Пустая дата оставляет границу
+показа открытой. Форма отправляет даты в UTC и сохраняет точность неизменённых
+дат. Несуществующее или повторяющееся местное время при переводе часов нужно
+заменить однозначным временем при вводе новой даты.
+
+При новом серверном запросе главная страница запрашивает актуальный список
+баннеров без кеширования ответа. Запросы каталога сохраняют свою политику кеша.
+Уже открытая страница использует полученный список до нового серверного запроса.
+
 ## Production-запуск
 
-1. Выполните `npm ci`. Задайте `API_URL_SERVER` и выполните `npm run build`.
+1. Выполните `npm ci`. Задайте `API_URL_SERVER`, `PUBLIC_API_URL` и выполните `npm run build`.
    API должен быть доступен сборщику для запросов при предрендеринге. Сборке
    также нужен доступ к Google Fonts для получения Inter.
-2. Запустите `npm run start` с тем же `API_URL_SERVER` и заданным
+2. Запустите `npm run start` с теми же `API_URL_SERVER`, `PUBLIC_API_URL` и заданным
    `INGRESS_SHARED_SECRET`. Серверные запросы читают адрес при загрузке модуля
    в запущенном процессе. Rewrite записывается при сборке, настройки изображений
-   используются при сборке и при работе оптимизатора. При смене `API_URL_SERVER`
+   используются при сборке и при работе оптимизатора. При смене `API_URL_SERVER` или `PUBLIC_API_URL`
    выполните повторную production-сборку и запустите её с новым значением.
 3. Пропускайте браузерные запросы через доверенный HTTPS ingress. На входе
    обязательно удаляйте клиентские `X-Forwarded-*` (включая `X-Forwarded-Host`,
@@ -77,12 +93,25 @@ backend — необходимыми сервисами и доверенным�
 
 В production Next Image блокирует загрузку с локальных и приватных IP, даже
 если URL совпадает с `remotePatterns`. Чтобы оптимизировать изображения backend,
-Next.js должен видеть у origin `API_URL_SERVER` публичные IP-адреса и иметь
+Next.js должен видеть у origin `PUBLIC_API_URL` публичные IP-адреса и иметь
 доступ к `/static/**` на этом origin. URL медиа, в том числе из
 `PUBLIC_API_URL` и `DEMO_ASSET_BASE_URL`, должны совпадать с этим протоколом,
 хостом и портом. Доверенный ingress должен обеспечить доступность API и статики
 и ограничить прямой доступ к сервисам. Конкретные адреса и сетевые правила
 зависят от инфраструктуры.
+
+Главная страница приводит абсолютные HTTP(S) URL баннеров к каноническому виду
+с сохранением query-параметров. Локальные пути и URL, совпадающие с
+`images.remotePatterns`, используют оптимизацию Next.js. Остальные допустимые
+URL браузер загружает напрямую. Изображения баннеров из `PUBLIC_API_URL`
+с путём `/static/**` используют оптимизатор. Старые внешние изображения, которые
+не совпадают с разрешёнными шаблонами, продолжают загружаться напрямую.
+Такая загрузка зависит от доступности источника, политики CSP и hotlink-защиты. HTTP-изображения на HTTPS-странице
+могут быть заблокированы или запрошены по HTTPS браузером.
+
+Для сопоставления с `images.remotePatterns` используется внутренний
+`hasRemoteMatch` Next.js и тип `RemotePattern`. При обновлении Next.js повторно
+проверьте импорт и соответствие правил фактической конфигурации оптимизатора.
 
 ## Структура
 
@@ -134,3 +163,72 @@ Next.js должен видеть у origin `API_URL_SERVER` публичные 
 **Корзина:**
 - `useCartStore.ts` — Zustand + `localStorage`.
 - `useCartHydrated` из `@/store/useCartStore` — общий хук состояния гидратации для Header и страницы корзины. При серверном рендеринге возвращает `false`, на клиенте отслеживает начало и завершение гидратации.
+
+## Public image origin (Task-171)
+
+`API_URL_SERVER` is the internal backend origin for server requests and `/api`
+rewrites. `PUBLIC_API_URL` is the public asset origin and must match the backend
+value. When omitted, it falls back to `API_URL_SERVER`.
+
+```dotenv
+API_URL_SERVER=http://api:3001
+PUBLIC_API_URL=https://api.shop.example
+```
+
+Configure both values before building and retain the same values when starting
+the production server. Changing either origin requires a new build. The public
+origin must serve `/static/` and be reachable from the browser and Next.js.
+Private IP optimization remains enabled only in development; do not disable
+that production protection to use an internal API address for public images.
+
+Product images in the catalogue, cart, details and admin previews are loaded
+directly from their stored URLs (`unoptimized`). This preserves existing image
+URLs when the API and public asset origins differ, without adding old or internal
+hosts to the Image Optimizer allowlist. The original URL must remain reachable
+from the browser; moving the asset server still requires keeping old URLs
+reachable or a separate data migration. Product previews trade Next.js resizing
+and caching for compatibility. Banner optimization and its legacy fallback are
+unchanged.
+
+Docker builds accept an optional `PUBLIC_API_URL` build argument in addition to
+`API_URL_SERVER`; keep the same values at runtime. Production image compatibility
+is covered by the frontend CI regression using
+`TASK_171_PRODUCTION_IMAGE_TEST=1` with `test/api-proxy.integration.test.mjs`.
+
+## Authentication recovery (Task-151)
+
+Failed access-token refresh expires the session and redirects to the login
+route for the active locale.
+
+AuthProvider connects recovery to Next.js router.replace, avoiding a full
+document reload while the application is mounted. Before the router is
+available, recovery retains a browser-navigation fallback.
+
+The validated returnTo parameter includes the current pathname, query and
+fragment. The location is read when refresh fails, so navigation during a
+pending request does not restore an outdated destination.
+
+Successful refresh retries the protected request. Concurrent 401 responses
+continue to share one refresh attempt.
+
+Existing locale-switch query preservation and Task-131 cart recovery remain
+covered by their regression tests.
+
+After the client returns from login, AuthProvider restores the exact validated
+fragment for that recovery destination. This avoids a Next.js 16 route-cache
+case that appends the initial page fragment twice, without reloading the document
+or changing unrelated navigation.
+
+Browser regression tests use the production build and an isolated API fixture:
+
+```sh
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+The tests cover Russian, Kyrgyz and English URLs and assert that the complete
+return URL is unchanged after successful login and no document reload occurs.
+To use an installed Chrome instead of bundled Chromium, set
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`. The test server uses port 3100 by default;
+set `AUTH_RECOVERY_TEST_PORT` to use a different port.
