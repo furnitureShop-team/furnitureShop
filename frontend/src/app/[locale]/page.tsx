@@ -1,4 +1,4 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
 import Banner from '@/widgets/Banner/Banner';
@@ -18,12 +18,16 @@ import Image from 'next/image';
 const imageRemotePatterns = getImageRemotePatterns();
 
 export default async function Home() {
-  const t = await getTranslations();
+  const [t, requestedLocale] = await Promise.all([
+    getTranslations(),
+    getLocale(),
+  ]);
+  const locale = requestedLocale as 'ru' | 'ky' | 'en';
 
   const results = await Promise.allSettled([
-    getProducts({ new: true, limit: 4 }),
-    getProducts({ sale: true, limit: 4 }),
-    getCategories(),
+    getProducts({ new: true, limit: 4, locale }),
+    getProducts({ sale: true, limit: 4, locale }),
+    getCategories(locale),
     getActiveBanners(),
   ]);
 

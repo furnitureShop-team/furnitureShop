@@ -477,6 +477,10 @@
     "newLabel": "New",
     "hitLabel": "Bestseller",
     "saleLabel": "Sale",
+    "nameKy": "Name (Kyrgyz)",
+    "nameEn": "Name (English)",
+    "descriptionKy": "Description (Kyrgyz)",
+    "descriptionEn": "Description (English)",
     "inventoryManagedStockHint": "Stock is managed through the warehouse. Use receiving and inventory operations to change it"
   },
   "AdminProductImages": {
@@ -751,7 +755,9 @@
       "COMMON": "Common",
       "HOME": "Home",
       "OFFICE": "Office"
-    }
+    },
+    "nameKy": "Name (Kyrgyz)",
+    "nameEn": "Name (English)"
   },
   "AdminBanners": {
     "title": "Banners",

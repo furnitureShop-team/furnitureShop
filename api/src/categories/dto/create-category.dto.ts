@@ -18,6 +18,22 @@ export class CreateCategoryDto {
   @MaxLength(255, { message: 'Category name must not exceed 255 characters' })
   name: string;
 
+  @IsOptional()
+  @Transform(trimString)
+  @IsString({ message: 'Kyrgyz category name must be a string' })
+  @MaxLength(255, {
+    message: 'Kyrgyz category name must not exceed 255 characters',
+  })
+  nameKy?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString({ message: 'English category name must be a string' })
+  @MaxLength(255, {
+    message: 'English category name must not exceed 255 characters',
+  })
+  nameEn?: string;
+
   @Transform(trimString)
   @IsString({ message: 'Category slug must be a string' })
   @IsNotEmpty({ message: 'Category slug is required' })

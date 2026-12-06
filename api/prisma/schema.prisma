@@ -43,6 +43,8 @@ model User {
 model Category {
   id        String          @id @default(uuid())
   name      String
+  nameKy    String?
+  nameEn    String?
   slug      String          @unique
   image     String?
   segment   CategorySegment @default(COMMON)
@@ -59,10 +61,14 @@ model Category {
 
 // товар
 model Product {
-  id          String  @id @default(uuid())
-  name        String
-  slug        String  @unique
-  description String?
+  id            String  @id @default(uuid())
+  name          String
+  nameKy        String?
+  nameEn        String?
+  slug          String  @unique
+  description   String?
+  descriptionKy String?
+  descriptionEn String?
 
   price          Decimal  @db.Decimal(10, 2)
   oldPrice       Decimal? @db.Decimal(10, 2)
@@ -136,10 +142,10 @@ model Order {
   deliveryAddress String?
   comment         String?
 
-  totalAmount Decimal @db.Decimal(12, 2)
-  deliveryFee Decimal @default(0) @db.Decimal(12, 2)
+  totalAmount       Decimal           @db.Decimal(12, 2)
+  deliveryFee       Decimal           @default(0) @db.Decimal(12, 2)
   deliveryFeeStatus DeliveryFeeStatus @default(PENDING)
-  currency    String  @default("KGS")
+  currency          String            @default("KGS")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
