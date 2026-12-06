@@ -43,8 +43,12 @@ const category = {
 const existingProduct: AdminProduct = {
   id: 'product-1',
   name: 'Existing sofa',
+  nameKy: null,
+  nameEn: null,
   slug: 'existing-sofa',
   description: 'Product description',
+  descriptionKy: null,
+  descriptionEn: null,
   characteristics: {
     material: 'Walnut custom',
     assemblyRequired: false,
