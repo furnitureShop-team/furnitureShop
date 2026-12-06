@@ -1,0 +1,23 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const port = Number(process.env.AUTH_RECOVERY_TEST_PORT ?? 3100);
+const baseURL = `http://127.0.0.1:${port}`;
+
+export default defineConfig({
+  testDir: './test/e2e',
+  fullyParallel: false,
+  workers: 1,
+  reporter: 'list',
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL,
+    channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL,
+    trace: 'retain-on-failure',
+  },
+  webServer: {
+    command: 'node test/e2e/server.mjs',
+    url: `${baseURL}/en/about`,
+    reuseExistingServer: false,
+    env: { AUTH_RECOVERY_TEST_PORT: String(port) },
+  },
+});

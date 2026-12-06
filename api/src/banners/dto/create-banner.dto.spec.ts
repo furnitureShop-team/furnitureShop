@@ -1,5 +1,5 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CreateBannerDto } from './create-banner.dto.js';
 
 describe('CreateBannerDto', () => {
@@ -20,6 +20,20 @@ describe('CreateBannerDto', () => {
       type: 'body',
       metatype: CreateBannerDto,
     });
+
+  it('accepts a configured development asset URL', async () => {
+    vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
+    try {
+      await expect(
+        validate({
+          ...validBanner,
+          image: 'http://localhost:3001/static/demo/banner.webp',
+        }),
+      ).resolves.toBeInstanceOf(CreateBannerDto);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('accepts HTTPS image URLs and safe root-relative catalog links', async () => {
     await expect(validate(validBanner)).resolves.toBeInstanceOf(

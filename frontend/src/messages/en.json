@@ -683,6 +683,11 @@
     "createUser": "Add user",
     "userCreated": "Created {email} with the {role} role.",
     "createError": "The user could not be created. Check the details and try again.",
+    "createConflict": "The email or username is already in use. Choose a different email or username.",
+    "createValidation": "Check the form fields. Details: {details}",
+    "createValidationFallback": "Check the email, username, password and selected role.",
+    "usersRefreshWarning": "The user list could not be refreshed. Reload the list and try again.",
+    "retryUsersRefresh": "Reload user list",
     "userCount": "Users found: {count}",
     "auditUserCreated": "User created with role",
     "pagination": {
