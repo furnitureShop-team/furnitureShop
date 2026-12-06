@@ -1,7 +1,5 @@
 name: Docker build
 
-# Checks on every pull request that the production images still build.
-# Images are built and pushed for real by deploy.yml.
 on:
   pull_request:
 
@@ -46,3 +44,27 @@ jobs:
             API_URL_SERVER=https://api.example.com
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  nginx:
+    name: Nginx config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: nginx -t
+        run: |
+          mkdir -p /tmp/le/live/furnitureshop
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=test \
+            -keyout /tmp/le/live/furnitureshop/privkey.pem \
+            -out /tmp/le/live/furnitureshop/fullchain.pem 2>/dev/null
+          docker run --rm \
+            -e SITE_DOMAIN=shop.example.com \
+            -e API_DOMAIN=api.example.com \
+            -e INGRESS_SHARED_SECRET=test \
+            -v "$PWD/deploy/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v /tmp/le:/etc/letsencrypt:ro \
+            --add-host frontend:127.0.0.1 \
+            --add-host api:127.0.0.1 \
+            nginx:stable-alpine /docker-entrypoint.sh nginx -t
