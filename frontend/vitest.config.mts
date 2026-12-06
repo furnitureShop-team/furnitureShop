@@ -20,6 +20,7 @@ export default defineConfig({
       'test/product-image-compatibility.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/storefront-landmarks.test.tsx',
+      'test/site-layout.test.tsx',
       'test/cart-merge-retry.vitest.ts',
       'test/auth-cart.vitest.ts',
       'test/safe-auth-redirect.vitest.ts',

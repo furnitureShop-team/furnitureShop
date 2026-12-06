@@ -58,6 +58,22 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+.storefront-theme-icon-light {
+  display: inline;
+}
+
+.storefront-theme-icon-dark {
+  display: none;
+}
+
+html[data-storefront-theme='dark'] .storefront-theme-icon-light {
+  display: none;
+}
+
+html[data-storefront-theme='dark'] .storefront-theme-icon-dark {
+  display: inline;
+}
+
 .storefront {
   --sf-page: #fafaf8;
   --sf-surface: #ffffff;
