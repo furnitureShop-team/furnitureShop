@@ -6,7 +6,16 @@ import { PrismaService } from '../prisma/prisma.service.js';
 describe('CategoriesService parent validation', () => {
   const createPrismaMock = () => {
     const categories = [
-      { id: 'root', slug: 'root', parentId: null },
+      {
+        id: 'root',
+        slug: 'root',
+        parentId: null,
+        name: 'Root',
+        nameKy: null,
+        nameEn: null,
+        parent: null,
+        children: [],
+      },
       { id: 'child', slug: 'child', parentId: 'root' },
       { id: 'grandchild', slug: 'grandchild', parentId: 'child' },
       { id: 'other', slug: 'other', parentId: null },

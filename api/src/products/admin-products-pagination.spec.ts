@@ -90,9 +90,7 @@ describe('Admin product pagination HTTP API', () => {
 
         if (!item) return null;
 
-        const { wholesalePrice: _wholesalePrice, ...publicItem } = item;
-
-        return select && !select.wholesalePrice ? publicItem : item;
+        return select && !select.wholesalePrice ? toPublicRow(item) : item;
       },
     ),
     findFirst: vi.fn(

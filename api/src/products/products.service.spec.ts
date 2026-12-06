@@ -18,6 +18,11 @@ describe('ProductsService public detail lookup', () => {
     id: 'product-id',
     slug: 'oak-chair',
     isActive: true,
+    category: {
+      name: 'Chair category',
+      nameKy: null,
+      nameEn: null,
+    },
   };
 
   beforeEach(() => {
@@ -27,7 +32,11 @@ describe('ProductsService public detail lookup', () => {
   it('finds a product by ID', async () => {
     findUnique.mockResolvedValueOnce(activeProduct);
 
-    await expect(service.findOne('product-id')).resolves.toBe(activeProduct);
+    await expect(service.findOne('product-id')).resolves.toMatchObject({
+      id: 'product-id',
+      slug: 'oak-chair',
+      category: { name: 'Chair category' },
+    });
 
     expect(findUnique).toHaveBeenCalledExactlyOnceWith({
       where: { id: 'product-id' },
@@ -38,7 +47,11 @@ describe('ProductsService public detail lookup', () => {
   it('falls back to slug when no product has the requested ID', async () => {
     findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(activeProduct);
 
-    await expect(service.findOne('oak-chair')).resolves.toBe(activeProduct);
+    await expect(service.findOne('oak-chair')).resolves.toMatchObject({
+      id: 'product-id',
+      slug: 'oak-chair',
+      category: { name: 'Chair category' },
+    });
 
     expect(findUnique).toHaveBeenNthCalledWith(1, {
       where: { id: 'oak-chair' },
@@ -58,9 +71,11 @@ describe('ProductsService public detail lookup', () => {
     };
     findUnique.mockResolvedValueOnce(productWithMatchingId);
 
-    await expect(service.findOne('shared-value')).resolves.toBe(
-      productWithMatchingId,
-    );
+    await expect(service.findOne('shared-value')).resolves.toMatchObject({
+      id: 'shared-value',
+      slug: 'id-match',
+      category: { name: 'Chair category' },
+    });
 
     expect(findUnique).toHaveBeenCalledExactlyOnceWith({
       where: { id: 'shared-value' },
