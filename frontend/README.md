@@ -232,3 +232,25 @@ return URL is unchanged after successful login and no document reload occurs.
 To use an installed Chrome instead of bundled Chromium, set
 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`. The test server uses port 3100 by default;
 set `AUTH_RECOVERY_TEST_PORT` to use a different port.
+
+## Тема витрины и layout (Task-179)
+
+Синхронный скрипт в `<head>` применяет сохранённую тему до первого
+отображения страницы. Если выбор отсутствует или хранилище недоступно,
+используется системная настройка.
+
+Иконка переключателя выбирается через CSS по `data-storefront-theme`
+на `<html>`. Серверная и первоначальная клиентская разметка содержат обе
+иконки, поэтому отображение не зависит от задержки гидратации React.
+Провайдер отвечает за переключение, сохранение выбора и синхронизацию.
+
+Страницы витрины используют общий storefront layout. Административные
+страницы, включая склад, используют собственный layout.
+
+Старые адреса /ru/warehouse, /ky/warehouse и /en/warehouse перенаправляются
+через proxy с кодом 308 на локализованный /admin/warehouse.
+Query-параметры сохраняются.
+
+`npm test` запускает проверки компонентов и layout.
+`npm run test:e2e` после production-сборки проверяет иконки до гидратации,
+переключение темы, сохранение выбора и отсутствие ошибок гидратации.
