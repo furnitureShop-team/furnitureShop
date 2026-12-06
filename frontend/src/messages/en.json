@@ -365,6 +365,7 @@
     "receiveTitle": "Receive products",
     "receiveDescription": "Choose the product, warehouse, and quantity to receive.",
     "product": "Product",
+    "hiddenProduct": "Hidden",
     "warehouse": "Warehouse",
     "quantity": "Quantity",
     "noteOptional": "Note (optional)",

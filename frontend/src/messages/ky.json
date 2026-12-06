@@ -365,6 +365,7 @@
     "receiveTitle": "Товар кабыл алуу",
     "receiveDescription": "Кабыл алынган товардын аталышын, кампаны жана санын көрсөтүңүз.",
     "product": "Товар",
+    "hiddenProduct": "Жашыруун",
     "warehouse": "Кампа",
     "quantity": "Саны",
     "noteOptional": "Комментарий (милдеттүү эмес)",
