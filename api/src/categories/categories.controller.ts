@@ -11,8 +11,10 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
+import { LocaleQueryDto } from '../common/dto/locale-query.dto.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
@@ -23,13 +25,13 @@ export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
-  findAll() {
-    return this.categoriesService.findAll();
+  findAll(@Query() query: LocaleQueryDto) {
+    return this.categoriesService.findAll(query.locale);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.categoriesService.findOne(id);
+  findOne(@Param('id') id: string, @Query() query: LocaleQueryDto) {
+    return this.categoriesService.findOne(id, query.locale);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

@@ -1,4 +1,4 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
 import { getProductsPage } from '@/lib/serverApi.ts';
@@ -18,7 +18,10 @@ interface CatalogPageProps {
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const params = await searchParams;
-  const t = await getTranslations('Catalog');
+  const [t, locale] = await Promise.all([
+    getTranslations('Catalog'),
+    getLocale(),
+  ]);
 
   const activeCategorySlug = params.categorySlug || params.category;
   const categoryId = params.categoryId;
@@ -42,6 +45,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
       new: params.new !== undefined ? isNewParam : undefined,
       hit: params.hit !== undefined ? isHit : undefined,
       page: requestedPage,
+      locale: locale as 'ru' | 'ky' | 'en',
     });
   } catch (error) {
     console.error('Failed to load catalog products:', error);
@@ -134,7 +138,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
       {!hasError && totalPages > 1 && (
         <nav
-          aria-label="Catalog pagination"
+          aria-label={t('pagination')}
           className="mt-10 flex flex-wrap items-center justify-center gap-2"
         >
           {currentPage > 1 && (

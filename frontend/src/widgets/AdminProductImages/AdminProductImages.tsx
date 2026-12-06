@@ -210,6 +210,7 @@ export default function AdminProductImages({
               <div className="relative h-32 w-32 overflow-hidden rounded-xl bg-gray-100">
                 <Image
                   src={image.url}
+                  unoptimized
                   alt={image.alt || t('preview')}
                   fill
                   sizes="128px"

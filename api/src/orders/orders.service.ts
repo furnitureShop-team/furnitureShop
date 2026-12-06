@@ -94,6 +94,7 @@ export class OrdersService {
 
       for (const item of dto.items) {
         const product = productsMap.get(item.productId)!;
+
         if (item.quantity > product.stock) {
           throw new BadRequestException(
             `Not enough stock for product "${product.name}"`,
@@ -114,12 +115,14 @@ export class OrdersService {
       });
 
       const deliveryFee = new Prisma.Decimal(0);
+
       const deliveryFeeStatus =
         dto.deliveryMethod === DeliveryMethod.PICKUP
           ? DeliveryFeeStatus.CONFIRMED
           : DeliveryFeeStatus.PENDING;
 
       const { totalAmount } = calculateOrderTotals(orderItems, deliveryFee);
+
       if (!totalAmount.isFinite() || totalAmount.gt(MAX_ORDER_TOTAL)) {
         throw new BadRequestException(
           `Order total must not exceed ${MAX_ORDER_TOTAL.toFixed(2)}`,

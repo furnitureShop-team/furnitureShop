@@ -3,8 +3,12 @@ import type { Prisma } from '@prisma/client';
 export const publicProductSelect = {
   id: true,
   name: true,
+  nameKy: true,
+  nameEn: true,
   slug: true,
   description: true,
+  descriptionKy: true,
+  descriptionEn: true,
   price: true,
   oldPrice: true,
   currency: true,

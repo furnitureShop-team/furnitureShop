@@ -99,6 +99,78 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+describe('public image origin', () => {
+  it('renders public asset images with optimization when the API is internal', () => {
+    const image =
+      'https://assets.example.test/static/uploads/banners/example.webp';
+    const patterns = getImageRemotePatterns(
+      'http://api:3001',
+      'https://assets.example.test',
+    );
+    const prepared = prepareBannerImage(image, patterns);
+
+    expect(prepared).toEqual({ image, unoptimized: false });
+    expect(patterns).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ hostname: 'api' })]),
+    );
+
+    render(localized(<Banner banners={[{ ...defaultBanner, ...prepared }]} />));
+    expect(vi.mocked(Image).mock.calls[0][0]).toMatchObject({
+      src: image,
+      unoptimized: false,
+    });
+  });
+
+  it('reads the public origin from the environment', () => {
+    vi.stubEnv('PUBLIC_API_URL', 'https://assets.example.test:8443');
+    expect(getImageRemotePatterns('http://api:3001')[0]).toEqual({
+      protocol: 'https',
+      hostname: 'assets.example.test',
+      port: '8443',
+      pathname: '/static/**',
+    });
+  });
+
+  it('falls back to the API origin when the public origin is missing', () => {
+    vi.stubEnv('PUBLIC_API_URL', undefined);
+    expect(getImageRemotePatterns('http://localhost:3001')[0]).toEqual({
+      protocol: 'http',
+      hostname: 'localhost',
+      port: '3001',
+      pathname: '/static/**',
+    });
+  });
+
+  it('keeps the legacy external image fallback', () => {
+    const patterns = getImageRemotePatterns(
+      'http://api:3001',
+      'https://assets.example.test',
+    );
+    expect(
+      prepareBannerImage(
+        'https://legacy.example/banner.webp?version=1',
+        patterns,
+      ),
+    ).toEqual({
+      image: 'https://legacy.example/banner.webp?version=1',
+      unoptimized: true,
+    });
+  });
+
+  it.each([
+    'ftp://assets.example.test',
+    'https://user:password@assets.example.test',
+    'https://assets.example.test/static',
+    'https://assets.example.test/?query=1',
+    'https://assets.example.test/?',
+    'https://assets.example.test/#',
+    'https://assets.example.test/#fragment',
+  ])('rejects an invalid public origin: %s', (origin) => {
+    expect(() => getImageRemotePatterns('http://api:3001', origin)).toThrow();
+  });
 });
 
 describe('storefront banner', () => {

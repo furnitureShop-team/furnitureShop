@@ -7,7 +7,7 @@ import { AuthButtons } from '@/components/AuthButtons';
 import Image from 'next/image';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
-import { ThemeToggle } from '@/components/ThemeToggle.tsx';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useEffect, useRef, useState } from 'react';
 
 export const Header = () => {
