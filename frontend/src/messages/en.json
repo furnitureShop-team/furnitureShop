@@ -801,9 +801,9 @@
     "invalidImageFormat": "Only JPEG, PNG, WebP and AVIF images are allowed.",
     "imageTooLarge": "The image must be smaller than 5 MB.",
     "invalidTitle": "Enter a title up to 255 characters long.",
-    "invalidImageUrl": "Provide a valid HTTP(S) image URL or upload an image file.",
+    "invalidImageUrl": "Enter a public HTTPS image URL or upload a file.",
     "invalidAlt": "Keep alternative text within 255 characters.",
-    "invalidLink": "Use an HTTP(S) link or a root-relative path starting with one slash, up to 2048 characters.",
+    "invalidLink": "Enter an HTTPS link or a root-relative path starting with a single slash (up to 2048 characters).",
     "invalidBannerSettings": "Choose a valid active status and a non-negative whole sort order.",
     "invalidStartsAt": "Enter a valid start date and time, including a time zone.",
     "invalidEndsAt": "Enter a valid end date and time, including a time zone.",
@@ -827,7 +827,12 @@
     "scheduleEnd": "Ends: {date}",
     "noStartDate": "No start limit",
     "noEndDate": "No expiration",
-    "scheduleDateUnavailable": "Date unavailable"
+    "scheduleDateUnavailable": "Date unavailable",
+    "altBlank": "Alt text cannot be blank. Fill it in or clear the field.",
+    "imageNotApproved": "Use an uploaded image or an image from an approved site folder.",
+    "animatedImage": "Animated images, including APNG, are not supported.",
+    "corruptedImage": "The file is damaged or is not an image. Choose another file.",
+    "imageUnavailable": "The image is no longer available. Upload it again."
   },
   "AdminContacts": {
     "title": "Store contacts",

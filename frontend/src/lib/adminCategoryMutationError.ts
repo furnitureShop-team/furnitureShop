@@ -57,7 +57,9 @@ export function getAdminCategoryMutationErrorMessage(
   }
 
   return getAdminBadRequestErrorMessage(error, fallback, (message) => {
-    const key = CATEGORY_VALIDATION_KEYS[message];
+    const key = Object.hasOwn(CATEGORY_VALIDATION_KEYS, message)
+      ? CATEGORY_VALIDATION_KEYS[message]
+      : undefined;
     return key ? translateValidation(key) : undefined;
   });
 }

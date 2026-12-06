@@ -31,8 +31,11 @@ export function getAdminBadRequestErrorMessage(
     return fallback;
   }
 
-  const localizedMessages = messages.map(translateMessage);
-  if (localizedMessages.some((message) => message === undefined)) {
+  const localizedMessages = messages
+    .map(translateMessage)
+    .filter((message): message is string => message !== undefined);
+
+  if (localizedMessages.length === 0) {
     return fallback;
   }
 
