@@ -8,15 +8,18 @@ interface CountdownProps {
 }
 
 export default function Countdown({ endsAt }: CountdownProps) {
+  const endTime = endsAt ? Date.parse(endsAt) : NaN;
+
+  if (Number.isNaN(endTime)) return null;
+
+  return <CountdownTimer key={endsAt} endTime={endTime} />;
+}
+
+function CountdownTimer({ endTime }: { endTime: number }) {
   const t = useTranslations('Countdown');
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!endsAt) return;
-
-    const endTime = new Date(endsAt).getTime();
-    if (Number.isNaN(endTime)) return;
-
     const calculateDifference = () => {
       const difference = endTime - Date.now();
       setRemaining(difference > 0 ? difference : 0);
@@ -35,7 +38,7 @@ export default function Countdown({ endsAt }: CountdownProps) {
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [endsAt]);
+  }, [endTime]);
 
   if (remaining === null || remaining <= 0) {
     return null;

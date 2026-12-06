@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/useAuthStore';
+import { redirectToLocalizedLogin } from '@/lib/authRecoveryNavigation';
 
 const axiosApi = axios.create({
   baseURL: '/api',
@@ -85,14 +86,9 @@ axiosApi.interceptors.response.use(
     } catch (refreshError: unknown) {
       processQueue({ ok: false, reason: refreshError });
 
-      void useAuthStore
-        .getState()
-        .logout()
-        .catch(() => undefined);
+      await useAuthStore.getState().expireSession();
 
-      if (typeof window !== 'undefined') {
-        window.location.href = '/login';
-      }
+      redirectToLocalizedLogin();
 
       return Promise.reject(refreshError);
     } finally {

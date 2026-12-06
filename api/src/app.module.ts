@@ -12,6 +12,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { UsersManagementModule } from './users/users-management.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
+import { ContactsModule } from './contacts/contacts.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { AnalyticsModule } from './analytics/analytics.module.js';
     CartModule,
     AnalyticsModule,
     InventoryModule,
+    ContactsModule,
   ],
   providers: [
     {

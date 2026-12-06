@@ -1,18 +1,21 @@
 'use client';
 
 import { Suspense, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useRouter, Link } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
+import { getSafeReturnPath } from '@/lib/safeAuthRedirect';
+import { routing } from '@/i18n/routing';
 
 function LoginForm() {
   const t = useTranslations('auth.login');
   const tv = useTranslations('auth.validation');
   const router = useRouter();
+  const locale = useLocale() as (typeof routing.locales)[number];
   const searchParams = useSearchParams();
 
   const loginUser = useAuthStore((s) => s.login);
@@ -47,15 +50,21 @@ function LoginForm() {
     });
 
     if (success) {
-      const redirect = searchParams.get('redirect');
       const user = useAuthStore.getState().user;
-      router.replace(
-        redirect && redirect.startsWith('/')
-          ? redirect
-          : user?.role === 'WAREHOUSE'
-            ? '/admin/warehouse'
-            : '/',
-      );
+
+      const requestedReturn =
+        searchParams.get('returnTo') ?? searchParams.get('redirect');
+
+      const fallback =
+        user?.role === 'WAREHOUSE'
+          ? `/${locale}/admin/warehouse`
+          : `/${locale}`;
+
+      const destination = requestedReturn
+        ? getSafeReturnPath(requestedReturn, locale)
+        : fallback;
+
+      router.replace(destination);
     }
   });
 

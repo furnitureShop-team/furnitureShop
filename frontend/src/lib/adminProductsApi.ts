@@ -59,6 +59,11 @@ export interface AdminProductsPageResponse {
   totalPages: number;
 }
 
+export interface AdminProductCharacteristicsOptions {
+  material: string[];
+  assemblyRequired: boolean[];
+}
+
 export const getAdminProducts = async (
   query: AdminProductsQuery,
   signal?: AbortSignal,
@@ -79,6 +84,15 @@ export const getAdminProducts = async (
 
   return response.data;
 };
+
+export const getAdminProductCharacteristics =
+  async (): Promise<AdminProductCharacteristicsOptions> => {
+    const response = await axiosApi.get<AdminProductCharacteristicsOptions>(
+      '/products/admin/characteristics',
+    );
+
+    return response.data;
+  };
 
 export const deleteAdminProduct = async (productId: string) => {
   await axiosApi.delete(`/products/${productId}`);

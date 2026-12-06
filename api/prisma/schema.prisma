@@ -210,6 +210,12 @@ model Banner {
   @@index([isActive, sortOrder])
 }
 
+// Committed before unlink: UUID filenames must never be referenced again.
+model BannerImageDeletion {
+  fileKey   String   @id
+  createdAt DateTime @default(now())
+}
+
 // избранное
 model Wishlist {
   id        String   @id @default(uuid())
@@ -357,6 +363,25 @@ model RoleAssignmentAudit {
   @@index([targetUserId, createdAt])
 }
 
+model StoreContact {
+  id        String           @id @default(uuid())
+  type      StoreContactType
+  value     String
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([type, sortOrder])
+}
+
+model StoreSocialLink {
+  id        String         @id @default(uuid())
+  platform  SocialPlatform @unique
+  url       String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
 enum RoleAssignmentAction {
   ROLE_CHANGED
   USER_CREATED
@@ -403,4 +428,17 @@ enum MediaType {
   IMAGE
   VIDEO
   PDF
+}
+
+enum StoreContactType {
+  PHONE
+  EMAIL
+  ADDRESS
+  BUSINESS_HOURS
+}
+
+enum SocialPlatform {
+  INSTAGRAM
+  WHATSAPP
+  TELEGRAM
 }

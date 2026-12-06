@@ -5,6 +5,8 @@ import { adminProductSelect } from './admin-product.select.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import { Prisma } from '@prisma/client';
+import { publicProductSelect } from './public-product.select.js';
 
 describe('ProductsService inventory managed stock', () => {
   let service: ProductsService;
@@ -86,30 +88,180 @@ describe('ProductsService public boolean filters', () => {
     pipe.transform(query, { type: 'query', metatype: FindProductsDto });
 
   const createService = () => {
-    const transactionClient = {
-      category: {
-        findUnique: vi.fn(),
-      },
-      product: {
-        findMany: vi.fn().mockResolvedValue([]),
-        count: vi.fn().mockResolvedValue(0),
-      },
-    };
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(0);
+
+    const transaction = vi.fn(async (queries: Promise<unknown>[]) =>
+      Promise.all(queries),
+    );
 
     const prisma = {
-      $transaction: vi.fn(
-        async (callback: (tx: typeof transactionClient) => Promise<unknown>) =>
-          callback(transactionClient),
-      ),
+      product: {
+        findMany,
+        count,
+      },
+      $transaction: transaction,
     };
 
     return {
       service: new ProductsService(prisma as unknown as PrismaService),
-      findMany: transactionClient.product.findMany,
-      count: transactionClient.product.count,
-      transaction: prisma.$transaction,
+      findMany,
+      count,
+      transaction,
     };
   };
+
+  it('uses one RepeatableRead batch for the page and count queries', async () => {
+    const { service, findMany, count, transaction } = createService();
+
+    await service.findAll();
+
+    expect(transaction).toHaveBeenCalledOnce();
+    expect(transaction).toHaveBeenCalledWith(expect.any(Array), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+    expect(transaction.mock.calls[0][0]).toHaveLength(2);
+
+    const where = { isActive: true };
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where,
+        skip: 0,
+        take: 25,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: publicProductSelect,
+      }),
+    );
+    expect(count).toHaveBeenCalledWith({ where });
+  });
+
+  it('filters the category and its children by slug', async () => {
+    const { service, findMany, count, transaction } = createService();
+
+    await service.findAll({ categorySlug: 'sofas' });
+
+    const where = {
+      isActive: true,
+      OR: [
+        {
+          category: {
+            is: { slug: 'sofas' },
+          },
+        },
+        {
+          category: {
+            is: {
+              parent: {
+                is: { slug: 'sofas' },
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(count).toHaveBeenCalledWith({ where });
+    expect(transaction).toHaveBeenCalledOnce();
+  });
+
+  it('returns an empty result when the category slug matches no products', async () => {
+    const { service, findMany, count, transaction } = createService();
+
+    await expect(
+      service.findAll({ categorySlug: 'unknown', page: 2, limit: 10 }),
+    ).resolves.toEqual({
+      data: [],
+      total: 0,
+      page: 2,
+      limit: 10,
+      totalPages: 0,
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          isActive: true,
+          OR: [
+            {
+              category: {
+                is: { slug: 'unknown' },
+              },
+            },
+            {
+              category: {
+                is: {
+                  parent: {
+                    is: { slug: 'unknown' },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(count).toHaveBeenCalledOnce();
+    expect(transaction).toHaveBeenCalledOnce();
+  });
+
+  it('applies category ID and combined boolean filters to both queries', async () => {
+    const { service, findMany, count } = createService();
+
+    await service.findAll({
+      categoryId: 'category-id',
+      sale: true,
+      new: false,
+      hit: true,
+    });
+
+    const where = {
+      isActive: true,
+      isSale: true,
+      isNew: false,
+      isHit: true,
+      OR: [
+        { categoryId: 'category-id' },
+        { category: { parentId: 'category-id' } },
+      ],
+    };
+
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(count).toHaveBeenCalledWith({ where });
+  });
+
+  it('returns pagination data when no products match', async () => {
+    const { service } = createService();
+
+    await expect(service.findAll()).resolves.toEqual({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 25,
+      totalPages: 0,
+    });
+  });
+
+  it('returns an empty page when the requested page is out of range', async () => {
+    const { service, findMany, count } = createService();
+    count.mockResolvedValue(27);
+
+    await expect(service.findAll({ page: 4, limit: 10 })).resolves.toEqual({
+      data: [],
+      total: 27,
+      page: 4,
+      limit: 10,
+      totalPages: 3,
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 30,
+        take: 10,
+      }),
+    );
+  });
 
   it.each([true, false])(
     'passes sale=%s directly to the Prisma filter',

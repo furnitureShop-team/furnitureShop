@@ -7,11 +7,12 @@ import type { Banner } from '@/types/banner';
 
 const serverApiUrl = process.env.API_URL_SERVER || 'http://localhost:3001';
 
-async function fetchApi<T>(url: string): Promise<T> {
+async function fetchApi<T>(
+  url: string,
+  options: RequestInit = { next: { revalidate: 60 } },
+): Promise<T> {
   try {
-    const response = await fetch(url, {
-      next: { revalidate: 60 },
-    });
+    const response = await fetch(url, options);
 
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status} at ${url}`);
@@ -94,7 +95,9 @@ export const getCategories = cache(
 );
 
 export const getActiveBanners = cache(async (): Promise<Banner[]> => {
-  const data = await fetchApi<Banner[]>(`${serverApiUrl}/banners`);
+  const data = await fetchApi<Banner[]>(`${serverApiUrl}/banners`, {
+    cache: 'no-store',
+  });
   return Array.isArray(data) ? data : [];
 });
 

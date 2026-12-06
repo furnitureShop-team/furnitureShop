@@ -9,7 +9,13 @@ import {
   getCategories,
   getActiveBanners,
 } from '@/lib/serverApi.ts';
+import {
+  getImageRemotePatterns,
+  prepareBannerImage,
+} from '@/lib/imageRemotePatterns';
 import Image from 'next/image';
+
+const imageRemotePatterns = getImageRemotePatterns();
 
 export default async function Home() {
   const [t, requestedLocale] = await Promise.all([
@@ -39,7 +45,12 @@ export default async function Home() {
   const categories =
     categoriesResult.status === 'fulfilled' ? categoriesResult.value : [];
   const banners =
-    bannersResult.status === 'fulfilled' ? bannersResult.value : [];
+    bannersResult.status === 'fulfilled'
+      ? bannersResult.value.map((banner) => ({
+          ...banner,
+          ...prepareBannerImage(banner.image, imageRemotePatterns),
+        }))
+      : [];
 
   if (newProductsResult.status === 'rejected') {
     console.error('Failed to load new arrivals:', newProductsResult.reason);
