@@ -38,6 +38,7 @@
     "emptyCatalog": "No products available yet.",
     "loadErrorTitle": "Could not load catalog products.",
     "loadErrorDescription": "Check the API connection or try again later.",
+    "pagination": "Catalog pages",
     "previousPage": "Previous",
     "nextPage": "Next",
     "newTitle": "New arrivals"
@@ -81,6 +82,7 @@
     "breadcrumbs": "Breadcrumb navigation",
     "hit": "Bestseller",
     "new": "New",
+    "sale": "On sale",
     "description": "Description",
     "characteristics": "Specifications",
     "inStock": "In stock · {count} pcs",
@@ -516,6 +518,7 @@
     "retry": "Try again"
   },
   "auth": {
+    "loading": "Loading...",
     "register": {
       "title": "Create an account",
       "email": "Email",
@@ -736,6 +739,13 @@
     "updateError": "Failed to update category.",
     "slugConflict": "A category with slug \"{slug}\" already exists.",
     "saveError": "Failed to save category.",
+    "invalidName": "Enter a category name up to 255 characters long.",
+    "invalidSlug": "Use a slug with lowercase letters and numbers separated by single hyphens, up to 255 characters.",
+    "invalidImage": "Enter an image URL up to 2048 characters long.",
+    "invalidSegment": "Choose Home, Office, or Common.",
+    "invalidParent": "Choose a valid parent category.",
+    "selfParent": "A category cannot be its own parent.",
+    "cyclicParent": "A category cannot be nested under one of its descendants.",
     "editCategory": "Edit category",
     "createCategory": "Create category",
     "name": "Name",
@@ -801,6 +811,15 @@
     "dateLocalAmbiguous": "This local time occurs twice because the clocks change. Choose a time outside the repeated hour.",
     "invalidImageFormat": "Only JPEG, PNG, WebP and AVIF images are allowed.",
     "imageTooLarge": "The image must be smaller than 5 MB.",
+    "invalidTitle": "Enter a title up to 255 characters long.",
+    "invalidImageUrl": "Enter a public HTTPS image URL or upload a file.",
+    "invalidAlt": "Keep alternative text within 255 characters.",
+    "invalidLink": "Enter an HTTPS link or a root-relative path starting with a single slash (up to 2048 characters).",
+    "invalidBannerSettings": "Choose a valid active status and a non-negative whole sort order.",
+    "invalidStartsAt": "Enter a valid start date and time, including a time zone.",
+    "invalidEndsAt": "Enter a valid end date and time, including a time zone.",
+    "imageSourceConflict": "Choose either an image URL or an uploaded image, not both.",
+    "imageCannotBeCleared": "A banner image cannot be cleared. Upload a replacement or provide a valid image URL.",
     "imageLabel": "Banner image",
     "imageHelp": "JPEG, PNG, WebP or AVIF. Maximum size: 5 MB.",
     "imagePreview": "Image preview",
@@ -819,7 +838,12 @@
     "scheduleEnd": "Ends: {date}",
     "noStartDate": "No start limit",
     "noEndDate": "No expiration",
-    "scheduleDateUnavailable": "Date unavailable"
+    "scheduleDateUnavailable": "Date unavailable",
+    "altBlank": "Alt text cannot be blank. Fill it in or clear the field.",
+    "imageNotApproved": "Use an uploaded image or an image from an approved site folder.",
+    "animatedImage": "Animated images, including APNG, are not supported.",
+    "corruptedImage": "The file is damaged or is not an image. Choose another file.",
+    "imageUnavailable": "The image is no longer available. Upload it again."
   },
   "AdminContacts": {
     "title": "Store contacts",

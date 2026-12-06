@@ -26,6 +26,7 @@ export default defineConfig({
       'test/auth-recovery-navigation.test.tsx',
       'test/storefront-header.test.tsx',
       'test/admin-product-form.test.tsx',
+      'test/storefront-localization.vitest.ts',
     ],
   },
 });

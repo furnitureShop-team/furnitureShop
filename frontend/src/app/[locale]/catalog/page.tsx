@@ -138,7 +138,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
       {!hasError && totalPages > 1 && (
         <nav
-          aria-label="Catalog pagination"
+          aria-label={t('pagination')}
           className="mt-10 flex flex-wrap items-center justify-center gap-2"
         >
           {currentPage > 1 && (

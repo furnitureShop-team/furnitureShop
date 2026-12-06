@@ -244,6 +244,7 @@ export default function AdminCategoriesPage() {
             requestError,
             t(editingCategoryId ? 'updateError' : 'createError'),
             (slug) => t('slugConflict', { slug }),
+            (key) => t(key),
           ),
         ),
       );
