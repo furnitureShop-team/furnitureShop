@@ -128,6 +128,7 @@ placeholder="$(docker run -d --network "$network" --ip "$api_ip" nginx:stable-al
 compose up -d --wait --no-deps api
 new_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$network\").IPAddress}}" "$(compose ps -q api)")"
 [[ "$new_ip" != "$api_ip" ]] || fail "api kept its IP, the check is not meaningful"
+sleep 11 # nginx caches DNS answers for 10s (resolver valid=10s)
 expect "api through nginx after recreate ($api_ip -> $new_ip)" "$(request client-a "$API_DOMAIN" /categories)" 200
 expect "site through nginx after api recreate" "$(request client-a "$SITE_DOMAIN" /ru -L)" 200
 
