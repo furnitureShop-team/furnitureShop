@@ -1,6 +1,6 @@
 # Rendered by the nginx image on start (envsubst):
 #   SITE_DOMAIN, API_DOMAIN, INGRESS_SHARED_SECRET,
-#   SITE_UPSTREAM, API_UPSTREAM, TRUSTED_PROXY_CIDR, NGINX_RESOLVER.
+#   SITE_UPSTREAM, API_UPSTREAM, TRUSTED_PROXY_CIDR, NGINX_RESOLVER, CERT_NAME.
 # Trusted ingress rules: deploy/README.md and frontend/README.md.
 
 server_tokens off;
@@ -27,8 +27,9 @@ map $trusted_peer $api_forwarded_for {
     default $remote_addr;
 }
 
-ssl_certificate     /etc/letsencrypt/live/furnitureshop/fullchain.pem;
-ssl_certificate_key /etc/letsencrypt/live/furnitureshop/privkey.pem;
+# certbot lineage chosen by deploy.sh (one per domain set)
+ssl_certificate     /etc/letsencrypt/live/${CERT_NAME}/fullchain.pem;
+ssl_certificate_key /etc/letsencrypt/live/${CERT_NAME}/privkey.pem;
 ssl_protocols       TLSv1.2 TLSv1.3;
 ssl_prefer_server_ciphers off;
 ssl_session_cache   shared:SSL:10m;
@@ -43,9 +44,10 @@ gzip_types text/plain text/css application/json application/javascript text/java
 
 client_max_body_size 20m;
 
+# default server: also answers ACME challenges for new domains before the switch
 server {
-    listen 80;
-    server_name ${SITE_DOMAIN} ${API_DOMAIN};
+    listen 80 default_server;
+    server_name _;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;

@@ -100,6 +100,7 @@ services:
       API_UPSTREAM: api:3001
       TRUSTED_PROXY_CIDR: 172.28.0.0/24
       NGINX_RESOLVER: 127.0.0.11
+      CERT_NAME: ${CERT_NAME:-furnitureshop}
     volumes:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - letsencrypt:/etc/letsencrypt:ro

@@ -67,6 +67,7 @@ jobs:
             -e API_UPSTREAM=api:3001 \
             -e TRUSTED_PROXY_CIDR=172.28.0.0/24 \
             -e NGINX_RESOLVER=127.0.0.11 \
+            -e CERT_NAME=furnitureshop \
             -v "$PWD/deploy/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
             -v /tmp/le:/etc/letsencrypt:ro \
             --add-host frontend:127.0.0.1 \
