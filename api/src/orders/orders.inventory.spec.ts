@@ -10,12 +10,12 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InventoryService } from '../inventory/inventory.service.js';
-import type { OrderWithProductAndUser } from './orders.mapper.js';
+import type { OrderWithItems } from './orders.mapper.js';
 
 function createUpdatedOrder(
   status: OrderStatus,
   quantity: number,
-): OrderWithProductAndUser {
+): OrderWithItems {
   const date = new Date('2026-11-05T00:00:00.000Z');
   const unitPrice = new Prisma.Decimal('10.00');
 
@@ -26,7 +26,6 @@ function createUpdatedOrder(
     deliveryMethod: 'PICKUP',
     deliveryFeeStatus: DeliveryFeeStatus.CONFIRMED,
     userId: null,
-    user: null,
     customerName: 'Test customer',
     customerPhone: '+996700123456',
     customerEmail: null,
@@ -51,7 +50,6 @@ function createUpdatedOrder(
         unitPrice,
         quantity,
         createdAt: date,
-        product: null,
       },
     ],
   };

@@ -169,22 +169,31 @@ export class ProductsService {
   }
 
   async findOne(idOrSlug: string, requestedLocale?: string) {
-    const product = await this.prisma.product.findFirst({
-      where: {
-        isActive: true,
-        OR: [{ id: idOrSlug }, { slug: idOrSlug }],
-      },
+    const locale = normalizeCatalogLocale(requestedLocale);
+
+    const productById = await this.prisma.product.findUnique({
+      where: { id: idOrSlug },
       select: publicProductSelect,
     });
 
-    if (!product) {
+    if (productById) {
+      if (!productById.isActive) {
+        throw new ResourceNotFoundException('Product', idOrSlug);
+      }
+
+      return localizePublicProduct(productById, locale);
+    }
+
+    const productBySlug = await this.prisma.product.findUnique({
+      where: { slug: idOrSlug },
+      select: publicProductSelect,
+    });
+
+    if (!productBySlug || !productBySlug.isActive) {
       throw new ResourceNotFoundException('Product', idOrSlug);
     }
 
-    return localizePublicProduct(
-      product,
-      normalizeCatalogLocale(requestedLocale),
-    );
+    return localizePublicProduct(productBySlug, locale);
   }
 
   async findAllAdmin(query: AdminProductsQueryDto) {

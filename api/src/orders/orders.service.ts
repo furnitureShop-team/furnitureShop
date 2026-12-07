@@ -235,10 +235,7 @@ export class OrdersService {
 
         const orders = await tx.order.findMany({
           where,
-          include: {
-            items: { include: { product: true } },
-            user: { select: { email: true, username: true } },
-          },
+          include: { items: true },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: (validPage - 1) * limit,
           take: limit,
@@ -293,10 +290,7 @@ export class OrdersService {
     if (isStaff) {
       const order = await this.prisma.order.findUnique({
         where: { id },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
       });
 
       if (!order) {
@@ -397,10 +391,7 @@ export class OrdersService {
           deliveryFeeStatus: DeliveryFeeStatus.CONFIRMED,
           totalAmount,
         },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
       });
 
       return toAdminOrderResponse(updatedOrder);
@@ -470,10 +461,7 @@ export class OrdersService {
 
       const updatedOrder = await tx.order.findUnique({
         where: { id },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
       });
 
       if (!updatedOrder) {
