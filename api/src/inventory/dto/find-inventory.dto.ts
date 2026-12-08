@@ -41,10 +41,6 @@ export class FindInventoryDto extends PaginationQueryDto {
 
   @IsOptional()
   @IsString()
-  barcode?: string;
-
-  @IsOptional()
-  @IsString()
   @MaxLength(100)
   search?: string;
 
@@ -65,10 +61,6 @@ export class FindMovementsDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   warehouseId?: string;
-
-  @IsOptional()
-  @IsString()
-  barcode?: string;
 
   @IsOptional()
   @IsIn(movementTypes)

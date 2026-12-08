@@ -10,7 +10,6 @@ import {
   FindMovementsDto,
 } from './dto/find-inventory.dto.js';
 import { ReceiveInventoryDto } from './dto/receive-inventory.dto.js';
-import { TransferUnitsDto } from './dto/transfer-units.dto.js';
 import { UpdateUnitStatusDto } from './dto/update-unit-status.dto.js';
 import { UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
 import {
@@ -96,16 +95,10 @@ export class InventoryService {
       ...(query.productId && { productId: query.productId }),
       ...(query.warehouseId && { warehouseId: query.warehouseId }),
       ...(query.status && { status: query.status }),
-      ...(query.barcode && {
-        barcode: { contains: query.barcode, mode: 'insensitive' },
-      }),
       ...(query.search && {
-        OR: [
-          { barcode: { contains: query.search, mode: 'insensitive' } },
-          {
-            product: { name: { contains: query.search, mode: 'insensitive' } },
-          },
-        ],
+        product: {
+          name: { contains: query.search, mode: 'insensitive' },
+        },
       }),
       ...(dateFilter && { createdAt: dateFilter }),
     };
@@ -124,45 +117,7 @@ export class InventoryService {
     return createPaginatedResult(data, total, query);
   }
 
-  async scan(barcode: string) {
-    const unit = await this.prisma.productUnit.findUnique({
-      where: { barcode },
-      include: {
-        product: { select: { id: true, name: true, slug: true } },
-        warehouse: { select: { id: true, code: true, name: true } },
-        movements: { orderBy: { createdAt: 'desc' }, take: 10 },
-      },
-    });
-    if (!unit) {
-      throw new ResourceNotFoundException('Inventory unit', barcode);
-    }
-    return unit;
-  }
-
-  async getLabel(barcode: string) {
-    const unit = await this.scan(barcode);
-    return {
-      format: 'CODE128' as const,
-      value: unit.barcode,
-      productName: unit.product.name,
-      warehouseName: unit.warehouse.name,
-    };
-  }
-
   async receive(dto: ReceiveInventoryDto, actorId: string) {
-    if (dto.barcodes && dto.barcodes.length !== dto.quantity) {
-      throw new BadRequestException(
-        'Barcode count must match the received quantity',
-      );
-    }
-    if (
-      dto.barcodes &&
-      new Set(dto.barcodes.map((barcode) => barcode.toUpperCase())).size !==
-        dto.barcodes.length
-    ) {
-      throw new BadRequestException('Duplicate barcodes are not allowed');
-    }
-
     return this.prisma.$transaction(async (tx) => {
       const lockedProduct = await tx.$queryRaw<
         Array<{ id: string }>
@@ -216,21 +171,6 @@ export class InventoryService {
         }
       }
 
-      const requestedBarcodes = dto.barcodes?.map((barcode) =>
-        barcode.toUpperCase(),
-      );
-      if (requestedBarcodes?.length) {
-        const existingBarcode = await tx.productUnit.findFirst({
-          where: { barcode: { in: requestedBarcodes } },
-          select: { barcode: true },
-        });
-        if (existingBarcode) {
-          throw new BadRequestException(
-            `Barcode ${existingBarcode.barcode} has already been registered`,
-          );
-        }
-      }
-
       await tx.product.update({
         where: { id: product.id },
         data: { stock: { increment: dto.quantity } },
@@ -242,7 +182,6 @@ export class InventoryService {
         type: StockMovementType.RECEIVED,
         actorId,
         note: dto.note,
-        barcodes: requestedBarcodes,
       });
 
       return { received: units.length, units };
@@ -339,67 +278,6 @@ export class InventoryService {
     });
   }
 
-  async transfer(dto: TransferUnitsDto, actorId: string) {
-    if (new Set(dto.barcodes).size !== dto.barcodes.length) {
-      throw new BadRequestException('Duplicate barcodes are not allowed');
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      const destination = await tx.warehouse.findFirst({
-        where: { id: dto.destinationWarehouseId, isActive: true },
-      });
-      if (!destination) {
-        throw new ResourceNotFoundException(
-          'Active warehouse',
-          dto.destinationWarehouseId,
-        );
-      }
-      const units = await tx.productUnit.findMany({
-        where: { barcode: { in: dto.barcodes } },
-        select: { id: true, barcode: true, warehouseId: true, status: true },
-      });
-      if (units.length !== dto.barcodes.length) {
-        throw new ResourceNotFoundException('One or more inventory units');
-      }
-      if (units.some((unit) => unit.status !== ProductUnitStatus.IN_STOCK)) {
-        throw new BadRequestException('Only in-stock units can be transferred');
-      }
-      if (units.some((unit) => unit.warehouseId === destination.id)) {
-        throw new BadRequestException(
-          'A unit is already at the destination warehouse',
-        );
-      }
-
-      for (const unit of units) {
-        const changed = await tx.productUnit.updateMany({
-          where: {
-            id: unit.id,
-            warehouseId: unit.warehouseId,
-            status: ProductUnitStatus.IN_STOCK,
-          },
-          data: { warehouseId: destination.id },
-        });
-        if (changed.count !== 1) {
-          throw new BadRequestException(
-            'Inventory changed during transfer; retry the operation',
-          );
-        }
-      }
-
-      await tx.stockMovement.createMany({
-        data: units.map((unit) => ({
-          productUnitId: unit.id,
-          type: StockMovementType.TRANSFERRED,
-          actorId,
-          fromWarehouseId: unit.warehouseId,
-          toWarehouseId: destination.id,
-          note: dto.note,
-        })),
-      });
-      return { transferred: units.length, destinationWarehouse: destination };
-    });
-  }
-
   async updateUnitStatus(
     id: string,
     dto: UpdateUnitStatusDto,
@@ -459,22 +337,14 @@ export class InventoryService {
   async findMovements(query: FindMovementsDto) {
     const dateFilter = this.getDateFilter(query.dateFrom, query.dateTo);
     const where: Prisma.StockMovementWhereInput = {
-      ...(query.productId || query.barcode || query.search
+      ...(query.productId || query.search
         ? {
             productUnit: {
               ...(query.productId && { productId: query.productId }),
-              ...(query.barcode && {
-                barcode: { contains: query.barcode, mode: 'insensitive' },
-              }),
               ...(query.search && {
-                OR: [
-                  { barcode: { contains: query.search, mode: 'insensitive' } },
-                  {
-                    product: {
-                      name: { contains: query.search, mode: 'insensitive' },
-                    },
-                  },
-                ],
+                product: {
+                  name: { contains: query.search, mode: 'insensitive' },
+                },
               }),
             },
           }
@@ -716,22 +586,22 @@ export class InventoryService {
       actorId?: string;
       orderId?: string;
       note?: string;
-      barcodes?: string[];
     },
   ) {
-    const created: Array<{ id: string; barcode: string }> = [];
+    const created: Array<{ id: string }> = [];
     const batchSize = 1000;
+
     for (let offset = 0; offset < input.quantity; offset += batchSize) {
       const count = Math.min(batchSize, input.quantity - offset);
-      const units = Array.from({ length: count }, (_, index) => ({
+
+      const units = Array.from({ length: count }, () => ({
         id: randomUUID(),
-        barcode:
-          input.barcodes?.[offset + index] ??
-          `FS-${randomUUID().replaceAll('-', '').toUpperCase()}`,
         productId: input.productId,
         warehouseId: input.warehouseId,
       }));
+
       await tx.productUnit.createMany({ data: units });
+
       await tx.stockMovement.createMany({
         data: units.map((unit) => ({
           productUnitId: unit.id,
@@ -742,8 +612,10 @@ export class InventoryService {
           note: input.note,
         })),
       });
-      created.push(...units.map(({ id, barcode }) => ({ id, barcode })));
+
+      created.push(...units.map(({ id }) => ({ id })));
     }
+
     return created;
   }
 

@@ -306,7 +306,6 @@ model Warehouse {
 
 model ProductUnit {
   id              String            @id @default(uuid())
-  barcode         String            @unique
   productId       String
   warehouseId     String
   status          ProductUnitStatus @default(IN_STOCK)
