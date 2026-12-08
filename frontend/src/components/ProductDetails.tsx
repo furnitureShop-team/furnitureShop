@@ -303,11 +303,9 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
             >
               {isAdding
                 ? '...'
-                : !inStock
+                : remaining === 0
                   ? tp('outOfStock')
-                  : remaining === 0
-                    ? t('cartLimit')
-                    : tp('addToCart')}
+                  : tp('addToCart')}
             </button>
           </div>
 

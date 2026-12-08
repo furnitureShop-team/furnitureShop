@@ -129,11 +129,9 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             ? '...'
             : hasError
               ? tc('addToCartError')
-              : product.stock <= 0
+              : product.stock <= 0 || stockReached
                 ? t('outOfStock')
-                : stockReached
-                  ? td('cartLimit')
-                  : t('addToCart')}
+                : t('addToCart')}
         </button>
       </div>
     </div>
