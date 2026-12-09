@@ -51,7 +51,6 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
     ? Math.round((1 - price / oldPrice) * 100)
     : 0;
 
-  const inStock = product.stock > 0;
   const remaining = Math.max(0, product.stock - cartQuantity);
   const selectedQuantity = Math.min(quantity, remaining);
 
@@ -247,16 +246,16 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
           <p
             className={`mt-6 font-medium ${
-              inStock ? 'text-green-700' : 'text-gray-500'
+              remaining > 0 ? 'text-green-700' : 'text-gray-500'
             }`}
           >
-            {inStock
-              ? t('inStock', { count: product.stock })
+            {remaining > 0
+              ? t('inStock', { count: remaining })
               : tp('outOfStock')}
           </p>
 
           <div className="mt-6 flex flex-col gap-4 sm:flex-row">
-            {inStock && remaining > 0 && (
+            {remaining > 0 && (
               <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white">
                 <button
                   type="button"
