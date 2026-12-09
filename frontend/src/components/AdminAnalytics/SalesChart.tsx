@@ -135,7 +135,7 @@ export function SalesChart({ overview, format, metric }: SalesChartProps) {
           metric: metricLabel,
           count: data.length,
         })}
-        className="h-64 w-full sm:h-80"
+        className="h-56 w-full sm:h-80"
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart

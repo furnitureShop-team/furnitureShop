@@ -140,7 +140,7 @@ export function WidgetCard({
             <p className="mt-1 text-sm text-gray-500">{subtitle}</p>
           ) : null}
         </div>
-        {action}
+        {action ? <div className="w-full sm:w-auto">{action}</div> : null}
       </div>
       {body}
     </section>

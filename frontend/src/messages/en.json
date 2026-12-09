@@ -755,7 +755,15 @@
       "noChange": "No change",
       "newValue": "New",
       "increase": "Up {value} from the previous period",
-      "decrease": "Down {value} from the previous period"
+      "decrease": "Down {value} from the previous period",
+      "canceledOrders": "Canceled orders",
+      "cancellationRate": "Cancellation rate",
+      "deliveryRate": "Delivery rate",
+      "otherIncome": "Other income",
+      "expenses": "Expenses",
+      "netProfit": "Net profit",
+      "totalIncome": "Total income",
+      "points": "{value} pp"
     },
     "charts": {
       "metric": "Chart metric",
@@ -801,7 +809,6 @@
       "export": "Download PDF",
       "exporting": "Preparing PDF…",
       "error": "Could not create the PDF. Please try again.",
-      "title": "Sales report",
       "storeName": "Furniture shop",
       "period": "Period: {range}",
       "comparison": "Compared with: {range}",
@@ -818,14 +825,155 @@
         "week": "week",
         "month": "month"
       },
-      "seriesTable": "Details",
       "date": "Date",
       "status": "Status",
       "share": "Share",
       "product": "Product",
       "quantity": "Qty",
       "stock": "In stock",
-      "unavailable": "This section could not be loaded."
+      "unavailable": "This section could not be loaded.",
+      "download": "Download",
+      "chooseTitle": "Download a PDF report",
+      "chooseHint": "The report covers the selected period and compares it with the previous one.",
+      "financeChart": "Income and expenses by {interval}",
+      "customersChart": "New customers by {interval}",
+      "salesTable": "Sales details",
+      "financeTable": "Finance details",
+      "customersTable": "Customers details",
+      "category": "Category",
+      "topByRevenue": "Top products by revenue",
+      "topByQuantity": "Top products by quantity",
+      "revenueNote": "Revenue counts delivered orders.",
+      "financeTotals": "Income {income} · expenses {expenses} · balance {balance}"
+    },
+    "kpiHelp": {
+      "revenue": "Delivered orders, incl. delivery fee",
+      "orders": "All orders created in the period",
+      "averageOrderValue": "Revenue per delivered order",
+      "deliveredOrders": "Orders with the Delivered status",
+      "itemsSold": "Units in delivered orders",
+      "newCustomers": "New customer accounts",
+      "canceledOrders": "Orders with the Canceled status",
+      "cancellationRate": "Share of canceled orders",
+      "deliveryRate": "Share of delivered orders",
+      "otherIncome": "Income added manually",
+      "expenses": "Expenses added manually",
+      "netProfit": "Revenue + other income − expenses",
+      "totalIncome": "Revenue + other income"
+    },
+    "widgets": {
+      "salesChart": "Sales dynamics",
+      "financeChart": "Income and expenses",
+      "statusChart": "Orders by status",
+      "topProducts": "Top products",
+      "categoryRevenue": "Revenue by category",
+      "lowStock": "Low stock",
+      "financeEntries": "Income and expense entries",
+      "paymentMethods": "Payment methods",
+      "deliveryMethods": "Delivery methods",
+      "customerTypes": "Customer types"
+    },
+    "customize": {
+      "open": "Customize",
+      "title": "Customize the dashboard",
+      "description": "Choose the metrics and widgets you need and their order. The settings are saved to your profile.",
+      "metrics": "Metrics",
+      "metricsHint": "{count, plural, =0 {Nothing selected} one {# selected} other {# selected}}",
+      "widgets": "Widgets",
+      "widgetsHint": "{count, plural, =0 {Nothing selected} one {# selected} other {# selected}}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "reset": "Reset to default",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saveError": "Could not save the settings. Please try again.",
+      "emptyDashboard": "No widgets are selected."
+    },
+    "finance": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "profit": "Profit",
+      "chartSubtitle": "Sales and other income against expenses.",
+      "chartEmpty": "No income or expenses in this period.",
+      "chartSummary": "Income and expenses chart, {count, plural, one {# point} other {# points}}",
+      "note": "Income includes revenue from delivered orders and income added manually.",
+      "entriesTitle": "Income and expenses",
+      "entriesSubtitle": "Rent, salaries, advertising and other entries added manually.",
+      "add": "Add entry",
+      "addTitle": "New entry",
+      "editTitle": "Edit entry",
+      "type": "Entry type",
+      "typeIncome": "Income",
+      "typeExpense": "Expense",
+      "amount": "Amount, KGS",
+      "date": "Date",
+      "description": "Description",
+      "descriptionPlaceholder": "For example: warehouse rent for December",
+      "save": "Save",
+      "cancel": "Cancel",
+      "errorAmount": "Enter an amount greater than 0 (up to 2 decimal places).",
+      "errorDate": "Select a date.",
+      "errorDescription": "Describe the entry.",
+      "saveError": "Could not save the entry. Please try again.",
+      "balance": "Balance",
+      "empty": "No income or expense entries in this period.",
+      "editEntry": "Edit “{description}”",
+      "deleteEntry": "Delete “{description}”",
+      "deleteTitle": "Delete entry?",
+      "deleteConfirm": "“{description}” for {amount} will be deleted. This cannot be undone.",
+      "delete": "Delete",
+      "deleteError": "Could not delete the entry. Please try again.",
+      "showMore": "Show more ({count, number} left)"
+    },
+    "breakdowns": {
+      "summary": "{title}, {total, number} orders in total",
+      "paymentTitle": "Payment methods",
+      "deliveryTitle": "Delivery methods",
+      "customerTypeTitle": "Customer types",
+      "paymentColumn": "Payment method",
+      "deliveryColumn": "Delivery method",
+      "customerTypeColumn": "Customer type",
+      "payment": {
+        "CASH_ON_DELIVERY": "Cash on delivery",
+        "MBANK": "MBank",
+        "O_DENGI": "O!Dengi",
+        "ELKART": "Elkart",
+        "BANK_TRANSFER": "Bank transfer"
+      },
+      "delivery": {
+        "COURIER": "Courier",
+        "PICKUP": "Pickup"
+      },
+      "customerType": {
+        "INDIVIDUAL": "Individuals",
+        "COMPANY": "Companies"
+      },
+      "revenueDetail": "Revenue: {value}",
+      "deletedProducts": "Deleted products",
+      "categorySubtitle": "Revenue from delivered orders.",
+      "ordersSubtitle": "Orders created in the period."
+    },
+    "reports": {
+      "sales": {
+        "title": "Sales report",
+        "description": "Revenue, orders, statuses, payment and delivery."
+      },
+      "products": {
+        "title": "Products report",
+        "description": "Best sellers, categories and low stock."
+      },
+      "finance": {
+        "title": "Financial report",
+        "description": "Income, expenses, profit and all entries."
+      },
+      "customers": {
+        "title": "Customers report",
+        "description": "New customers, customer types and payment."
+      },
+      "full": {
+        "title": "Full report",
+        "description": "Everything above in one document."
+      }
     }
   },
   "AdminCategories": {

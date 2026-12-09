@@ -3,41 +3,121 @@ import type {
   AnalyticsTotals,
 } from '@/lib/adminAnalyticsApi';
 import { chartTheme } from './chartTheme';
-
-type KpiKey = keyof AnalyticsTotals;
+import type { AnalyticsKpiId } from './dashboardCatalog';
 
 export interface KpiDefinition {
-  key: Exclude<KpiKey, 'canceledOrders'>;
-  kind: 'money' | 'number';
+  id: AnalyticsKpiId;
+  kind: 'money' | 'number' | 'percent';
   color: string;
+  /** false: growth is bad (expenses, cancellations), shown in red. */
+  goodWhenUp: boolean;
+  value: (totals: AnalyticsTotals) => number;
   spark?: (point: AnalyticsSeriesPoint) => number;
 }
 
-export const KPI_DEFINITIONS: KpiDefinition[] = [
-  {
-    key: 'revenue',
+const share = (part: number, whole: number) =>
+  whole > 0 ? (part / whole) * 100 : 0;
+
+const money = (value: string) => Number(value);
+
+export const KPI_DEFINITIONS: Record<AnalyticsKpiId, KpiDefinition> = {
+  revenue: {
+    id: 'revenue',
     kind: 'money',
     color: chartTheme.revenue,
-    spark: (point) => Number(point.revenue),
+    goodWhenUp: true,
+    value: (t) => money(t.revenue),
+    spark: (p) => money(p.revenue),
   },
-  {
-    key: 'orders',
+  orders: {
+    id: 'orders',
     kind: 'number',
     color: chartTheme.orders,
-    spark: (point) => point.orders,
+    goodWhenUp: true,
+    value: (t) => t.orders,
+    spark: (p) => p.orders,
   },
-  { key: 'averageOrderValue', kind: 'money', color: chartTheme.revenue },
-  {
-    key: 'deliveredOrders',
+  averageOrderValue: {
+    id: 'averageOrderValue',
+    kind: 'money',
+    color: chartTheme.revenue,
+    goodWhenUp: true,
+    value: (t) => money(t.averageOrderValue),
+  },
+  deliveredOrders: {
+    id: 'deliveredOrders',
     kind: 'number',
     color: chartTheme.delivered,
-    spark: (point) => point.deliveredOrders,
+    goodWhenUp: true,
+    value: (t) => t.deliveredOrders,
+    spark: (p) => p.deliveredOrders,
   },
-  { key: 'itemsSold', kind: 'number', color: chartTheme.delivered },
-  {
-    key: 'newCustomers',
+  itemsSold: {
+    id: 'itemsSold',
+    kind: 'number',
+    color: chartTheme.delivered,
+    goodWhenUp: true,
+    value: (t) => t.itemsSold,
+  },
+  newCustomers: {
+    id: 'newCustomers',
     kind: 'number',
     color: chartTheme.customers,
-    spark: (point) => point.newCustomers,
+    goodWhenUp: true,
+    value: (t) => t.newCustomers,
+    spark: (p) => p.newCustomers,
   },
-];
+  canceledOrders: {
+    id: 'canceledOrders',
+    kind: 'number',
+    color: chartTheme.expenses,
+    goodWhenUp: false,
+    value: (t) => t.canceledOrders,
+  },
+  cancellationRate: {
+    id: 'cancellationRate',
+    kind: 'percent',
+    color: chartTheme.expenses,
+    goodWhenUp: false,
+    value: (t) => share(t.canceledOrders, t.orders),
+  },
+  deliveryRate: {
+    id: 'deliveryRate',
+    kind: 'percent',
+    color: chartTheme.delivered,
+    goodWhenUp: true,
+    value: (t) => share(t.deliveredOrders, t.orders),
+  },
+  otherIncome: {
+    id: 'otherIncome',
+    kind: 'money',
+    color: chartTheme.income,
+    goodWhenUp: true,
+    value: (t) => money(t.otherIncome),
+    spark: (p) => money(p.otherIncome),
+  },
+  expenses: {
+    id: 'expenses',
+    kind: 'money',
+    color: chartTheme.expenses,
+    goodWhenUp: false,
+    value: (t) => money(t.expenses),
+    spark: (p) => money(p.expenses),
+  },
+  netProfit: {
+    id: 'netProfit',
+    kind: 'money',
+    color: chartTheme.profit,
+    goodWhenUp: true,
+    value: (t) => money(t.netProfit),
+    spark: (p) => money(p.revenue) + money(p.otherIncome) - money(p.expenses),
+  },
+  totalIncome: {
+    id: 'totalIncome',
+    kind: 'money',
+    color: chartTheme.income,
+    goodWhenUp: true,
+    value: (t) => money(t.revenue) + money(t.otherIncome),
+    spark: (p) => money(p.revenue) + money(p.otherIncome),
+  },
+};

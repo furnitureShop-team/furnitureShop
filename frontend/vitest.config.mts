@@ -32,6 +32,7 @@ export default defineConfig({
       'test/storefront-localization.vitest.ts',
       'test/admin-analytics-period.vitest.ts',
       'test/admin-analytics-dashboard.test.tsx',
+      'test/admin-analytics-report.vitest.ts',
     ],
   },
 });

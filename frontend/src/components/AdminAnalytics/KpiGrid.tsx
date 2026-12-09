@@ -5,14 +5,15 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import type { AnalyticsOverview } from '@/lib/adminAnalyticsApi';
 import { percentChange } from '@/lib/analyticsPeriod';
-import { KPI_DEFINITIONS } from './kpiDefinitions';
+import type { AnalyticsKpiId } from './dashboardCatalog';
+import { KPI_DEFINITIONS, type KpiDefinition } from './kpiDefinitions';
 import type { AnalyticsFormat } from './useAnalyticsFormat';
 
 function Sparkline({ values, color }: { values: number[]; color: string }) {
   const id = useId().replace(/:/g, '');
 
   return (
-    <div aria-hidden="true" className="h-10 w-full">
+    <div aria-hidden="true" className="h-9 w-full sm:h-10">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={values.map((value, index) => ({ index, value }))}
@@ -41,23 +42,30 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   );
 }
 
+/**
+ * Change against the previous period. Rates show the difference in
+ * percentage points; other metrics show the relative change.
+ */
 export function DeltaBadge({
   current,
   previous,
+  kind,
+  goodWhenUp = true,
 }: {
   current: number;
   previous: number;
+  kind: KpiDefinition['kind'];
+  goodWhenUp?: boolean;
 }) {
   const t = useTranslations('AdminAnalytics.kpi');
   const locale = useLocale();
-  const change = percentChange(current, previous);
-  const percent = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 1,
-  });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const change =
+    kind === 'percent' ? current - previous : percentChange(current, previous);
 
   if (change === null) {
     return (
-      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+      <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
         {t('newValue')}
       </span>
     );
@@ -65,19 +73,23 @@ export function DeltaBadge({
 
   if (Math.abs(change) < 0.05) {
     return (
-      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-500">
+      <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-500">
         {t('noChange')}
       </span>
     );
   }
 
   const isUp = change > 0;
-  const value = `${percent.format(Math.abs(change))}%`;
+  const isGood = isUp === goodWhenUp;
+  const value =
+    kind === 'percent'
+      ? t('points', { value: number.format(Math.abs(change)) })
+      : `${number.format(Math.abs(change))}%`;
 
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-        isUp ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+      className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums ${
+        isGood ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
       }`}
     >
       <span aria-hidden="true">{isUp ? '↑' : '↓'}</span>
@@ -89,41 +101,61 @@ export function DeltaBadge({
   );
 }
 
+export function formatKpiValue(
+  kpi: KpiDefinition,
+  value: number,
+  format: AnalyticsFormat,
+) {
+  if (kpi.kind === 'money') return format.money(value);
+  if (kpi.kind === 'percent') return format.share(value);
+  return format.number(value);
+}
+
 export function KpiGrid({
   overview,
+  kpis,
   format,
 }: {
   overview: AnalyticsOverview;
+  kpis: AnalyticsKpiId[];
   format: AnalyticsFormat;
 }) {
   const t = useTranslations('AdminAnalytics.kpi');
   const { current, previous } = overview.totals;
 
   return (
-    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
-      {KPI_DEFINITIONS.map((kpi) => {
-        const currentValue = Number(current[kpi.key]);
-        const previousValue = Number(previous[kpi.key]);
-        const show = (value: number) =>
-          kpi.kind === 'money' ? format.money(value) : format.number(value);
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+      {kpis.map((id) => {
+        const kpi = KPI_DEFINITIONS[id];
+        const currentValue = kpi.value(current);
+        const previousValue = kpi.value(previous);
 
         return (
           <article
-            key={kpi.key}
-            className="flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-4 sm:p-5"
+            key={id}
+            className="flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-3 sm:p-5"
           >
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="text-sm text-gray-500">{t(kpi.key)}</h3>
-              <DeltaBadge current={currentValue} previous={previousValue} />
+            <div className="flex flex-wrap items-start justify-between gap-1.5">
+              <h3 className="min-w-0 text-xs text-gray-500 sm:text-sm">
+                {t(id)}
+              </h3>
+              <DeltaBadge
+                current={currentValue}
+                previous={previousValue}
+                kind={kpi.kind}
+                goodWhenUp={kpi.goodWhenUp}
+              />
             </div>
-            <p className="mt-2 text-xl font-bold break-words text-gray-900 tabular-nums sm:text-2xl">
-              {show(currentValue)}
+            <p className="mt-2 text-lg leading-tight font-bold break-words text-gray-900 tabular-nums sm:text-2xl">
+              {formatKpiValue(kpi, currentValue, format)}
             </p>
             <p className="mt-1 text-xs text-gray-500">
-              {t('previous', { value: show(previousValue) })}
+              {t('previous', {
+                value: formatKpiValue(kpi, previousValue, format),
+              })}
             </p>
             {kpi.spark && overview.series.length > 1 ? (
-              <div className="mt-3">
+              <div className="mt-auto pt-3">
                 <Sparkline
                   values={overview.series.map(kpi.spark)}
                   color={kpi.color}

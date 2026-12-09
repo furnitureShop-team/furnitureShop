@@ -19,13 +19,17 @@ export function useAnalyticsFormat() {
       maximumFractionDigits: 1,
       signDisplay: 'exceptZero',
     });
+    const share = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
     return {
       locale,
       money: (value: string | number) => formatPrice(Number(value)),
       compactMoney: (value: number) => compact.format(value),
       number: (value: number) => integer.format(value),
+      /** Signed change, e.g. "+12.5%" */
       percent: (value: number) => `${percent.format(value)}%`,
+      /** Plain share, e.g. "12.5%" */
+      share: (value: number) => `${share.format(value)}%`,
     };
   }, [formatPrice, locale]);
 }
