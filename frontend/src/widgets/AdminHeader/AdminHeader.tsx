@@ -4,6 +4,7 @@ import { routing } from '@/i18n/routing';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { hasLocale, useLocale, useTranslations } from 'next-intl';
+import { CustomSelect } from '@/components/CustomSelect';
 
 interface AdminHeaderProps {
   onMenuClick: () => void;
@@ -50,11 +51,16 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
         <label className="sr-only" htmlFor="admin-language">
           {t('language')}
         </label>
-        <select
+
+        <CustomSelect
           id="admin-language"
           value={locale}
-          onChange={(event) => {
-            const nextLocale = event.target.value;
+          ariaLabel={t('language')}
+          options={routing.locales.map((availableLocale) => ({
+            value: availableLocale,
+            label: availableLocale.toUpperCase(),
+          }))}
+          onChange={(nextLocale) => {
             if (!hasLocale(routing.locales, nextLocale)) return;
 
             const search = window.location.search;
@@ -62,15 +68,8 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
 
             router.replace(targetPath, { locale: nextLocale });
           }}
-          aria-label={t('language')}
-          className="rounded-lg border border-gray-200 bg-white px-2 py-2 text-sm text-gray-700 hover:border-gray-400"
-        >
-          {routing.locales.map((availableLocale) => (
-            <option key={availableLocale} value={availableLocale}>
-              {availableLocale.toUpperCase()}
-            </option>
-          ))}
-        </select>
+          buttonClassName="rounded-lg border border-gray-200 px-2 py-2 text-sm text-gray-700 hover:border-gray-400"
+        />
 
         <button
           type="button"

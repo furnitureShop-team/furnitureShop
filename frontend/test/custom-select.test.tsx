@@ -76,3 +76,56 @@ it('preserves arrow navigation, Home/End, selection, Escape and outside clicks',
   await user.click(screen.getByRole('button', { name: 'After' }));
   expect(screen.queryByRole('listbox')).toBeNull();
 });
+
+it('supports an associated label, aria-labelledby and a placeholder', () => {
+  render(
+    <>
+      <label id="category-label" htmlFor="category-select">
+        Category
+      </label>
+      <CustomSelect
+        id="category-select"
+        ariaLabelledBy="category-label"
+        value=""
+        options={[{ value: 'chair', label: 'Chair' }]}
+        placeholder="Choose a category"
+        onChange={vi.fn()}
+      />
+    </>,
+  );
+
+  const trigger = screen.getByRole('combobox', { name: 'Category' });
+
+  expect(screen.getByLabelText('Category')).toBe(trigger);
+  expect(trigger.textContent ?? '').toContain('Choose a category');
+});
+
+it('prevents selecting disabled options and skips them with the keyboard', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+
+  render(
+    <CustomSelect
+      ariaLabel="Platform"
+      value="first"
+      options={[
+        { value: 'first', label: 'First' },
+        { value: 'disabled', label: 'Unavailable', disabled: true },
+        { value: 'last', label: 'Last' },
+      ]}
+      onChange={onChange}
+    />,
+  );
+
+  const trigger = screen.getByRole('combobox', { name: 'Platform' });
+
+  await user.click(trigger);
+  await user.click(screen.getByRole('option', { name: 'Unavailable' }));
+
+  expect(onChange).not.toHaveBeenCalled();
+
+  await user.keyboard('{ArrowDown}{Enter}');
+
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange).toHaveBeenCalledWith('last');
+});

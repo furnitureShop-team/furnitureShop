@@ -13,25 +13,34 @@ import { createPortal } from 'react-dom';
 export interface CustomSelectOption {
   value: string;
   label: string;
+  disabled?: boolean;
 }
 
 interface CustomSelectProps {
+  id?: string;
   value: string;
   options: CustomSelectOption[];
   onChange: (value: string) => void;
-  ariaLabel: string;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
+  placeholder?: string;
   disabled?: boolean;
+  required?: boolean;
   className?: string;
   buttonClassName?: string;
   menuClassName?: string;
 }
 
 export function CustomSelect({
+  id,
   value,
   options,
   onChange,
   ariaLabel,
+  ariaLabelledBy,
+  placeholder,
   disabled = false,
+  required = false,
   className = '',
   buttonClassName = '',
   menuClassName = 'admin-dark-select-menu',
@@ -50,6 +59,34 @@ export function CustomSelect({
   const listboxId = useId();
   const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
   const selectedOption = options.find((option) => option.value === value);
+
+  const getFirstEnabledIndex = () =>
+    options.findIndex((option) => !option.disabled);
+
+  const getLastEnabledIndex = () => {
+    for (let index = options.length - 1; index >= 0; index -= 1) {
+      if (!options[index].disabled) return index;
+    }
+
+    return -1;
+  };
+
+  const getNextEnabledIndex = (currentIndex: number, direction: 1 | -1) => {
+    if (options.length === 0) return -1;
+
+    const startIndex =
+      currentIndex < 0 ? (direction === 1 ? -1 : 0) : currentIndex;
+
+    for (let step = 1; step <= options.length; step += 1) {
+      const index =
+        (((startIndex + direction * step) % options.length) + options.length) %
+        options.length;
+
+      if (!options[index].disabled) return index;
+    }
+
+    return -1;
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -114,12 +151,19 @@ export function CustomSelect({
   }, [focusedIndex, isOpen, options.length]);
 
   const openAtSelectedOption = () => {
-    const selectedIndex = options.findIndex((option) => option.value === value);
-    setFocusedIndex(Math.max(0, selectedIndex));
+    const selectedIndex = options.findIndex(
+      (option) => option.value === value && !option.disabled,
+    );
+
+    setFocusedIndex(
+      selectedIndex >= 0 ? selectedIndex : getFirstEnabledIndex(),
+    );
     setIsOpen(true);
   };
 
   const selectOption = (option: CustomSelectOption) => {
+    if (option.disabled) return;
+
     onChange(option.value);
     setFocusedIndex(options.findIndex((item) => item.value === option.value));
     setIsOpen(false);
@@ -138,13 +182,14 @@ export function CustomSelect({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setFocusedIndex((current) =>
-        event.key === 'ArrowDown'
-          ? (current + 1) % options.length
-          : (current - 1 + options.length) % options.length,
+        getNextEnabledIndex(current, event.key === 'ArrowDown' ? 1 : -1),
       );
-    } else if (event.key === 'Home' || event.key === 'End') {
+    } else if (event.key === 'Home') {
       event.preventDefault();
-      setFocusedIndex(event.key === 'Home' ? 0 : options.length - 1);
+      setFocusedIndex(getFirstEnabledIndex());
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      setFocusedIndex(getLastEnabledIndex());
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       const option = options[focusedIndex];
@@ -160,22 +205,29 @@ export function CustomSelect({
   return (
     <div ref={rootRef} className={`relative w-full ${className}`}>
       <button
+        id={id}
         ref={triggerRef}
         type="button"
         role="combobox"
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-required={required || undefined}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
         aria-activedescendant={
-          isOpen ? `${listboxId}-option-${focusedIndex}` : undefined
+          isOpen && focusedIndex >= 0
+            ? `${listboxId}-option-${focusedIndex}`
+            : undefined
         }
         disabled={disabled || options.length === 0}
         onClick={() => (isOpen ? setIsOpen(false) : openAtSelectedOption())}
         onKeyDown={handleTriggerKeyDown}
         className={`group flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-left text-sm font-medium text-gray-800 shadow-sm outline-none transition hover:border-gray-400 hover:bg-gray-50 focus-visible:border-amber-500 focus-visible:ring-4 focus-visible:ring-amber-100 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 ${buttonClassName}`}
       >
-        <span className="truncate">{selectedOption?.label ?? ''}</span>
+        <span className="truncate">
+          {selectedOption?.label ?? placeholder ?? ''}
+        </span>
 
         <svg
           aria-hidden="true"
@@ -202,6 +254,7 @@ export function CustomSelect({
             id={listboxId}
             role="listbox"
             aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
             style={menuStyle}
             className={`z-[100] overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl shadow-gray-900/10 ring-1 ring-black/5 ${menuClassName}`}
           >
@@ -218,9 +271,26 @@ export function CustomSelect({
                   id={`${listboxId}-option-${index}`}
                   role="option"
                   aria-selected={isSelected}
+                  aria-disabled={option.disabled || undefined}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectOption(option)}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${isSelected ? 'bg-amber-50 font-semibold text-amber-900' : 'text-gray-700'} ${isFocused && !isSelected ? 'bg-gray-100 text-gray-950' : ''} hover:bg-amber-50 hover:text-amber-900`}
+                  onClick={() => {
+                    if (!option.disabled) {
+                      selectOption(option);
+                    }
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                    option.disabled
+                      ? 'cursor-not-allowed opacity-50'
+                      : 'cursor-pointer hover:bg-amber-50 hover:text-amber-900'
+                  } ${
+                    isSelected
+                      ? 'bg-amber-50 font-semibold text-amber-900'
+                      : 'text-gray-700'
+                  } ${
+                    isFocused && !isSelected && !option.disabled
+                      ? 'bg-gray-100 text-gray-950'
+                      : ''
+                  }`}
                 >
                   <span className="truncate">{option.label}</span>
 
