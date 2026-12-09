@@ -2,6 +2,9 @@
 # Runs deploy/deploy.sh on a real Docker + Compose stack, like on the server:
 # images come from a local registry, certificates from a local Pebble ACME server.
 #
+# Every failed deploy must exit with 1 and report the previous release as
+# reachable over HTTPS (exit 2 means the recovery itself failed).
+#
 #   1. first switch from Caddy fails (broken frontend) -> Caddy is back
 #   2. first switch succeeds                          -> nginx, Caddy removed
 #   3. migration fails                                -> previous release keeps running
@@ -32,6 +35,7 @@ cleanup() {
   if (( code != 0 )); then
     (cd "$work" && ./dc ps -a) || true
     docker ps -a || true
+    docker logs --tail 30 pebble 2>&1 || true
   fi
   (cd "$work" && ./dc down -v --remove-orphans) >/dev/null 2>&1 || true
   docker rm -f furnitureshop-caddy-1 pebble registry >/dev/null 2>&1 || true
@@ -100,15 +104,20 @@ acme_ok=https://pebble:14000/dir
 acme_down=https://pebble:14999/dir
 
 # ---- helpers ----
-deploy() { # tag expected-result(ok|fail)
+deploy() { # tag expected-exit-code
   local tag="$1" want="$2" code=0
   (cd "$work" && IMAGE_TAG="$tag" IMAGE_PREFIX="$prefix" HEALTH_ATTEMPTS=24 ./deploy.sh) \
     > "$work/deploy.log" 2>&1 || code=$?
-  if [[ "$want" == ok && $code -ne 0 || "$want" == fail && $code -eq 0 ]]; then
-    tail -n 80 "$work/deploy.log"
+  if [[ $code -ne $want ]]; then
+    tail -n 150 "$work/deploy.log"
     fail "deploy $tag: exit $code, expected $want"
   fi
-  pass "deploy $tag: $want (exit $code)"
+  pass "deploy $tag: exit $code"
+}
+
+log_has() { # text
+  grep -qF "$1" "$work/deploy.log" || { tail -n 80 "$work/deploy.log"; fail "deploy log has no '$1'"; }
+  pass "deploy log: $1"
 }
 
 status() { curl -sS -L -o /dev/null --max-time 15 -w '%{http_code}' "$1" 2>/dev/null || true; }
@@ -152,11 +161,35 @@ state_is() { # release
 
 # ---- scenarios ----
 step "1. First switch from Caddy fails"
-docker run -d --name furnitureshop-caddy-1 -p 80:80 -p 443:443 \
-  caddy:2-alpine caddy respond --listen :80 legacy-proxy >/dev/null
+# stands in for the old Caddy: HTTPS for both domains with a Pebble certificate
+cat > "$work/Caddyfile" <<'CADDY'
+{
+	acme_ca https://pebble:14000/dir
+	acme_ca_root /certs/pebble-minica.pem
+	email deploy-test@example.com
+}
+shop.example.com, api.example.com {
+	respond "legacy-proxy" 200
+}
+CADDY
+docker run -d --name furnitureshop-caddy-1 -p 80:80 -p 443:443 --add-host pebble:host-gateway \
+  -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  -v "$DEPLOY_TEST_CERTS/pebble-minica.pem:/certs/pebble-minica.pem:ro" \
+  caddy:2-alpine >/dev/null
+legacy_serves() {
+  for _ in $(seq 1 30); do
+    [[ "$(curl -s --max-time 5 https://shop.example.com/)" == legacy-proxy &&
+       "$(curl -s --max-time 5 https://api.example.com/categories)" == legacy-proxy ]] && return 0
+    sleep 2
+  done
+  return 1
+}
+legacy_serves || { docker logs --tail 40 furnitureshop-caddy-1; fail "Caddy did not start"; }
+pass "Caddy serves both domains over HTTPS"
 set_env shop.example.com api.example.com "$acme_ok"
-deploy broken fail
-[[ "$(curl -s --max-time 5 http://localhost/)" == legacy-proxy ]] || fail "Caddy is not serving again"
+deploy broken 1
+log_has "Previous release is reachable"
+legacy_serves || fail "Caddy is not serving again"
 pass "Caddy is serving again"
 [[ -z "$(container nginx)" ]] || ! docker inspect -f '{{.State.Running}}' "$(container nginx)" | grep -q true ||
   fail "nginx is still running"
@@ -164,23 +197,25 @@ pass "nginx is stopped"
 state_is ""
 
 step "2. First switch succeeds"
-deploy v1 ok
+deploy v1 0
 serves shop.example.com api.example.com
 [[ -z "$(docker ps -aq --filter name=furnitureshop-caddy)" ]] || fail "Caddy container was not removed"
 pass "Caddy container removed"
 state_is v1
 cert_name="$(cat "$work/.cert-name")"
-[[ -f "$work/.last-good/.env" ]] || fail ".last-good was not saved"
-pass ".last-good saved"
+[[ -L "$work/.last-good" && -f "$work/.last-good/.env" ]] || fail ".last-good was not saved"
+[[ "$(cat "$work/.last-good/release")" == v1 ]] || fail ".last-good is not v1"
+pass ".last-good -> $(readlink "$work/.last-good")"
 
 step "3. Migration fails"
-deploy badmigrate fail
+deploy badmigrate 1
 serves shop.example.com api.example.com
 image_is api v1
 state_is v1
 
 step "4. Health check fails"
-deploy broken fail
+deploy broken 1
+log_has "Previous release is reachable"
 serves shop.example.com api.example.com
 image_is api v1
 image_is frontend v1
@@ -189,7 +224,7 @@ state_is v1
 
 step "5. New domains, certificate cannot be issued"
 set_env shop2.example.com api2.example.com "$acme_down"
-deploy v2 fail
+deploy v2 1
 serves shop.example.com api.example.com
 nginx_domain_is shop.example.com
 cert_for shop.example.com
@@ -199,8 +234,10 @@ pass ".cert-name unchanged"
 
 step "6. New domains, health check fails"
 set_env shop2.example.com api2.example.com "$acme_ok"
-deploy broken fail
-grep -q "Check TLS certificate" "$work/deploy.log" || fail "new certificate was not checked"
+deploy broken 1
+log_has "Check TLS certificate"
+log_has "Check previous release at https://shop.example.com"
+log_has "Previous release is reachable"
 serves shop.example.com api.example.com
 nginx_domain_is shop.example.com
 cert_for shop.example.com
@@ -212,7 +249,7 @@ state_is v1
 
 step "7. Next release succeeds"
 set_env shop.example.com api.example.com "$acme_ok"
-deploy v2 ok
+deploy v2 0
 serves shop.example.com api.example.com
 image_is api v2
 image_is frontend v2

@@ -7,8 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 prefix="${IMAGE_PREFIX:-$(cat .image-prefix 2>/dev/null || echo ghcr.io/furnitureshop-team/furnitureshop)}"
-export IMAGE_TAG="${IMAGE_TAG:-$(cat .release 2>/dev/null || echo latest)}"
-export CERT_NAME="${CERT_NAME:-$(cat .cert-name 2>/dev/null || echo furnitureshop)}"
+# live release: .last-good -> releases/<id> (written by deploy.sh)
+export IMAGE_TAG="${IMAGE_TAG:-$(cat .last-good/release 2>/dev/null || cat .release 2>/dev/null || echo latest)}"
+export CERT_NAME="${CERT_NAME:-$(cat .last-good/cert-name 2>/dev/null || cat .cert-name 2>/dev/null || echo furnitureshop)}"
 export IMAGE_API="$prefix-api"
 export IMAGE_MIGRATE="$prefix-api-migrate"
 export IMAGE_FRONTEND="$prefix-frontend"
