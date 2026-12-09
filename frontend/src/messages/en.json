@@ -510,7 +510,7 @@
     "login": "Login",
     "register": "Register",
     "logout": "Logout",
-    "admin": "Admin",
+    "admin": "Admin panel",
     "warehouse": "Warehouse"
   },
   "Errors": {
@@ -599,6 +599,7 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "logout": "Logout",
+    "goToStore": "Go to store",
     "items": {
       "dashboard": "Dashboard",
       "warehouse": "Warehouse",

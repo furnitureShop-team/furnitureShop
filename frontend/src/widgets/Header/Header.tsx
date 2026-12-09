@@ -1,7 +1,6 @@
 'use client';
 
 import { routing } from '@/i18n/routing';
-import { useAuthStore } from '@/store/useAuthStore';
 import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { AuthButtons } from '@/components/AuthButtons';
 import Image from 'next/image';
@@ -18,7 +17,6 @@ export const Header = () => {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
-  const user = useAuthStore((state) => state.user);
 
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const isMobileMenuOpen = openMenuPath === pathname;
@@ -117,15 +115,6 @@ export const Header = () => {
           >
             {t('contacts')}
           </Link>
-
-          {(user?.role === 'WAREHOUSE' || user?.role === 'ADMIN') && (
-            <Link
-              href="/admin/warehouse"
-              className={`transition hover:text-brand ${focusClass}`}
-            >
-              {t('warehouse')}
-            </Link>
-          )}
         </nav>
 
         <div className="flex shrink-0 items-center gap-1 text-gray-700 sm:gap-3 xl:min-w-0 xl:shrink xl:gap-2 2xl:gap-3">

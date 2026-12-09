@@ -154,17 +154,19 @@ it.each([
 );
 
 it.each(['USER', 'MANAGER', 'WAREHOUSE', 'ADMIN'] as const)(
-  'preserves %s permissions and logout without displaying a long account name in the menu',
+  'keeps one staff entry and preserves logout for %s',
   async (role) => {
     state.user = account(role);
-    const { menu, user } = setup();
+    const { container, menu, user } = setup();
     await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-    const admin = within(menu).queryByRole('link', { name: en.Auth.admin });
-    const warehouse = within(menu).queryByRole('link', {
-      name: en.Auth.warehouse,
+    const adminLinks = within(menu).queryAllByRole('link', {
+      name: en.Auth.admin,
     });
-    expect(Boolean(admin)).toBe(role === 'ADMIN' || role === 'MANAGER');
-    expect(Boolean(warehouse)).toBe(role === 'ADMIN' || role === 'WAREHOUSE');
+    expect(adminLinks).toHaveLength(role === 'USER' ? 0 : 1);
+    if (role !== 'USER') {
+      expect(adminLinks[0].getAttribute('href')).toBe('/admin');
+    }
+    expect(container.querySelector('a[href="/admin/warehouse"]')).toBeNull();
     expect(menu.textContent).not.toContain(state.user.displayName);
     expect(
       within(menu).queryByRole('link', { name: en.Auth.login }),

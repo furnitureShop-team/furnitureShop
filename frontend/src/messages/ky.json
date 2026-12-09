@@ -599,6 +599,7 @@
     "openMenu": "Менюну ачуу",
     "closeMenu": "Менюну жабуу",
     "logout": "Чыгуу",
+    "goToStore": "Дүкөнгө өтүү",
     "items": {
       "dashboard": "Башкы бет",
       "warehouse": "Кампа",

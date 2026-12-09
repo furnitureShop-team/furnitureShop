@@ -27,6 +27,7 @@ export default defineConfig({
       'test/safe-auth-redirect.vitest.ts',
       'test/auth-recovery-navigation.test.tsx',
       'test/storefront-header.test.tsx',
+      'test/staff-navigation.test.tsx',
       'test/admin-product-form.test.tsx',
       'test/storefront-localization.vitest.ts',
     ],
