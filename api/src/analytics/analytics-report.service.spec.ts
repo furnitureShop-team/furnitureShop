@@ -19,6 +19,7 @@ describe('AnalyticsReportService', () => {
       findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
     },
+    financeEntry: { groupBy: vi.fn().mockResolvedValue([]) },
     $queryRaw: vi.fn().mockResolvedValue([]),
   });
 
@@ -31,11 +32,22 @@ describe('AnalyticsReportService', () => {
     customers?: unknown[];
     topByRevenue?: unknown[];
     topByQuantity?: unknown[];
+    finance?: unknown[];
+    categories?: unknown[];
+    breakdowns?: Record<string, unknown[]>;
   }) => {
     prisma.$queryRaw.mockImplementation((query: RawQuery) => {
       const sql = query.sql;
       if (sql.includes('FROM "User"'))
         return Promise.resolve(answers.customers ?? []);
+      if (sql.includes('FROM "FinanceEntry"'))
+        return Promise.resolve(answers.finance ?? []);
+      if (sql.includes('LEFT JOIN "Category"'))
+        return Promise.resolve(answers.categories ?? []);
+      const breakdown =
+        /o\."(paymentMethod|deliveryMethod|userType)"::text/.exec(sql);
+      if (breakdown)
+        return Promise.resolve(answers.breakdowns?.[breakdown[1]] ?? []);
       if (sql.includes('FROM "OrderItem"')) {
         return Promise.resolve(
           /ORDER BY SUM\(oi\."unitPrice"/.test(sql)
@@ -120,6 +132,9 @@ describe('AnalyticsReportService', () => {
       averageOrderValue: '2500.00',
       itemsSold: 9,
       newCustomers: 3,
+      otherIncome: '0.00',
+      expenses: '0.00',
+      netProfit: '10000.00',
     });
     expect(report.totals.previous).toEqual({
       revenue: '2500.50',
@@ -129,6 +144,9 @@ describe('AnalyticsReportService', () => {
       averageOrderValue: '2500.50',
       itemsSold: 0,
       newCustomers: 1,
+      otherIncome: '0.00',
+      expenses: '0.00',
+      netProfit: '2500.50',
     });
     expect(report.ordersByStatus).toEqual([
       { status: OrderStatus.NEW, count: 2 },
@@ -219,6 +237,8 @@ describe('AnalyticsReportService', () => {
         deliveredOrders: 0,
         revenue: '0.00',
         newCustomers: 0,
+        otherIncome: '0.00',
+        expenses: '0.00',
       },
       {
         date: '2026-12-02',
@@ -226,6 +246,8 @@ describe('AnalyticsReportService', () => {
         deliveredOrders: 2,
         revenue: '4500.50',
         newCustomers: 0,
+        otherIncome: '0.00',
+        expenses: '0.00',
       },
       {
         date: '2026-12-03',
@@ -233,6 +255,8 @@ describe('AnalyticsReportService', () => {
         deliveredOrders: 0,
         revenue: '0.00',
         newCustomers: 2,
+        otherIncome: '0.00',
+        expenses: '0.00',
       },
     ]);
 
@@ -270,7 +294,7 @@ describe('AnalyticsReportService', () => {
     await service.getOverview({ from: '2026-12-01', to: '2026-12-07' });
 
     expect(prisma.product.findMany).not.toHaveBeenCalled();
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
   });
 
   it('returns top products in the requested language', async () => {
@@ -366,5 +390,117 @@ describe('AnalyticsReportService', () => {
     expect(prisma.product.count).toHaveBeenCalledWith({
       where: { isActive: true, stock: { lte: 5 } },
     });
+  });
+
+  it('adds manual income and expenses to totals and the series', async () => {
+    prisma.order.groupBy.mockResolvedValueOnce([
+      {
+        status: OrderStatus.DELIVERED,
+        _count: { _all: 2 },
+        _sum: { totalAmount: decimal('10000') },
+      },
+    ]);
+    prisma.financeEntry.groupBy
+      .mockResolvedValueOnce([
+        { type: 'INCOME', _sum: { amount: decimal('1500') } },
+        { type: 'EXPENSE', _sum: { amount: decimal('4000.25') } },
+      ])
+      .mockResolvedValueOnce([]);
+    answerRawQueries({
+      finance: [{ bucket: '2026-12-02', income: '1500', expenses: '4000.25' }],
+    });
+
+    const report = await service.getOverview({
+      from: '2026-12-01',
+      to: '2026-12-02',
+    });
+
+    expect(report.totals.current).toMatchObject({
+      revenue: '10000.00',
+      otherIncome: '1500.00',
+      expenses: '4000.25',
+      netProfit: '7499.75',
+    });
+    expect(report.totals.previous.netProfit).toBe('0.00');
+    expect(report.series[1]).toMatchObject({
+      date: '2026-12-02',
+      otherIncome: '1500.00',
+      expenses: '4000.25',
+    });
+    // Entries are stored per store day, so the period is compared as dates.
+    expect(prisma.financeEntry.groupBy).toHaveBeenNthCalledWith(1, {
+      by: ['type'],
+      where: {
+        occurredOn: {
+          gte: new Date('2026-12-01T00:00:00.000Z'),
+          lte: new Date('2026-12-02T00:00:00.000Z'),
+        },
+      },
+      _sum: { amount: true },
+    });
+    const financeQuery = prisma.$queryRaw.mock.calls
+      .map(([query]) => query as RawQuery)
+      .find((query) => query.sql.includes('FROM "FinanceEntry"'));
+    expect(financeQuery?.values).toEqual(
+      expect.arrayContaining(['day', '2026-12-01', '2026-12-02']),
+    );
+  });
+
+  it('breaks orders down by category, payment, delivery and customer type', async () => {
+    answerRawQueries({
+      categories: [
+        {
+          categoryId: 'sofas',
+          name: 'Диваны',
+          nameKy: null,
+          nameEn: 'Sofas',
+          quantity: 3,
+          revenue: '45000',
+        },
+        {
+          categoryId: null,
+          name: null,
+          nameKy: null,
+          nameEn: null,
+          quantity: 1,
+          revenue: '500',
+        },
+      ],
+      breakdowns: {
+        paymentMethod: [{ key: 'MBANK', orders: 2, revenue: '30000' }],
+        deliveryMethod: [{ key: 'PICKUP', orders: 3, revenue: '45500' }],
+        userType: [{ key: 'COMPANY', orders: 1, revenue: '15000' }],
+      },
+    });
+
+    const report = await service.getBreakdowns({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      locale: 'en',
+    });
+
+    expect(report.byCategory).toEqual([
+      { categoryId: 'sofas', name: 'Sofas', quantity: 3, revenue: '45000.00' },
+      { categoryId: null, name: null, quantity: 1, revenue: '500.00' },
+    ]);
+    expect(report.byPaymentMethod).toEqual([
+      { key: 'CASH_ON_DELIVERY', orders: 0, revenue: '0.00' },
+      { key: 'MBANK', orders: 2, revenue: '30000.00' },
+      { key: 'O_DENGI', orders: 0, revenue: '0.00' },
+      { key: 'ELKART', orders: 0, revenue: '0.00' },
+      { key: 'BANK_TRANSFER', orders: 0, revenue: '0.00' },
+    ]);
+    expect(report.byDeliveryMethod).toEqual([
+      { key: 'COURIER', orders: 0, revenue: '0.00' },
+      { key: 'PICKUP', orders: 3, revenue: '45500.00' },
+    ]);
+    expect(report.byCustomerType).toEqual([
+      { key: 'INDIVIDUAL', orders: 0, revenue: '0.00' },
+      { key: 'COMPANY', orders: 1, revenue: '15000.00' },
+    ]);
+
+    await expect(
+      service.getBreakdowns({ from: '2026-12-31', to: '2026-12-01' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

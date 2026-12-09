@@ -189,6 +189,8 @@ describe('Analytics report in PostgreSQL', () => {
         deliveredOrders: 1,
         revenue: '1000.00',
         newCustomers: 0,
+        otherIncome: '0.00',
+        expenses: '0.00',
       },
       {
         date: '2031-03-02',
@@ -196,6 +198,8 @@ describe('Analytics report in PostgreSQL', () => {
         deliveredOrders: 1,
         revenue: '4000.00',
         newCustomers: 2,
+        otherIncome: '0.00',
+        expenses: '0.00',
       },
       {
         date: '2031-03-03',
@@ -203,6 +207,8 @@ describe('Analytics report in PostgreSQL', () => {
         deliveredOrders: 1,
         revenue: '400.00',
         newCustomers: 0,
+        otherIncome: '0.00',
+        expenses: '0.00',
       },
     ]);
     expect(response.body.totals.current).toEqual({
@@ -213,6 +219,9 @@ describe('Analytics report in PostgreSQL', () => {
       averageOrderValue: '1800.00',
       itemsSold: 8,
       newCustomers: 2,
+      otherIncome: '0.00',
+      expenses: '0.00',
+      netProfit: '5400.00',
     });
     expect(response.body.totals.previous).toMatchObject({
       revenue: '1500.00',

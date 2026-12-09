@@ -62,3 +62,5 @@ export class AnalyticsLowStockQueryDto {
   @IsIn(supportedLocales, { message: 'locale must be one of: ru, ky, en' })
   locale?: SupportedLocale;
 }
+
+export class AnalyticsBreakdownsQueryDto extends AnalyticsTopProductsQueryDto {}
