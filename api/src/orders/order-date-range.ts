@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, startOfDay } from 'date-fns';
 
-const BUSINESS_TIME_ZONE = 'Asia/Bishkek';
+export const BUSINESS_TIME_ZONE = 'Asia/Bishkek';
 
 function startOfBusinessDay(dateOnly: string) {
   const [year, month, day] = dateOnly.split('-').map(Number);
