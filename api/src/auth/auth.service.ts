@@ -347,14 +347,23 @@ export class AuthService {
     return this.generateTokenPair(user.id, user.role, storedToken.id);
   }
 
-  async logout(rawRefreshToken: string | undefined) {
-    if (!rawRefreshToken) return;
+  async logout(rawRefreshTokens: readonly string[]) {
+    const tokenHashes = [
+      ...new Set(
+        rawRefreshTokens.filter(Boolean).map((token) => this.hashToken(token)),
+      ),
+    ];
 
-    const tokenHash = this.hashToken(rawRefreshToken);
+    if (tokenHashes.length === 0) return;
+
+    const now = new Date();
 
     await this.prisma.refreshToken.updateMany({
-      where: { tokenHash, revokedAt: null },
-      data: { revokedAt: new Date() },
+      where: {
+        tokenHash: { in: tokenHashes },
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
     });
   }
 

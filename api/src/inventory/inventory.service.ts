@@ -17,6 +17,7 @@ import {
   createPaginatedResult,
   getPaginationArgs,
 } from '../common/utils/pagination.util.js';
+import { TransferQuantityDto } from './dto/transfer-quantity.dto.js';
 
 type OrderItemForInventory = { productId: string | null; quantity: number };
 
@@ -26,7 +27,22 @@ export class InventoryService {
 
   findProducts() {
     return this.prisma.product.findMany({
-      where: { isActive: true },
+      where: {
+        OR: [
+          { isActive: true },
+          {
+            isActive: false,
+            units: {
+              some: {
+                status: ProductUnitStatus.IN_STOCK,
+                warehouse: {
+                  is: { isActive: true },
+                },
+              },
+            },
+          },
+        ],
+      },
       select: { id: true, name: true, isActive: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
@@ -230,6 +246,96 @@ export class InventoryService {
       });
 
       return { received: units.length, units };
+    });
+  }
+
+  async transferByQuantity(dto: TransferQuantityDto, actorId: string) {
+    if (dto.sourceWarehouseId === dto.destinationWarehouseId) {
+      throw new BadRequestException(
+        'Source and destination warehouses must be different',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const product = await tx.product.findUnique({
+        where: { id: dto.productId },
+        select: { id: true },
+      });
+
+      if (!product) {
+        throw new ResourceNotFoundException('Product', dto.productId);
+      }
+
+      const source = await tx.warehouse.findFirst({
+        where: { id: dto.sourceWarehouseId, isActive: true },
+      });
+
+      if (!source) {
+        throw new ResourceNotFoundException(
+          'Active warehouse',
+          dto.sourceWarehouseId,
+        );
+      }
+
+      const destination = await tx.warehouse.findFirst({
+        where: { id: dto.destinationWarehouseId, isActive: true },
+      });
+
+      if (!destination) {
+        throw new ResourceNotFoundException(
+          'Active warehouse',
+          dto.destinationWarehouseId,
+        );
+      }
+
+      const units = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT "id"
+      FROM "ProductUnit"
+      WHERE "productId" = ${dto.productId}
+        AND "warehouseId" = ${source.id}
+        AND "status" = 'IN_STOCK'::"ProductUnitStatus"
+      ORDER BY "createdAt", "id"
+      LIMIT ${dto.quantity}
+      FOR UPDATE SKIP LOCKED
+    `);
+
+      if (units.length !== dto.quantity) {
+        throw new BadRequestException('INSUFFICIENT_STOCK');
+      }
+
+      const unitIds = units.map((unit) => unit.id);
+
+      const updated = await tx.productUnit.updateMany({
+        where: {
+          id: { in: unitIds },
+          productId: dto.productId,
+          warehouseId: source.id,
+          status: ProductUnitStatus.IN_STOCK,
+        },
+        data: { warehouseId: destination.id },
+      });
+
+      if (updated.count !== dto.quantity) {
+        throw new BadRequestException(
+          'Inventory changed during transfer; retry the operation',
+        );
+      }
+
+      await tx.stockMovement.createMany({
+        data: unitIds.map((productUnitId) => ({
+          productUnitId,
+          type: StockMovementType.TRANSFERRED,
+          actorId,
+          fromWarehouseId: source.id,
+          toWarehouseId: destination.id,
+          note: dto.note,
+        })),
+      });
+
+      return {
+        transferred: updated.count,
+        destinationWarehouse: destination,
+      };
     });
   }
 

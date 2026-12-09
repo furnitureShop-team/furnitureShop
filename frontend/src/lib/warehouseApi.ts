@@ -1,4 +1,5 @@
 import axiosApi from '@/axios';
+import { isAxiosError } from 'axios';
 
 export type UnitStatus =
   'IN_STOCK' | 'RESERVED' | 'SOLD' | 'WRITTEN_OFF' | 'LOST';
@@ -126,31 +127,27 @@ export const transferInventoryUnits = async (payload: {
   destinationWarehouseId: string;
   note?: string;
 }) => {
-  const limit = 100;
-  const pageCount = Math.ceil(payload.quantity / limit);
-  const pages = await Promise.all(
-    Array.from({ length: pageCount }, (_, index) =>
-      getInventoryUnits(index + 1, limit, {
-        productId: payload.productId,
-        warehouseId: payload.sourceWarehouseId,
-        status: 'IN_STOCK',
-      }),
-    ),
-  );
-  const units = pages.flatMap((page) => page.data);
-  if (units.length < payload.quantity) {
-    throw new Error('INSUFFICIENT_STOCK');
-  }
+  try {
+    const response = await axiosApi.post<{
+      transferred: number;
+      destinationWarehouse: Warehouse;
+    }>('/inventory/transfers/by-quantity', payload);
 
-  const response = await axiosApi.post<{
-    transferred: number;
-    destinationWarehouse: Warehouse;
-  }>('/inventory/transfers', {
-    barcodes: units.slice(0, payload.quantity).map((unit) => unit.barcode),
-    destinationWarehouseId: payload.destinationWarehouseId,
-    ...(payload.note && { note: payload.note }),
-  });
-  return response.data;
+    return response.data;
+  } catch (error) {
+    const message = isAxiosError<{ message?: string | string[] }>(error)
+      ? error.response?.data?.message
+      : undefined;
+
+    if (
+      message === 'INSUFFICIENT_STOCK' ||
+      (Array.isArray(message) && message.includes('INSUFFICIENT_STOCK'))
+    ) {
+      throw new Error('INSUFFICIENT_STOCK');
+    }
+
+    throw error;
+  }
 };
 
 export const updateInventoryUnitStatus = async (

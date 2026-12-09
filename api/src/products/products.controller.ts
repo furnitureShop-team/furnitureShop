@@ -3,7 +3,6 @@ import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -23,27 +22,17 @@ import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { Role } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
-import { ConfigService } from '@nestjs/config';
-
-interface UploadedImageFile {
-  originalname: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
+import { LocaleQueryDto } from '../common/dto/locale-query.dto.js';
+import {
+  withStoredImage,
+  type UploadedImageFile,
+} from '../common/utils/uploaded-image.js';
 
 @Controller('products')
 export class ProductsController {
-  constructor(
-    private readonly productsService: ProductsService,
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly productsService: ProductsService) {}
 
   @Get()
   findAll(@Query() query: FindProductsDto) {
@@ -72,8 +61,8 @@ export class ProductsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.productsService.findOne(id);
+  findOne(@Param('id') id: string, @Query() query: LocaleQueryDto) {
+    return this.productsService.findOne(id, query.locale);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -97,50 +86,9 @@ export class ProductsController {
     @Param('id') id: string,
     @UploadedFile() file: UploadedImageFile | undefined,
   ) {
-    if (!file) {
-      throw new BadRequestException('Image file is required');
-    }
-
-    const allowedTypes: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/avif': '.avif',
-    };
-
-    const extension = allowedTypes[file.mimetype];
-
-    if (!extension) {
-      throw new BadRequestException(
-        'Only JPEG, PNG, WebP and AVIF images are allowed',
-      );
-    }
-
-    const uploadsDirectory = resolvePublicAssetPath('uploads', 'products');
-
-    await mkdir(uploadsDirectory, {
-      recursive: true,
-    });
-
-    const filename = `${randomUUID()}${extension}`;
-
-    const filePath = join(uploadsDirectory, filename);
-
-    await writeFile(filePath, file.buffer);
-
-    const baseUrl = this.configService.getOrThrow<string>('PUBLIC_API_URL');
-
-    const url = `${baseUrl}/static/uploads/products/${filename}`;
-
-    try {
-      return await this.productsService.addImage(id, url);
-    } catch (error) {
-      try {
-        await unlink(filePath);
-      } catch {}
-
-      throw error;
-    }
+    return withStoredImage('products', file, (url) =>
+      this.productsService.addImage(id, url),
+    );
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

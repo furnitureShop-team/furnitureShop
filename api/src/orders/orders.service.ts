@@ -94,6 +94,7 @@ export class OrdersService {
 
       for (const item of dto.items) {
         const product = productsMap.get(item.productId)!;
+
         if (item.quantity > product.stock) {
           throw new BadRequestException(
             `Not enough stock for product "${product.name}"`,
@@ -114,12 +115,14 @@ export class OrdersService {
       });
 
       const deliveryFee = new Prisma.Decimal(0);
+
       const deliveryFeeStatus =
         dto.deliveryMethod === DeliveryMethod.PICKUP
           ? DeliveryFeeStatus.CONFIRMED
           : DeliveryFeeStatus.PENDING;
 
       const { totalAmount } = calculateOrderTotals(orderItems, deliveryFee);
+
       if (!totalAmount.isFinite() || totalAmount.gt(MAX_ORDER_TOTAL)) {
         throw new BadRequestException(
           `Order total must not exceed ${MAX_ORDER_TOTAL.toFixed(2)}`,
@@ -232,10 +235,7 @@ export class OrdersService {
 
         const orders = await tx.order.findMany({
           where,
-          include: {
-            items: { include: { product: true } },
-            user: { select: { email: true, username: true } },
-          },
+          include: { items: true },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: (validPage - 1) * limit,
           take: limit,
@@ -290,10 +290,7 @@ export class OrdersService {
     if (isStaff) {
       const order = await this.prisma.order.findUnique({
         where: { id },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
       });
 
       if (!order) {
@@ -394,10 +391,7 @@ export class OrdersService {
           deliveryFeeStatus: DeliveryFeeStatus.CONFIRMED,
           totalAmount,
         },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
       });
 
       return toAdminOrderResponse(updatedOrder);
@@ -467,10 +461,7 @@ export class OrdersService {
 
       const updatedOrder = await tx.order.findUnique({
         where: { id },
-        include: {
-          items: { include: { product: true } },
-          user: { select: { email: true, username: true } },
-        },
+        include: { items: true },
       });
 
       if (!updatedOrder) {

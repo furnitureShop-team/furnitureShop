@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { describe, beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { BannersService } from './banners.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
@@ -8,7 +8,8 @@ const { deleteStoredBannerImageMock } = vi.hoisted(() => ({
   deleteStoredBannerImageMock: vi.fn(),
 }));
 
-vi.mock('./banner-image-storage.js', () => ({
+vi.mock('./banner-image-storage.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./banner-image-storage.js')>()),
   deleteStoredBannerImage: deleteStoredBannerImageMock,
 }));
 
@@ -16,6 +17,12 @@ describe('BannersService', () => {
   let service: BannersService;
 
   const prismaMock = {
+    $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
+    bannerImageDeletion: {
+      findUnique: vi.fn(),
+      upsert: vi.fn(),
+    },
     banner: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -27,11 +34,21 @@ describe('BannersService', () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    prismaMock.$transaction.mockImplementation((work) => work(prismaMock));
+    prismaMock.$executeRaw.mockResolvedValue(0);
+    prismaMock.bannerImageDeletion.findUnique.mockResolvedValue(null);
+    prismaMock.bannerImageDeletion.upsert.mockResolvedValue({});
+    vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
+    prismaMock.banner.findMany.mockResolvedValue([]);
     prismaMock.banner.count.mockResolvedValue(0);
     deleteStoredBannerImageMock.mockResolvedValue(undefined);
 
     service = new BannersService(prismaMock as unknown as PrismaService);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('creates banner without schedule dates', async () => {
@@ -174,7 +191,7 @@ describe('BannersService', () => {
   });
 
   it('updates banner image using an HTTP URL', async () => {
-    const imageUrl = 'https://example.com/new-banner.webp';
+    const imageUrl = 'http://localhost:3001/static/demo/banner2.webp';
 
     prismaMock.banner.findUnique.mockResolvedValue({
       id: 'banner-1',
@@ -253,7 +270,7 @@ describe('BannersService', () => {
   it('removes old image only after successful update', async () => {
     const oldImage =
       'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
-    const newImage = 'https://example.com/new-banner.webp';
+    const newImage = 'http://localhost:3001/static/demo/banner2.webp';
 
     prismaMock.banner.findUnique.mockResolvedValue({
       id: 'banner-1',
@@ -329,7 +346,7 @@ describe('BannersService', () => {
 
     await expect(
       service.update('banner-1', {
-        image: 'https://example.com/new-banner.webp',
+        image: 'http://localhost:3001/static/demo/banner2.webp',
       }),
     ).rejects.toThrow('Database error');
 
@@ -369,5 +386,192 @@ describe('BannersService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('rejects an external URL for a new banner', async () => {
+    await expect(
+      service.create({
+        title: 'New banner',
+        image: 'https://external.example/banner.webp',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prismaMock.banner.create).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 'https://legacy.example/banner.webp'])(
+    'preserves a legacy image when the update image is %s',
+    async (image) => {
+      const oldImage = 'https://legacy.example/banner.webp';
+      prismaMock.banner.findUnique.mockResolvedValue({
+        id: 'legacy-banner',
+        image: oldImage,
+        startsAt: null,
+        endsAt: null,
+      });
+      prismaMock.banner.update.mockResolvedValue({
+        id: 'legacy-banner',
+        image: oldImage,
+      });
+
+      await expect(
+        service.update('legacy-banner', {
+          title: 'Changed title',
+          image,
+        }),
+      ).resolves.toMatchObject({ image: oldImage });
+      expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects replacing an image with an external URL through PATCH', async () => {
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: 'http://localhost:3001/static/demo/banner.webp',
+      startsAt: null,
+      endsAt: null,
+    });
+    await expect(
+      service.update('banner-1', {
+        image: 'https://external.example/banner.webp',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prismaMock.banner.update).not.toHaveBeenCalled();
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an external URL through updateImage', async () => {
+    prismaMock.banner.findUnique.mockResolvedValue({
+      id: 'banner-1',
+      image: 'http://localhost:3001/static/demo/banner.webp',
+    });
+    await expect(
+      service.updateImage('banner-1', 'https://external.example/banner.webp'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prismaMock.banner.update).not.toHaveBeenCalled();
+  });
+
+  it('preserves the same legacy URL through updateImage', async () => {
+    const image = 'https://legacy.example/banner.webp';
+    prismaMock.banner.findUnique.mockResolvedValue({ id: 'banner-1', image });
+    prismaMock.banner.update.mockResolvedValue({ id: 'banner-1', image });
+    await expect(service.updateImage('banner-1', image)).resolves.toMatchObject(
+      { image },
+    );
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['?version=1', '#preview'])(
+    'preserves a managed file referenced with %s',
+    async (suffix) => {
+      const image =
+        'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+      prismaMock.banner.findUnique.mockResolvedValue({
+        id: 'banner-1',
+        image,
+        startsAt: null,
+        endsAt: null,
+      });
+      prismaMock.banner.update.mockResolvedValue({ id: 'banner-1' });
+      prismaMock.banner.findMany.mockResolvedValue([{ image: image + suffix }]);
+
+      await service.update('banner-1', {
+        image: 'http://localhost:3001/static/demo/banner2.webp',
+      });
+
+      expect(prismaMock.banner.findMany).toHaveBeenCalledWith({
+        select: { image: true },
+      });
+      expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves a managed file referenced with an encoded filename', async () => {
+    const image =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+    prismaMock.banner.findUnique.mockResolvedValue({ id: 'banner-1', image });
+    prismaMock.banner.delete.mockResolvedValue({ id: 'banner-1' });
+    prismaMock.banner.findMany.mockResolvedValue([
+      { image: image.replace('/12345678-', '/%312345678-') },
+    ]);
+    await service.remove('banner-1');
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'http://localhost:3001/static/demo/banner.webp',
+    'https://external.example/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp',
+    'http://localhost:3001/static/uploads/products/12345678-1234-1234-1234-123456789abc.webp',
+  ])('does not delete unmanaged files: %s', async (image) => {
+    prismaMock.banner.findUnique.mockResolvedValue({ id: 'banner-1', image });
+    prismaMock.banner.delete.mockResolvedValue({ id: 'banner-1' });
+    await service.remove('banner-1');
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it('removes the last reference to a managed banner file', async () => {
+    const image =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+    prismaMock.banner.findUnique.mockResolvedValue({ id: 'banner-1', image });
+    prismaMock.banner.delete.mockResolvedValue({ id: 'banner-1' });
+    await service.remove('banner-1');
+    expect(deleteStoredBannerImageMock).toHaveBeenCalledWith(image, undefined);
+  });
+
+  it('does not unlink when committing deletion intent fails', async () => {
+    const image =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+    prismaMock.banner.findUnique.mockResolvedValue({ id: 'banner-1', image });
+    prismaMock.$transaction
+      .mockImplementationOnce((work) => work(prismaMock))
+      .mockImplementationOnce(async (work) => {
+        await work(prismaMock);
+        throw new Error('Deletion transaction timed out before commit');
+      });
+
+    await service.remove('banner-1');
+
+    expect(prismaMock.bannerImageDeletion.upsert).toHaveBeenCalledOnce();
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['create', 'update', 'updateImage'] as const)(
+    'rejects %s for a file with committed deletion intent',
+    async (operation) => {
+      const image =
+        'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+      prismaMock.banner.findUnique.mockResolvedValue({
+        id: 'banner-1',
+        image: 'http://localhost:3001/static/demo/banner.webp',
+      });
+      prismaMock.bannerImageDeletion.findUnique.mockResolvedValue({
+        fileKey: '12345678-1234-1234-1234-123456789abc.webp',
+      });
+
+      const action =
+        operation === 'create'
+          ? service.create({ title: 'New banner', image })
+          : operation === 'update'
+            ? service.update('banner-1', { image })
+            : service.updateImage('banner-1', image);
+      await expect(action).rejects.toThrow('being removed');
+      expect(prismaMock.banner.create).not.toHaveBeenCalled();
+      expect(prismaMock.banner.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves a file referenced through a legacy HTTPS origin', async () => {
+    const image =
+      'http://localhost:3001/static/uploads/banners/12345678-1234-1234-1234-123456789abc.webp';
+    prismaMock.banner.findUnique.mockResolvedValue({ id: 'banner-1', image });
+    prismaMock.banner.findMany.mockResolvedValue([
+      {
+        image: image.replace('http://localhost:3001', 'https://legacy.example'),
+      },
+    ]);
+
+    await service.remove('banner-1');
+
+    expect(prismaMock.bannerImageDeletion.upsert).not.toHaveBeenCalled();
+    expect(deleteStoredBannerImageMock).not.toHaveBeenCalled();
   });
 });

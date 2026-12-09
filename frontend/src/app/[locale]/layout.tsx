@@ -6,6 +6,7 @@ import '../globals.css';
 import AuthProvider from '@/providers/AuthProvider';
 import SiteLayout from '@/providers/SiteLayout';
 import { inter } from '@/app/fonts';
+import { STOREFRONT_THEME_INIT_SCRIPT } from '@/lib/storefrontTheme';
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -29,6 +30,12 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script
+          id="storefront-theme-init"
+          dangerouslySetInnerHTML={{ __html: STOREFRONT_THEME_INIT_SCRIPT }}
+        />
+      </head>
       <body
         className={`${inter.variable} bg-bone text-charcoal antialiased flex min-h-screen flex-col`}
       >

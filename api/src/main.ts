@@ -4,19 +4,24 @@ import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 import helmet from 'helmet';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
 import { getCorsOrigins } from './cors/cors.config.js';
 import { configureStaticAssets } from './common/utils/static-assets.js';
 import { parseTrustProxy } from './common/proxy/trust-proxy.js';
+import { getPublicApiOrigin } from './common/utils/public-api-url.js';
 
 async function bootstrap() {
+  if (existsSync('.env')) loadEnvFile('.env');
+
+  getPublicApiOrigin();
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const corsOrigins = getCorsOrigins();
 
   const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
   app.set('trust proxy', trustProxy);
-
-  configureStaticAssets(app);
 
   app.use(
     helmet({
@@ -25,6 +30,8 @@ async function bootstrap() {
       },
     }),
   );
+
+  configureStaticAssets(app);
 
   app.enableCors({
     origin: corsOrigins,

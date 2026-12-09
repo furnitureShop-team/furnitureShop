@@ -24,6 +24,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
       <div className="flex min-w-0 items-center gap-4">
         <Image
           src={mainImage}
+          unoptimized
           alt={item.name}
           width={80}
           height={80}

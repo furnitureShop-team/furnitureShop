@@ -13,10 +13,6 @@ export type OrderWithItems = Prisma.OrderGetPayload<{
   include: { items: true };
 }>;
 
-export type OrderWithProduct = Prisma.OrderGetPayload<{
-  include: { items: { include: { product: true } } };
-}>;
-
 export function toPublicOrderResponse(
   order: OrderWithItems,
   isOwner: boolean,
@@ -64,15 +60,8 @@ export function toPublicOrderResponse(
   };
 }
 
-export type OrderWithProductAndUser = Prisma.OrderGetPayload<{
-  include: {
-    items: { include: { product: true } };
-    user: { select: { email: true; username: true } };
-  };
-}>;
-
 export function toAdminOrderResponse(
-  order: OrderWithProductAndUser | OrderWithProduct,
+  order: OrderWithItems,
 ): AdminOrderResponseDto {
   return {
     id: order.id,

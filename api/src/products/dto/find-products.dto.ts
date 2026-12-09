@@ -8,6 +8,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { LocaleQueryDto } from '../../common/dto/locale-query.dto.js';
 
 function normalizeBooleanQuery({ value }: TransformFnParams): unknown {
   if (value === 'true' || value === '1') return true;
@@ -15,7 +16,7 @@ function normalizeBooleanQuery({ value }: TransformFnParams): unknown {
   return value;
 }
 
-export class FindProductsDto {
+export class FindProductsDto extends LocaleQueryDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'page must be an integer' })

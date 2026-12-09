@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { Role } from '@prisma/client';
+import { ProductUnitStatus, Role } from '@prisma/client';
 import request from 'supertest';
 import {
   afterAll,
@@ -112,7 +112,22 @@ describe('Warehouse inventory HTTP API', () => {
 
       expect(response.body).toEqual(products);
       expect(findMany).toHaveBeenCalledExactlyOnceWith({
-        where: { isActive: true },
+        where: {
+          OR: [
+            { isActive: true },
+            {
+              isActive: false,
+              units: {
+                some: {
+                  status: ProductUnitStatus.IN_STOCK,
+                  warehouse: {
+                    is: { isActive: true },
+                  },
+                },
+              },
+            },
+          ],
+        },
         select: { id: true, name: true, isActive: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       });

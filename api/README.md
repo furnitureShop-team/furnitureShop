@@ -87,12 +87,14 @@
 - `SMTP_USER` и `SMTP_PASSWORD` — необязательные учётные данные без дефолтов.
   Задаются вместе при аутентификации SMTP, для локального Mailpit оба пустые.
   Производственные значения хранятся в secret manager.
-- `TRUST_PROXY` — настройка доверенных прокси Express, по умолчанию `false`.
-  Пустое значение также даёт `false`. Код принимает `true` и `false` без
-  учёта регистра и отклоняет числовые значения количества переходов.
-  При прямом доступе используйте `false`. За доверенным прокси укажите только
-  доверенные адреса или CIDR, например адрес сервиса Next.js при соединении
-  с API. Значение `true` доверяет всем прокси.
+- `TRUST_PROXY` — настройка доверенных прокси Express. Если переменная
+  пуста или отсутствует, действует `false`, и API использует IP TCP-соединения.
+  За прокси задавайте IP или CIDR фактических доверенных hops. В production
+  Compose к NestJS подключается Caddy, в том числе при повторном входе
+  Next.js через API-домен. Слишком широкий CIDR увеличивает число источников,
+  которым разрешено передавать forwarded-цепочку. `TRUST_PROXY=true`
+  доверяет всем hops и не подходит как универсальное значение. Числовые
+  hop counts отклоняются. См. [схему доверенного ingress](../frontend/README.md#доверенный-ingress).
 - `ADMIN_EMAIL`, `ADMIN_USERNAME` — обязательны для `npm run admin:create`,
   без дефолтов. Email проверяется и приводится к нижнему регистру, длина
   username после удаления крайних пробелов составляет 3–64 символа.
@@ -236,6 +238,8 @@ SMTP_FROM="Furniture Shop <no-reply@example.test>"
 - `npm run test:e2e` — запуск HTTP e2e. Подготовьте отдельную пустую БД,
   примените к ней `npm run db:deploy` с `DATABASE_URL` этой БД, затем передайте
   ту же строку в `TEST_DATABASE_URL` в окружении тестового процесса.
+  Перед тестами выполните `npm run db:generate` и `npm run build`: проверка
+  гонки удаления запускает два отдельных API-процесса из актуального `dist/`.
 - `npm run db:generate` — Сгенерировать Prisma Client.
 - `npm run db:migrate -- --name ...` — создать и применить миграцию в локальной базе.
 - `npm run db:deploy` — применить ожидающие миграции.
@@ -256,6 +260,7 @@ SMTP_FROM="Furniture Shop <no-reply@example.test>"
 - `OrderItem` — Позиция. Снимок `productName`, `productSlug`, `unitPrice`.
 - `Review` — Отзыв. `@@unique([userId, productId])`.
 - `Banner` — Баннер с расписанием показа.
+- `BannerImageDeletion` — сохранённое намерение удалить файл баннера; блокирует повторное использование его имени.
 - `Wishlist` — Избранное. `@@unique([userId, productId])`.
 - `CartItem` — позиция корзины пользователя. `@@unique([userId, productId])`.
 - `RefreshToken` — хеш refresh-токена, срок действия и данные об отзыве и замене.
@@ -468,7 +473,7 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 | `PATCH /products/:id` | ID товара и частичное тело товара. | `200`, изменённая запись. `400` при неверном теле или изменении `stock` у товара с `inventoryManaged: true`. `404` при неизвестном товаре или категории, `409` при занятом slug. |
 | `DELETE /products/:id` | ID товара. | `204`, устанавливает `isActive: false`. Повторная деактивация также даёт `204`. `404` при неизвестном ID. |
 | `PATCH /products/:id/restore` | ID товара. | `200`, административный объект активного товара. Повторное восстановление возвращает текущий объект. `404` при неизвестном ID. |
-| `POST /products/:id/images` | ID товара и обязательный файл `image` в `multipart/form-data`. | `201`, запись `ProductImage` типа `IMAGE`. `400` при отсутствии файла или неподдерживаемом MIME, `413` при размере от 5 МиБ, `404` при неизвестном товаре. |
+| `POST /products/:id/images` | ID товара и обязательный файл `image` в `multipart/form-data`. | `201`, запись `ProductImage` типа `IMAGE`. `400` при отсутствии файла или недопустимом содержимом изображения, `413` при размере больше 5 МиБ, `404` при неизвестном товаре. |
 | `PATCH /products/:id/images/:imageId` | ID товара и медиа. Тело `{alt?, isMain?, sortOrder?}`. | `200`, обновлённая запись `ProductImage`. `400` при неверном теле, `404`, если медиа не найдено у этого товара. |
 | `DELETE /products/:id/images/:imageId` | ID товара и медиа. | `204`, удаляет запись и пытается удалить связанный локальный файл. `404`, если медиа не найдено у этого товара. |
 
@@ -487,10 +492,12 @@ curl 'http://localhost:3001/products?categorySlug=sofas&sale=true&page=1&limit=2
 
 #### Загрузка изображений
 
-Для товаров и баннеров размер каждого файла должен быть строго меньше 5 МиБ.
-Размер ровно 5 МиБ или больше даёт `413`. Проверка формата ограничена MIME,
-заявленным для файла в `multipart/form-data`. Сигнатура содержимого остаётся
-непроверенной. Разрешены `image/jpeg`, `image/png`, `image/webp` и `image/avif`.
+Для товаров и баннеров размер каждого файла может быть не больше 5 МиБ
+(5 242 880 байт): ровно 5 МиБ допускается, превышение даёт `413`.
+Такое же ограничение действует на результат обработки. Формат определяется по содержимому:
+изображение полностью декодируется и перекодируется перед сохранением.
+Поддерживаются JPEG, PNG, WebP и AVIF. Заявленные MIME и исходное имя файла
+не определяют расширение. Недопустимое или повреждённое содержимое даёт `400`.
 
 Первое изображение товара становится главным, `sortOrder` при загрузке равен
 текущему максимуму плюс `1` или `0` для первого медиа. В PATCH `alt` — строка
@@ -835,13 +842,14 @@ curl -H 'Authorization: Bearer <accessToken>' \
 
 | Метод и путь | Тело | Успех и ошибки |
 | --- | --- | --- |
-| `POST /banners` | JSON или `multipart/form-data`. Обязательны `title` и один источник изображения (URL или файл в поле `image`). | `201`. Ошибка валидации DTO, неверное расписание, отсутствие изображения, два источника или неподдерживаемый MIME дают `400`. Размер файла от 5 МиБ даёт `413`. |
-| `PATCH /banners/:id` | ID и частичное тело JSON или `multipart/form-data`. Изображение можно заменить одним из способов создания. | `200`. `400` при отклонении запроса DTO или сервисом, в том числе при неверном расписании или `image: null`. `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
-| `POST /banners/:id/image` | ID и обязательный файл `image` в `multipart/form-data`. | `201`. `400` при отсутствии файла или неподдерживаемом MIME, `404` при неизвестном ID, `413` при размере файла от 5 МиБ. |
+| `POST /banners` | JSON или `multipart/form-data`. Обязательны `title` и один источник изображения (URL или файл в поле `image`). | `201`. Ошибка валидации DTO, неверное расписание, отсутствие изображения, два источника или неподдерживаемое или повреждённое содержимое изображения дают `400`. Размер файла больше 5 МиБ даёт `413`. |
+| `PATCH /banners/:id` | ID и частичное тело JSON или `multipart/form-data`. Изображение можно заменить одним из способов создания. | `200`. `400` при отклонении запроса DTO или сервисом, в том числе при неверном расписании или `image: null`. `404` при неизвестном ID, `413` при размере файла больше 5 МиБ. |
+| `POST /banners/:id/image` | ID и обязательный файл `image` в `multipart/form-data`. | `201`. `400` при отсутствии файла или недопустимом содержимом изображения, `404` при неизвестном ID, `413` при размере файла больше 5 МиБ. |
 | `DELETE /banners/:id` | ID баннера, без тела. | `204`. Неизвестный ID даёт `404`. |
 
 `title` — непустая строка до 255 символов. `image` в текстовом поле — публичный
-HTTPS URL до 2048 символов. Для файла действуют [общие правила загрузки](#загрузка-изображений).
+HTTP(S) URL до 2048 символов на `PUBLIC_API_URL` с разрешённым статическим
+путём. Неизменённые старые HTTPS URL сохраняются при редактировании. Для файла действуют [общие правила загрузки](#загрузка-изображений).
 Необязательный `alt` — непустая строка до 255 символов. `link` — публичный HTTPS
 URL или безопасный внутренний путь от корня с одним начальным `/`, до 2048 символов.
 `isActive` — boolean (дефолт `false`, multipart принимает `true` и `false`
@@ -959,14 +967,20 @@ JSON-строка `"null"` для даты даёт `400`. В ответах д�
 
 ## Ограничения запросов авторизации
 
-- Счётчики запросов независимы для каждого маршрута и IP.
-- Счётчик увеличивается до проверки DTO и учётных данных.
-- Смена email, username или пароля не сбрасывает счётчик.
+- Счётчики независимы по маршруту и нормализованному IP. Throttler
+  приводит IPv4-mapped IPv6 к IPv4, а обычные IPv6 группирует по `/64`.
+- Guard увеличивает счётчик до проверки DTO и учётных данных. Успешные и
+  неуспешные попытки расходуют квоту. Смена email, username или пароля
+  не сбрасывает счётчик.
+- Счётчики хранятся в памяти API-процесса и сбрасываются при его перезапуске.
+  У нескольких реплик отдельные счётчики. Общая квота потребует общего
+  хранилища.
 
 Настройки окружения:
 
 - `AUTH_LOGIN_LIMIT` — максимальное число запросов к `POST /auth/login`
-  с одного IP за интервал входа. По умолчанию `5` запросов.
+  с одного IP за интервал входа. При настройках по умолчанию первые `5`
+  запросов проходят к обработчику, шестой получает `429`.
 - `AUTH_LOGIN_TTL_MS` — длительность интервала входа. По умолчанию `60000` мс.
 - `AUTH_REGISTER_LIMIT` — максимальное число запросов к `POST /auth/register`
   с одного IP за интервал регистрации. По умолчанию `3` запроса.
@@ -994,10 +1008,67 @@ JSON-строка `"null"` для даты даёт `400`. В ответах д�
 кодов относятся к аккаунту. Они действуют отдельно от лимитов запросов по IP.
 
 Общий лимит по умолчанию составляет 60 запросов за 60 секунд на маршрут и IP.
+
 Для `POST /orders` действует лимит 5 запросов за 60 секунд на IP.
 
-Счётчики хранятся в памяти отдельного процесса и сбрасываются при перезапуске.
-Для нескольких экземпляров API требуется общий storage.
+### Проверка входа через Next.js
+
+Установите зависимости с `npm ci` в `api/` и `frontend/`. Создайте новый
+локальный кластер PostgreSQL и отдельную БД с пользователем-владельцем.
+Backend CI ставит маркер внутри своего PostgreSQL-контейнера. Локально
+ставьте маркер только после проверки `data_directory` нового кластера.
+
+Из `api/` в PowerShell подставьте порт и каталог только что созданного
+кластера. Имена ролей, имя БД и пароли ниже приведены как локальный пример.
+Для проверки каталога используйте отдельную роль подготовки кластера.
+Ей нужны доступ к тестовой БД и право читать `data_directory` (например,
+через `pg_read_all_settings`). Маркер и миграции выполняются от обычного
+владельца тестовой БД `ingress_test`.
+
+```powershell
+$port = 55432
+$data = (Resolve-Path -LiteralPath 'D:/temp/furniture-shop-ingress-pg/data' -ErrorAction Stop).Path
+$env:INGRESS_TEST_DATABASE_NAME = 'furniture_shop_ingress_test'
+
+$target = @('-X', '-h', '127.0.0.1', '-p', "$port",
+            '-d', $env:INGRESS_TEST_DATABASE_NAME, '-v', 'ON_ERROR_STOP=1')
+try {
+  $env:PGPASSWORD = 'local-provisioner-only'
+  $actualData = & psql @target -U 'ingress_provisioner' -Atc 'SHOW data_directory'
+  if ($LASTEXITCODE -ne 0 -or !$actualData -or
+      (Resolve-Path -LiteralPath $actualData -ErrorAction Stop).Path -ne $data) {
+    throw 'Подключение ведёт к другому кластеру PostgreSQL'
+  }
+} finally {
+  Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+}
+
+$env:PGPASSWORD = 'local-ingress-only'
+$env:DATABASE_URL = "postgresql://ingress_test:local-ingress-only@127.0.0.1:$port/$($env:INGRESS_TEST_DATABASE_NAME)?schema=public"
+$env:TEST_DATABASE_URL = $env:DATABASE_URL
+
+$env:INGRESS_TEST_DATABASE_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$sql = "SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'furniture-shop-ingress-test:' || :'ingress_token') \gexec"
+$sql | psql @target -U 'ingress_test' -v "ingress_token=$env:INGRESS_TEST_DATABASE_TOKEN"
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось отметить тестовую БД' }
+
+npm.cmd run db:generate
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось сгенерировать Prisma Client' }
+npm.cmd run db:deploy
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось применить миграции' }
+npm.cmd run build
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать Backend' }
+node --test test/auth-login-ingress-support.test.mjs test/auth-login-ingress.integration.test.mjs
+```
+
+`db:deploy` использует `DATABASE_URL`. Интеграционный тест требует явный
+`TEST_DATABASE_URL` и проверяет совпадение обеих строк. До запуска NestJS
+он читает имя и маркер БД из каталога PostgreSQL, без записи в БД. URL
+должен указывать на `127.0.0.1` с явным портом. Из параметров разрешён только
+`schema=public`. Маркер подтверждает БД, которую подготовила тестовая
+инфраструктура. Изоляция кластера и корректность первоначальной проверки
+остаются обязанностью того, кто его создаёт. Для этого прогона используйте
+только выделенную тестовую БД. Фикстуры seed не нужны.
 
 ## Разрешённые origins (`CORS_ORIGINS`)
 
@@ -1031,3 +1102,83 @@ Credentials включены. Значение `*` не поддерживает
 Локально остановите API сочетанием Ctrl+C.
 
 Принудительное завершение процесса не гарантирует выполнение shutdown hooks.
+
+### Каталог на русском, кыргызском и английском
+
+Публичные `GET /products`, `GET /products/:id`, `GET /categories` и
+`GET /categories/:id` принимают необязательный query-параметр `locale` со
+значениями `ru`, `ky` или `en`. По умолчанию используется `ru`. Если перевод
+для выбранного языка пустой, API возвращает русское значение; описание товара
+при отсутствии обеих версий остаётся `null`. Ответ сохраняет прежние поля
+`name` и `description`, но подставляет в них текст выбранной локали. ID и `slug`
+не меняются при переключении языка.
+
+Формы администратора записывают `name` и `description` как русские значения,
+а также `nameKy`, `nameEn`, `descriptionKy` и `descriptionEn`. Для категорий
+доступны `nameKy` и `nameEn`. Миграция
+`20261129120000_add_catalog_translations` добавляет nullable-поля и сохраняет
+старые записи без преобразования: их существующие названия и описания остаются
+русскими fallback-значениями. Для локального обновления примените обычный
+порядок: `npm run db:deploy`, затем `npm run db:generate`; `npm run db:seed`
+обновит демонстрационный каталог с переводами.
+
+## Image uploads (Task-171)
+
+Product image uploads and all three banner upload routes validate actual
+image content. Supported formats are JPEG, PNG, WebP and AVIF.
+
+Images are decoded and re-encoded before storage. Client-provided filenames
+and MIME types do not determine the stored extension. Files use server-generated
+UUID names. Both the multipart file and processed output may be at most
+5 MiB (5,242,880 bytes), including files exactly at that boundary.
+Multipart framing is not included in the file limit.
+Images exceeding 25 million pixels and animated images
+(including APNG) are rejected, rather than silently keeping only one frame.
+APNG is recognized by its PNG animation control chunk, even if the decoder
+reports only the default frame. Invalid content returns
+HTTP 400; oversized uploads return HTTP 413.
+
+Failed persistence rolls back the newly stored file. Banner cleanup only
+removes unreferenced UUID files inside `public/uploads/banners`. References
+using query strings, fragments or encoded filenames are also taken into account.
+Filename comparisons respect Windows case-insensitive filenames.
+Legacy HTTP(S) origins with the same managed path are conservatively treated as
+potential references to that physical file. They can prevent deletion but do
+not become approved origins for new URLs or authorize deletion of external files.
+Reference changes and deletion intent use the same PostgreSQL advisory lock
+across API instances. Cleanup rechecks references and commits a
+`BannerImageDeletion` record before unlinking outside the transaction. Writers
+reject marked filenames even while the file still exists, so a slow unlink or a
+transaction timeout cannot make a successfully saved image disappear. If the
+intent transaction fails, unlink is never started. Deletion records remain in
+the database; generated UUID filenames must not be reused. An interrupted or
+failed unlink may leave an unreferenced file, but cannot create a broken reference.
+Apply the migration before starting updated API instances. All instances sharing
+the upload directory must run the updated reference-writing and cleanup logic.
+Demo images and files outside the managed banner directory are preserved.
+
+New banner image URLs must use `PUBLIC_API_URL` and either
+`/static/demo/<filename>` or `/static/uploads/banners/<filename>` with a supported
+image extension. Credentials, query strings and fragments are not accepted,
+including empty `?` and `#` delimiters. The public origin setting also rejects
+these delimiters, even when no query or fragment value follows them.
+
+Existing banner image URLs remain unchanged when editing other fields.
+Resubmitting the same legacy HTTPS image URL is supported. Replacing an image
+applies the new URL policy. Legacy external HTTPS banner images retain the
+storefront rendering fallback. Scheduling behavior is unchanged.
+
+Before deployment, inspect stored banner URLs in the target database. Keep
+legacy URLs unchanged or replace images through the validated upload endpoint.
+Do not use the demo seed as a production migration. Development seed banners
+under `/static/demo/` remain supported.
+
+Helmet runs before static delivery. Image responses include
+`X-Content-Type-Options: nosniff`, Content-Security-Policy and
+`Cross-Origin-Resource-Policy: cross-origin` so storefronts on other origins
+can display images.
+
+Set the same `PUBLIC_API_URL` in the API and frontend environments. Frontend
+`API_URL_SERVER` can remain an internal API origin; `PUBLIC_API_URL` is the public
+asset origin. Ensure the public origin actually serves `/static/` and is
+reachable from both Next.js and the browser.

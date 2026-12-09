@@ -31,6 +31,18 @@ const initialProducts = [
 
 type ProductFilter = { isActive?: boolean };
 
+const toPublicRow = ({ id, isActive }: { id: string; isActive: boolean }) => ({
+  id,
+  isActive,
+  name: `Product ${id}`,
+  nameKy: null,
+  nameEn: null,
+  description: null,
+  descriptionKy: null,
+  descriptionEn: null,
+  category: { id: 'category-1', name: 'Category', nameKy: null, nameEn: null },
+});
+
 describe('Admin product pagination HTTP API', () => {
   let app: INestApplication;
   let jwt: JwtService;
@@ -64,14 +76,23 @@ describe('Admin product pagination HTTP API', () => {
           take === undefined ? undefined : skip + take,
         );
 
-        return select && !select.wholesalePrice
-          ? page.map(({ id, isActive }) => ({ id, isActive }))
-          : page;
+        return select && !select.wholesalePrice ? page.map(toPublicRow) : page;
       },
     ),
     findUnique: vi.fn(
-      async ({ where }: { where: { id: string } }) =>
-        products.find((item) => item.id === where.id) ?? null,
+      async ({
+        where,
+        select,
+      }: {
+        where: { id: string };
+        select?: { wholesalePrice?: boolean };
+      }) => {
+        const item = products.find((candidate) => candidate.id === where.id);
+
+        if (!item) return null;
+
+        return select && !select.wholesalePrice ? toPublicRow(item) : item;
+      },
     ),
     findFirst: vi.fn(
       async ({
@@ -93,8 +114,7 @@ describe('Admin product pagination HTTP API', () => {
 
         if (!item) return null;
 
-        const { wholesalePrice: _wholesalePrice, ...publicItem } = item;
-        return select && !select.wholesalePrice ? publicItem : item;
+        return select && !select.wholesalePrice ? toPublicRow(item) : item;
       },
     ),
     update: vi.fn(
@@ -313,15 +333,27 @@ describe('Admin product pagination HTTP API', () => {
     const publicPage = await request(app.getHttpServer())
       .get('/products')
       .expect(200);
-    expect(publicPage.body.data).toEqual([
-      { id: 'a', isActive: true },
-      { id: 'c', isActive: true },
-    ]);
+    expect(publicPage.body.data.map((item: { id: string }) => item.id)).toEqual(
+      ['a', 'c'],
+    );
+
+    for (const item of publicPage.body.data) {
+      expect(item).toMatchObject({
+        isActive: true,
+        category: { name: 'Category' },
+      });
+      expect(item).not.toHaveProperty('wholesalePrice');
+      expect(item).not.toHaveProperty('nameKy');
+    }
 
     const publicDetail = await request(app.getHttpServer())
       .get('/products/a')
       .expect(200);
-    expect(publicDetail.body).toEqual({ id: 'a', isActive: true });
+    expect(publicDetail.body).toMatchObject({
+      id: 'a',
+      isActive: true,
+      name: 'Product a',
+    });
     expect(publicDetail.body).not.toHaveProperty('wholesalePrice');
   });
 

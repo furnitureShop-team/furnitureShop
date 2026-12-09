@@ -172,9 +172,11 @@ describe('Auth Cookie Options & Endpoints Path (Task-118 / S-07)', () => {
 
       await controller.logout(mockRequest, mockResponse as Response);
 
-      expect(mockAuthService.logout).toHaveBeenCalledTimes(2);
-      expect(mockAuthService.logout).toHaveBeenCalledWith('legacy-root-token');
-      expect(mockAuthService.logout).toHaveBeenCalledWith('new-auth-token');
+      expect(mockAuthService.logout).toHaveBeenCalledTimes(1);
+      expect(mockAuthService.logout).toHaveBeenCalledWith([
+        'legacy-root-token',
+        'new-auth-token',
+      ]);
 
       expect(mockResponse.clearCookie).toHaveBeenCalledWith(
         REFRESH_COOKIE,

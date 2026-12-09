@@ -12,7 +12,6 @@ import {
   BadRequestException,
   UploadedFile,
   UseInterceptors,
-  InternalServerErrorException,
   type CallHandler,
   type ExecutionContext,
   type NestInterceptor,
@@ -25,31 +24,26 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
-import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
-
-interface UploadedImageFile {
-  originalname: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
+import {
+  withStoredImage,
+  type UploadedImageFile,
+} from '../common/utils/uploaded-image.js';
 
 class BannerBodyInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler) {
     const request = context
       .switchToHttp()
       .getRequest<Request<unknown, unknown, Record<string, unknown>>>();
+
     const isCreate = request.method === 'POST';
     const isMultipart = request.is('multipart/form-data');
     const isMultipartPatch = request.method === 'PATCH' && isMultipart;
 
     for (const field of ['alt', 'link'] as const) {
       const value = request.body?.[field];
+
       if (
         (isCreate && typeof value === 'string' && value.trim() === '') ||
         (isMultipartPatch && value === 'null')
@@ -114,46 +108,9 @@ export class BannersController {
       );
     }
 
-    const allowedTypes: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/avif': '.avif',
-    };
-
-    const extension = allowedTypes[file.mimetype];
-
-    if (!extension) {
-      throw new BadRequestException(
-        'Only JPEG, PNG, WebP and AVIF images are allowed',
-      );
-    }
-
-    const baseUrl = this.getPublicApiUrl();
-
-    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
-
-    await mkdir(uploadsDirectory, {
-      recursive: true,
-    });
-
-    const filename = `${randomUUID()}${extension}`;
-    const filePath = join(uploadsDirectory, filename);
-
-    await writeFile(filePath, file.buffer);
-    const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
-
-    try {
-      return await this.bannersService.create(dto, imageUrl);
-    } catch (error) {
-      try {
-        await unlink(filePath);
-      } catch {
-        // ignore
-      }
-
-      throw error;
-    }
+    return withStoredImage('banners', file, (imageUrl) =>
+      this.bannersService.create(dto, imageUrl),
+    );
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -174,49 +131,9 @@ export class BannersController {
       throw new BadRequestException('Image file is required');
     }
 
-    const allowedTypes: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/avif': '.avif',
-    };
-
-    const extension = allowedTypes[file.mimetype];
-
-    if (!extension) {
-      throw new BadRequestException(
-        'Only JPEG, PNG, WebP and AVIF images are allowed',
-      );
-    }
-
-    const baseUrl = this.getPublicApiUrl();
-
-    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
-
-    await mkdir(uploadsDirectory, {
-      recursive: true,
-    });
-
-    const filename = `${randomUUID()}${extension}`;
-    const filePath = join(uploadsDirectory, filename);
-
-    await writeFile(filePath, file.buffer);
-
-    const url = `${baseUrl}/static/uploads/banners/${filename}`;
-
-    try {
-      return await this.bannersService.updateImage(
-        id,
-        url,
-        this.getPublicApiUrl(),
-      );
-    } catch (error) {
-      try {
-        await unlink(filePath);
-      } catch {}
-
-      throw error;
-    }
+    return withStoredImage('banners', file, (imageUrl) =>
+      this.bannersService.updateImage(id, imageUrl, this.getPublicApiUrl()),
+    );
   }
 
   @Patch(':id')
@@ -247,43 +164,9 @@ export class BannersController {
       );
     }
 
-    const allowedTypes: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/avif': '.avif',
-    };
-
-    const extension = allowedTypes[file.mimetype];
-
-    if (!extension) {
-      throw new BadRequestException(
-        'Only JPEG, PNG, WebP and AVIF images are allowed',
-      );
-    }
-
-    const baseUrl = this.getPublicApiUrl();
-
-    const uploadsDirectory = resolvePublicAssetPath('uploads', 'banners');
-
-    await mkdir(uploadsDirectory, {
-      recursive: true,
-    });
-
-    const filename = `${randomUUID()}${extension}`;
-    const filePath = join(uploadsDirectory, filename);
-
-    await writeFile(filePath, file.buffer);
-
-    const imageUrl = `${baseUrl}/static/uploads/banners/${filename}`;
-
-    try {
-      return await this.bannersService.update(id, dto, imageUrl, requestOrigin);
-    } catch (error) {
-      await unlink(filePath).catch(() => {});
-
-      throw error;
-    }
+    return withStoredImage('banners', file, (imageUrl) =>
+      this.bannersService.update(id, dto, imageUrl, requestOrigin),
+    );
   }
 
   @Delete(':id')

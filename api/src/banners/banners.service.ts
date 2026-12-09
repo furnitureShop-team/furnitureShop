@@ -3,7 +3,13 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { CreateBannerDto } from './dto/create-banner.dto.js';
 import { UpdateBannerDto } from './dto/update-banner.dto.js';
-import { deleteStoredBannerImage } from './banner-image-storage.js';
+import {
+  deleteStoredBannerImage,
+  getManagedBannerFileKey,
+  getBannerImageReferenceKey,
+  assertStoredBannerImageExists,
+} from './banner-image-storage.js';
+import { assertApprovedBannerImageUrl } from './banner-image-policy.js';
 import { Prisma } from '@prisma/client';
 
 function isBannerPeriodConstraintError(error: unknown): boolean {
@@ -84,8 +90,8 @@ export class BannersService {
     });
   }
 
-  async findOne(id: string) {
-    const banner = await this.prisma.banner.findUnique({
+  async findOne(id: string, db: Prisma.TransactionClient = this.prisma) {
+    const banner = await db.banner.findUnique({
       where: { id },
     });
 
@@ -103,22 +109,27 @@ export class BannersService {
       throw new BadRequestException('Banner image is required');
     }
 
+    assertApprovedBannerImageUrl(image);
+
     const startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
     const endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
 
     this.validateSchedule(startsAt, endsAt);
 
-    return this.prisma.banner.create({
-      data: {
-        title: dto.title,
-        image,
-        alt: dto.alt,
-        link: dto.link,
-        isActive: dto.isActive,
-        sortOrder: dto.sortOrder,
-        startsAt,
-        endsAt,
-      },
+    return this.withImageLock(async (db) => {
+      await this.assertImageAvailable(db, image);
+      return db.banner.create({
+        data: {
+          title: dto.title,
+          image,
+          alt: dto.alt,
+          link: dto.link,
+          isActive: dto.isActive,
+          sortOrder: dto.sortOrder,
+          startsAt,
+          endsAt,
+        },
+      });
     });
   }
 
@@ -133,113 +144,198 @@ export class BannersService {
         'Provide either an image URL or an image file, not both',
       );
     }
-    const banner = await this.findOne(id);
+    const { updatedBanner, oldImage } = await this.withImageLock(async (db) => {
+      const banner = await this.findOne(id, db);
 
-    if (dto.image === null) {
-      throw new BadRequestException('Banner image URL cannot be null');
-    }
+      if (dto.image === null) {
+        throw new BadRequestException('Banner image URL cannot be null');
+      }
 
-    const startsAt =
-      dto.startsAt === undefined
-        ? banner.startsAt
-        : dto.startsAt
-          ? new Date(dto.startsAt)
-          : null;
+      const newImage = uploadedImageUrl ?? dto.image;
 
-    const endsAt =
-      dto.endsAt === undefined
-        ? banner.endsAt
-        : dto.endsAt
-          ? new Date(dto.endsAt)
-          : null;
+      if (newImage !== undefined && newImage !== banner.image) {
+        assertApprovedBannerImageUrl(newImage);
+        await this.assertImageAvailable(db, newImage);
+      }
 
-    this.validateSchedule(startsAt, endsAt);
+      const startsAt =
+        dto.startsAt === undefined
+          ? banner.startsAt
+          : dto.startsAt
+            ? new Date(dto.startsAt)
+            : null;
 
-    const updatedBanner = await this.prisma.banner
-      .update({
-        where: { id },
-        data: {
-          title: dto.title,
-          image: uploadedImageUrl ?? dto.image,
-          alt: dto.alt,
-          link: dto.link,
-          isActive: dto.isActive,
-          sortOrder: dto.sortOrder,
-          startsAt:
-            dto.startsAt === undefined
-              ? undefined
-              : dto.startsAt
-                ? new Date(dto.startsAt)
-                : null,
-          endsAt:
-            dto.endsAt === undefined
-              ? undefined
-              : dto.endsAt
-                ? new Date(dto.endsAt)
-                : null,
-        },
-      })
-      .catch((error: unknown) => {
-        if (isBannerPeriodConstraintError(error)) {
-          throw new BadRequestException('endsAt must be later than startsAt');
-        }
+      const endsAt =
+        dto.endsAt === undefined
+          ? banner.endsAt
+          : dto.endsAt
+            ? new Date(dto.endsAt)
+            : null;
 
-        throw error;
-      });
-    const newImage = uploadedImageUrl ?? dto.image;
+      this.validateSchedule(startsAt, endsAt);
 
-    if (newImage !== undefined && newImage !== banner.image) {
-      await this.removeUnusedImage(banner.image, requestOrigin);
-    }
+      const updatedBanner = await db.banner
+        .update({
+          where: { id },
+          data: {
+            title: dto.title,
+            image: uploadedImageUrl ?? dto.image,
+            alt: dto.alt,
+            link: dto.link,
+            isActive: dto.isActive,
+            sortOrder: dto.sortOrder,
+            startsAt:
+              dto.startsAt === undefined
+                ? undefined
+                : dto.startsAt
+                  ? new Date(dto.startsAt)
+                  : null,
+            endsAt:
+              dto.endsAt === undefined
+                ? undefined
+                : dto.endsAt
+                  ? new Date(dto.endsAt)
+                  : null,
+          },
+        })
+        .catch((error: unknown) => {
+          if (isBannerPeriodConstraintError(error)) {
+            throw new BadRequestException('endsAt must be later than startsAt');
+          }
+
+          throw error;
+        });
+      return {
+        updatedBanner,
+        oldImage:
+          newImage !== undefined && newImage !== banner.image
+            ? banner.image
+            : undefined,
+      };
+    });
+
+    await this.removeUnusedImage(oldImage, requestOrigin);
 
     return updatedBanner;
   }
 
   async updateImage(id: string, image: string, requestOrigin?: string) {
-    const banner = await this.findOne(id);
+    const { updatedBanner, oldImage } = await this.withImageLock(async (db) => {
+      const banner = await this.findOne(id, db);
 
-    const updatedBanner = await this.prisma.banner.update({
-      where: { id },
-      data: {
-        image,
-      },
+      if (image !== banner.image) {
+        assertApprovedBannerImageUrl(image);
+        await this.assertImageAvailable(db, image);
+      }
+
+      const updatedBanner = await db.banner.update({
+        where: { id },
+        data: {
+          image,
+        },
+      });
+
+      return {
+        updatedBanner,
+        oldImage: banner.image !== image ? banner.image : undefined,
+      };
     });
 
-    if (banner.image !== image) {
-      await this.removeUnusedImage(banner.image, requestOrigin);
-    }
+    await this.removeUnusedImage(oldImage, requestOrigin);
 
     return updatedBanner;
   }
 
   async remove(id: string, requestOrigin?: string) {
-    const banner = await this.findOne(id);
+    const oldImage = await this.withImageLock(async (db) => {
+      const banner = await this.findOne(id, db);
 
-    await this.prisma.banner.delete({
-      where: { id },
+      await db.banner.delete({
+        where: { id },
+      });
+
+      return banner.image;
     });
 
-    await this.removeUnusedImage(banner.image, requestOrigin);
+    await this.removeUnusedImage(oldImage, requestOrigin);
+  }
+
+  private withImageLock<T>(
+    work: (db: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(
+      async (db) => {
+        // All API instances serialize reference writes and deletion intent.
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(171, 1)`;
+        return work(db);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  private async assertImageAvailable(
+    db: Prisma.TransactionClient,
+    image: string,
+  ) {
+    const fileKey = getManagedBannerFileKey(image);
+    if (fileKey) {
+      const deletion = await db.bannerImageDeletion.findUnique({
+        where: { fileKey },
+      });
+      if (deletion) {
+        throw new BadRequestException(
+          'Banner image is being removed; upload it again',
+        );
+      }
+    }
+    await assertStoredBannerImageExists(image);
   }
 
   private async removeUnusedImage(
     oldImage: string | null | undefined,
-    trustedOrigin?: string,
+    requestOrigin?: string,
   ): Promise<void> {
     if (!oldImage) {
       return;
     }
 
     try {
-      const references = await this.prisma.banner.count({
-        where: {
-          image: oldImage,
-        },
+      // Commit an irreversible deletion intent while holding the same lock as
+      // writers. No filesystem work may start before that commit succeeds.
+      const shouldDelete = await this.withImageLock(async (db) => {
+        const references = await db.banner.count({
+          where: {
+            image: oldImage,
+          },
+        });
+
+        if (references !== 0) return;
+
+        const filename = getManagedBannerFileKey(oldImage);
+
+        if (!filename) return;
+
+        const remainingImages = await db.banner.findMany({
+          select: { image: true },
+        });
+
+        const isShared = remainingImages.some(
+          (banner) => getBannerImageReferenceKey(banner.image) === filename,
+        );
+
+        if (isShared) return false;
+
+        await db.bannerImageDeletion.upsert({
+          where: { fileKey: filename },
+          create: { fileKey: filename },
+          update: {},
+        });
+        return true;
       });
 
-      if (references === 0) {
-        await deleteStoredBannerImage(oldImage, trustedOrigin);
-      }
+      // A slow unlink can outlive any transaction timeout. The committed marker
+      // prevents all API instances from saving this filename while it runs.
+      if (shouldDelete) await deleteStoredBannerImage(oldImage, requestOrigin);
     } catch (error) {
       this.logger.warn(
         `Failed to clean up banner image: ${
