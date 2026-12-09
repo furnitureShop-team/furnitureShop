@@ -18,6 +18,7 @@ export default defineConfig({
       'test/custom-select.test.tsx',
       'test/storefront-banner.test.tsx',
       'test/product-image-compatibility.test.tsx',
+      'test/product-stock-button.test.tsx',
       'test/warehouse-dashboard.test.tsx',
       'test/warehouse-api.vitest.ts',
       'test/storefront-landmarks.test.tsx',
