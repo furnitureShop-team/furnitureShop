@@ -12,6 +12,7 @@ export default defineConfig({
     include: [
       'test/admin-banners.test.tsx',
       'test/admin-header-locale.test.tsx',
+      'test/admin-orders-status.test.tsx',
       'test/admin-icon-action.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/admin-user-create.test.tsx',

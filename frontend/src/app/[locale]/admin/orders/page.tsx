@@ -16,6 +16,7 @@ import type {
   OrderStatus,
 } from '@/types/order';
 import { formatCurrency, formatDateTime } from '@/lib/format';
+import { CustomSelect } from '@/components/CustomSelect';
 
 const PAGE_SIZES = [10, 25, 50, 100];
 
@@ -193,22 +194,23 @@ function AdminOrdersListContent() {
 
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           {t('status')}
-          <select
+          <CustomSelect
             value={status ?? ''}
-            onChange={(event) =>
+            ariaLabel={t('status')}
+            options={[
+              { value: '', label: t('allStatuses') },
+              { value: 'NEW', label: t('statuses.NEW') },
+              { value: 'PROCESSING', label: t('statuses.PROCESSING') },
+              { value: 'DELIVERED', label: t('statuses.DELIVERED') },
+              { value: 'CANCELED', label: t('statuses.CANCELED') },
+            ]}
+            onChange={(value) =>
               navigate({
-                status: (event.target.value || undefined) as
-                  OrderStatus | undefined,
+                status: (value || undefined) as OrderStatus | undefined,
               })
             }
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
-          >
-            <option value="">{t('allStatuses')}</option>
-            <option value="NEW">{t('statuses.NEW')}</option>
-            <option value="PROCESSING">{t('statuses.PROCESSING')}</option>
-            <option value="DELIVERED">{t('statuses.DELIVERED')}</option>
-            <option value="CANCELED">{t('statuses.CANCELED')}</option>
-          </select>
+            buttonClassName="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          />
         </label>
 
         <label className="flex flex-col gap-1 text-sm text-gray-700">
@@ -241,19 +243,16 @@ function AdminOrdersListContent() {
 
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           {t('pageSize')}
-          <select
-            value={limit}
-            onChange={(event) =>
-              navigate({ limit: Number(event.target.value) })
-            }
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
-          >
-            {pageSizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+          <CustomSelect
+            value={String(limit)}
+            ariaLabel={t('pageSize')}
+            options={pageSizes.map((size) => ({
+              value: String(size),
+              label: String(size),
+            }))}
+            onChange={(value) => navigate({ limit: Number(value) })}
+            buttonClassName="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          />
         </label>
       </div>
 
@@ -357,27 +356,30 @@ function AdminOrdersListContent() {
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-4">
-                        <select
+                        <CustomSelect
                           value={order.status}
+                          ariaLabel={`${t('status')} ${order.id.slice(0, 8)}`}
                           disabled={updatingId === order.id || !hasTransitions}
-                          onChange={(event) =>
+                          options={[
+                            {
+                              value: order.status,
+                              label: t(`statuses.${order.status}`),
+                            },
+                            ...(order.availableTransitions ?? []).map(
+                              (nextStatus) => ({
+                                value: nextStatus,
+                                label: `→ ${t(`statuses.${nextStatus}`)}`,
+                              }),
+                            ),
+                          ]}
+                          onChange={(value) =>
                             void handleStatusChange(
                               order.id,
-                              event.target.value as OrderStatus,
+                              value as OrderStatus,
                             )
                           }
-                          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition focus:border-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          <option value={order.status}>
-                            {t(`statuses.${order.status}`)}
-                          </option>
-
-                          {order.availableTransitions?.map((nextStatus) => (
-                            <option key={nextStatus} value={nextStatus}>
-                              → {t(`statuses.${nextStatus}`)}
-                            </option>
-                          ))}
-                        </select>
+                          buttonClassName="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+                        />
                       </td>
                     </tr>
                   );

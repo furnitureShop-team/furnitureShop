@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { getAdminCategoryParentOptions } from '@/lib/adminCategoryParents';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 import { getAdminCategoryMutationErrorMessage } from '@/lib/adminCategoryMutationError';
+import { CustomSelect } from '@/components/CustomSelect';
 
 interface CategoryRowProps {
   category: AdminCategory;
@@ -361,19 +362,17 @@ export default function AdminCategoriesPage() {
               {t('segment')}
             </label>
 
-            <select
+            <CustomSelect
               id="category-segment"
-              name="segment"
               value={segment}
-              onChange={(event) =>
-                setSegment(event.target.value as CategorySegment)
-              }
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
-            >
-              <option value="COMMON">{t('segments.COMMON')}</option>
-              <option value="HOME">{t('segments.HOME')}</option>
-              <option value="OFFICE">{t('segments.OFFICE')}</option>
-            </select>
+              options={[
+                { value: 'COMMON', label: t('segments.COMMON') },
+                { value: 'HOME', label: t('segments.HOME') },
+                { value: 'OFFICE', label: t('segments.OFFICE') },
+              ]}
+              onChange={(value) => setSegment(value as CategorySegment)}
+              buttonClassName="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
           </div>
 
           <div>
@@ -384,21 +383,19 @@ export default function AdminCategoriesPage() {
               {t('parent')}
             </label>
 
-            <select
+            <CustomSelect
               id="category-parent"
-              name="parentId"
               value={parentId}
-              onChange={(event) => setParentId(event.target.value)}
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
-            >
-              <option value="">{t('noParent')}</option>
-
-              {parentOptions.map(({ category, level }) => (
-                <option key={category.id} value={category.id}>
-                  {`${'— '.repeat(level)}${category.name}`}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('noParent') },
+                ...parentOptions.map(({ category, level }) => ({
+                  value: category.id,
+                  label: `${'— '.repeat(level)}${category.name}`,
+                })),
+              ]}
+              onChange={setParentId}
+              buttonClassName="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
           </div>
         </div>
 
