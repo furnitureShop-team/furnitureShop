@@ -178,17 +178,22 @@ describe('OrdersService warehouse inventory integration', () => {
       slug: 'inactive-table',
       isActive: false,
     };
+    let productsReturnedByMock: (typeof activeProduct)[] = [];
+
     tx.product.findMany.mockImplementation(
       async ({
         where,
       }: {
         where: { id: { in: string[] }; isActive?: boolean };
-      }) =>
-        [activeProduct, inactiveProduct].filter(
+      }) => {
+        productsReturnedByMock = [activeProduct, inactiveProduct].filter(
           (product) =>
             where.id.in.includes(product.id) &&
             (where.isActive !== true || product.isActive),
-        ),
+        );
+
+        return productsReturnedByMock;
+      },
     );
 
     const createOrder = service.create({
@@ -213,6 +218,7 @@ describe('OrdersService warehouse inventory integration', () => {
     expect(tx.order.create).not.toHaveBeenCalled();
     expect(tx.product.updateMany).not.toHaveBeenCalled();
     expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+    expect(productsReturnedByMock).toEqual([activeProduct]);
   });
 
   it('rejects a soft-deleted product (isActive=false) before any writes', async () => {
@@ -475,7 +481,7 @@ describe('OrdersService warehouse inventory integration', () => {
     expect(createUnits).toHaveBeenCalledOnce();
     const [{ data: units }] = createUnits.mock.calls[0];
     expect(units).toHaveLength(2);
-    expect(new Set(units.map(({ barcode }) => barcode)).size).toBe(2);
+    expect(new Set(units.map(({ id }) => id)).size).toBe(2);
 
     expect(tx.stockMovement.createMany).toHaveBeenCalledExactlyOnceWith({
       data: units.map(({ id }) =>
