@@ -26,7 +26,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
       state.items.find((item) => item.productId === product.id)?.quantity ?? 0,
   );
 
-  const stockReached = cartQuantity >= product.stock;
+  const remaining = Math.max(0, product.stock - cartQuantity);
 
   const [isAdding, setIsAdding] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -94,11 +94,11 @@ export const ProductCard = ({ product }: ProductCardProps) => {
 
         <p
           className={`mt-2 text-xs font-medium ${
-            product.stock > 0 ? 'text-green-700' : 'text-red-600'
+            remaining > 0 ? 'text-green-700' : 'text-red-600'
           }`}
         >
-          {product.stock > 0
-            ? td('inStock', { count: product.stock })
+          {remaining > 0
+            ? td('inStock', { count: remaining })
             : t('outOfStock')}
         </p>
       </div>
@@ -118,7 +118,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
 
         <button
           onClick={handleAddToCart}
-          disabled={product.stock <= 0 || stockReached || isAdding}
+          disabled={remaining === 0 || isAdding}
           className={`ml-auto min-w-0 max-w-full whitespace-normal break-words rounded-xl px-3 py-2.5 text-center text-xs font-medium shadow-md transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 ${
             hasError
               ? 'bg-red-500 text-white hover:bg-red-600'
@@ -129,7 +129,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             ? '...'
             : hasError
               ? tc('addToCartError')
-              : product.stock <= 0 || stockReached
+              : remaining === 0
                 ? t('outOfStock')
                 : t('addToCart')}
         </button>
