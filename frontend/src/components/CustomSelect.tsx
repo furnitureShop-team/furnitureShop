@@ -164,7 +164,10 @@ export function CustomSelect({
   const selectOption = (option: CustomSelectOption) => {
     if (option.disabled) return;
 
-    onChange(option.value);
+    if (option.value !== value) {
+      onChange(option.value);
+    }
+
     setFocusedIndex(options.findIndex((item) => item.value === option.value));
     setIsOpen(false);
     triggerRef.current?.focus();

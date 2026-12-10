@@ -2,6 +2,7 @@ import { cleanup, render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CustomSelect } from '@/components/CustomSelect';
+import { useState } from 'react';
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -10,22 +11,33 @@ afterEach(cleanup);
 
 function setup() {
   const onChange = vi.fn();
-  render(
-    <>
-      <button>Before</button>
-      <CustomSelect
-        ariaLabel="Role"
-        value="user"
-        options={[
-          { value: 'user', label: 'Customer' },
-          { value: 'manager', label: 'Manager' },
-          { value: 'warehouse', label: 'Warehouse' },
-        ]}
-        onChange={onChange}
-      />
-      <button>After</button>
-    </>,
-  );
+
+  function ControlledSelect() {
+    const [value, setValue] = useState('user');
+
+    return (
+      <>
+        <button>Before</button>
+        <CustomSelect
+          ariaLabel="Role"
+          value={value}
+          options={[
+            { value: 'user', label: 'Customer' },
+            { value: 'manager', label: 'Manager' },
+            { value: 'warehouse', label: 'Warehouse' },
+          ]}
+          onChange={(nextValue) => {
+            onChange(nextValue);
+            setValue(nextValue);
+          }}
+        />
+        <button>After</button>
+      </>
+    );
+  }
+
+  render(<ControlledSelect />);
+
   return {
     user: userEvent.setup(),
     trigger: screen.getByRole('combobox'),
