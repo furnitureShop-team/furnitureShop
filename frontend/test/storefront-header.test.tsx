@@ -202,7 +202,9 @@ it('does not render a persisted count before cart hydration', () => {
 it('changes locale without losing filters and closes the menu', async () => {
   const { menu, user } = setup();
   await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-  await user.selectOptions(within(menu).getByRole('combobox'), 'ky');
+  const languageSelect = within(menu).getByRole('combobox');
+  await user.click(languageSelect);
+  await user.click(screen.getByRole('option', { name: 'KY' }));
   expect(state.replace).toHaveBeenCalledExactlyOnceWith(
     '/catalog?new=true&page=2',
     { locale: 'ky' },
