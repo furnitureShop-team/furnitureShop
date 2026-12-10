@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Length,
   Max,
   Min,
   ValidateIf,
@@ -17,6 +18,18 @@ function normalizeBooleanQuery({ value }: TransformFnParams): unknown {
 }
 
 export class FindProductsDto extends LocaleQueryDto {
+  @Transform(
+    ({ value }: TransformFnParams) =>
+      typeof value === 'string' ? value.trim() : value,
+    { toClassOnly: true },
+  )
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString({ message: 'search must be a string' })
+  @Length(2, 100, {
+    message: 'search must contain between 2 and 100 characters',
+  })
+  search?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'page must be an integer' })
