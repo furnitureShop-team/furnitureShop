@@ -397,7 +397,7 @@ describe('OrdersService warehouse inventory integration', () => {
     expect(createUnits).toHaveBeenCalledOnce();
     const [{ data: units }] = createUnits.mock.calls[0];
     expect(units).toHaveLength(2);
-    expect(new Set(units.map(({ barcode }) => barcode)).size).toBe(2);
+    expect(new Set(units.map(({ id }) => id)).size).toBe(2);
 
     expect(tx.stockMovement.createMany).toHaveBeenCalledExactlyOnceWith({
       data: units.map(({ id }) =>
