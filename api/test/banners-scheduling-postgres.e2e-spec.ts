@@ -23,7 +23,7 @@ describe('Banner scheduling in PostgreSQL', () => {
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const guard = { canActivate: () => true };
     const moduleFixture = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot(), BannersModule],
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue(guard)

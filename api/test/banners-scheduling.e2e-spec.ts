@@ -120,7 +120,7 @@ describe('Banner scheduling HTTP API', () => {
 
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const moduleFixture = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot(), BannersModule],
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
     })
       .overrideProvider(PrismaService)
       .useValue(prisma)

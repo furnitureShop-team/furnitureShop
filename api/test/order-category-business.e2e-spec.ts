@@ -47,7 +47,7 @@ describe('Order and category business rules in PostgreSQL', () => {
         OrdersModule,
         CategoriesModule,
         ProductsModule,
-        ConfigModule.forRoot(),
+        ConfigModule.forRoot({ isGlobal: true }),
         BannersModule,
       ],
     })

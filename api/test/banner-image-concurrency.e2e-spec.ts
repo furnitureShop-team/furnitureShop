@@ -67,7 +67,7 @@ describe('banner image references in PostgreSQL', () => {
   beforeAll(async () => {
     vi.stubEnv('PUBLIC_API_URL', origin);
     const module = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot(), BannersModule],
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
