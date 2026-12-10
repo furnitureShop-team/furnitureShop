@@ -7,6 +7,7 @@ import {
   Length,
   Max,
   Min,
+  NotContains,
   ValidateIf,
 } from 'class-validator';
 import { LocaleQueryDto } from '../../common/dto/locale-query.dto.js';
@@ -25,6 +26,7 @@ export class FindProductsDto extends LocaleQueryDto {
   )
   @ValidateIf((_, value) => value !== undefined)
   @IsString({ message: 'search must be a string' })
+  @NotContains('\u0000', { message: 'search must not contain a NUL character' })
   @Length(2, 100, {
     message: 'search must contain between 2 and 100 characters',
   })

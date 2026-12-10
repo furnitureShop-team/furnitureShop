@@ -1188,7 +1188,9 @@ reachable from both Next.js and the browser.
 `GET /products` accepts an optional `search` query parameter.
 Search is trimmed before validation and must contain between 2 and 100
 characters inclusive. Empty, whitespace-only, too short, too long and
-non-string values return HTTP 400. Repeated search parameters are rejected.
+non-string values return HTTP 400. Search values containing the NUL character
+(`U+0000`, URL-encoded as `%00`) also return HTTP 400 before querying PostgreSQL.
+Repeated search parameters are rejected.
 
 Matching is case-insensitive and checks substrings in the Russian, Kyrgyz and
 English product names and the product slug. Percent signs, underscores and

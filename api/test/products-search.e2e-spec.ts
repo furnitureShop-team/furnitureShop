@@ -314,6 +314,26 @@ describe('Public product search in PostgreSQL', () => {
     },
   );
 
+  it.each(['%00sofa', 'so%00fa', 'sofa%00'])(
+    'returns 400 for a NUL byte in search: %s',
+    async (search) => {
+      const response = await request(app.getHttpServer())
+        .get(`/products?search=${search}`)
+        .expect(400);
+
+      expect(response.body.statusCode).toBe(400);
+      expect(response.body.message).toContain(
+        'search must not contain a NUL character',
+      );
+    },
+  );
+
+  it('accepts literal percent-encoded text without decoding it twice', async () => {
+    await request(app.getHttpServer())
+      .get('/products?search=so%2500fa')
+      .expect(200);
+  });
+
   it('rejects repeated search parameters', async () => {
     await request(app.getHttpServer())
       .get('/products?search=chair&search=table')

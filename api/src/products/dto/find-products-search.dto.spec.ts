@@ -34,6 +34,19 @@ describe('FindProductsDto search', () => {
     ).toHaveLength(100);
   });
 
+  it.each([
+    { position: 'start', search: '\u0000sofa' },
+    { position: 'middle', search: 'so\u0000fa' },
+    { position: 'end', search: 'sofa\u0000' },
+  ])('rejects a NUL character at the $position', async ({ search }) => {
+    await expect(validate({ search })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('accepts literal escape text without an actual NUL character', async () => {
+    const search = String.raw`so\u0000fa`;
+    expect((await validate({ search })).search).toBe(search);
+  });
+
   it.each(
     [
       '',
