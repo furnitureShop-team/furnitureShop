@@ -305,6 +305,14 @@ html[data-storefront-theme='dark']
   color: #f0b429;
 }
 
+.storefront .storefront-pagination-link {
+  transition: background-color 150ms ease;
+}
+
+.storefront .storefront-pagination-link:hover {
+  background-color: var(--sf-surface-soft);
+}
+
 .storefront .storefront-select-trigger {
   background-color: var(--sf-surface);
   border-color: var(--sf-border-strong);

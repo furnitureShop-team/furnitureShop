@@ -144,7 +144,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           {currentPage > 1 && (
             <Link
               href={buildPageHref(currentPage - 1)}
-              className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+              className="storefront-pagination-link rounded-lg border px-3 py-2"
             >
               {t('previousPage')}
             </Link>
@@ -163,7 +163,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <Link
                 key={pageNumber}
                 href={buildPageHref(pageNumber)}
-                className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+                className="storefront-pagination-link rounded-lg border px-3 py-2"
               >
                 {pageNumber}
               </Link>
@@ -173,7 +173,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           {currentPage < totalPages && (
             <Link
               href={buildPageHref(currentPage + 1)}
-              className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+              className="storefront-pagination-link rounded-lg border px-3 py-2"
             >
               {t('nextPage')}
             </Link>
