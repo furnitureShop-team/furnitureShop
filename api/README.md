@@ -1182,3 +1182,38 @@ Set the same `PUBLIC_API_URL` in the API and frontend environments. Frontend
 `API_URL_SERVER` can remain an internal API origin; `PUBLIC_API_URL` is the public
 asset origin. Ensure the public origin actually serves `/static/` and is
 reachable from both Next.js and the browser.
+
+### Public product search — Task-209
+
+`GET /products` accepts an optional `search` query parameter.
+Search is trimmed before validation and must contain between 2 and 100
+characters inclusive. Empty, whitespace-only, too short, too long and
+non-string values return HTTP 400. Repeated search parameters are rejected.
+
+Matching is case-insensitive and checks substrings in the Russian, Kyrgyz and
+English product names and the product slug. Percent signs, underscores and
+backslashes are treated as literal characters. Descriptions are not searched.
+
+Search is combined with `categoryId`/`categorySlug`, `sale`/`new`/`hit`, and
+pagination. Existing category precedence (`categorySlug` before `categoryId`)
+and parent/child category behavior are preserved. Inactive products are
+excluded from both results and the matching count.
+
+The `locale` parameter controls response localization, while searching checks
+all supported product names. Existing Russian fallback behavior is preserved.
+The response remains `{ data, total, page, limit, totalPages }`, with the existing
+ordering by `createdAt` descending and `id` ascending. Omitting `search` preserves
+the existing listing behavior and public field selection.
+
+Example: `GET /products?search=sofa&locale=en&page=1&limit=25`.
+URL-encode special characters in search values; for example, `%_` becomes `%25_`.
+No schema migration or new dependency is required. The storefront search UI is
+handled separately in Task-210.
+
+Coverage: `src/products/dto/find-products-search.dto.spec.ts` validates input,
+`src/products/products.search.spec.ts` checks query composition, and
+`test/products-search.e2e-spec.ts` exercises the public HTTP endpoint against
+PostgreSQL, including literal wildcard characters, filters and pagination.
+Run e2e tests only against a separate database configured by `TEST_DATABASE_URL`,
+with existing migrations applied first. Fixtures use unique IDs and clean up
+only their own products and categories.
