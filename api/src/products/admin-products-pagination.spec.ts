@@ -20,6 +20,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { adminProductSelect } from './admin-product.select.js';
 import { ProductsController } from './products.controller.js';
 import { ProductsService } from './products.service.js';
+import { ConfigService } from '@nestjs/config';
 
 const adminList = '/products/admin/list';
 const initialProducts = [
@@ -180,6 +181,12 @@ describe('Admin product pagination HTTP API', () => {
         JwtAuthGuard,
         RolesGuard,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: ConfigService,
+          useValue: {
+            getOrThrow: vi.fn().mockReturnValue('http://localhost:3001'),
+          },
+        },
       ],
     }).compile();
 
