@@ -12,7 +12,7 @@ import { ThrottlerGuard, ThrottlerModule, Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { parseTrustProxy } from '../../main.js';
+import { parseTrustProxy } from './trust-proxy.js';
 
 @Controller('test-ip')
 class TestIpController {

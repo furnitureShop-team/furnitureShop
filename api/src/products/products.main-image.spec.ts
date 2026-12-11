@@ -17,8 +17,11 @@ describe('ProductsService main image updates', () => {
 
   beforeEach(() => {
     prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 'product-1' }]),
       productImage: {
         findFirst: vi.fn(),
+        findMany: vi.fn(),
+        create: vi.fn(),
         update: vi.fn(),
       },
     };
@@ -29,6 +32,46 @@ describe('ProductsService main image updates', () => {
     );
 
     service = new ProductsService(prisma as PrismaService);
+  });
+
+  it('makes the first image main when the product has only a video', async () => {
+    const video = {
+      id: 'video-1',
+      productId: 'product-1',
+      type: 'VIDEO',
+      isMain: false,
+      sortOrder: 0,
+    };
+
+    const newImage = {
+      id: 'image-1',
+      productId: 'product-1',
+      type: 'IMAGE',
+      isMain: true,
+      sortOrder: 1,
+    };
+
+    prisma.productImage.findMany.mockResolvedValue([video]);
+    prisma.productImage.create.mockResolvedValue(newImage);
+
+    const result = await service.addImage(
+      'product-1',
+      'https://example.com/image.jpg',
+    );
+
+    expect(prisma.productImage.create).toHaveBeenCalledWith({
+      data: {
+        productId: 'product-1',
+        url: 'https://example.com/image.jpg',
+        isMain: true,
+        sortOrder: 1,
+        type: 'IMAGE',
+      },
+    });
+
+    expect(result).toEqual(newImage);
+    expect(video.isMain).toBe(false);
+    expect(prisma.productImage.update).not.toHaveBeenCalled();
   });
 
   it('assigns another image as main when the current main image is unset', async () => {

@@ -60,7 +60,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: api/package-lock.json
+          cache-dependency-path: |
+            api/package-lock.json
+            frontend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -101,6 +103,26 @@ jobs:
             exit 1
           fi
           exit "$code"
+
+      - name: Install frontend dependencies for ingress testing
+        working-directory: frontend
+        run: npm ci
+
+      - name: Test login rate limits through Next.js ingress
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          INGRESS_TEST_DATABASE_NAME: furniture_shop_ci
+        run: |
+          INGRESS_TEST_DATABASE_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+          export INGRESS_TEST_DATABASE_TOKEN
+          echo "::add-mask::$INGRESS_TEST_DATABASE_TOKEN"
+          docker exec -i "$POSTGRES_CONTAINER" psql -X -U postgres \
+            -d "$INGRESS_TEST_DATABASE_NAME" -v ON_ERROR_STOP=1 \
+            -v ingress_token="$INGRESS_TEST_DATABASE_TOKEN" <<'SQL'
+          SELECT format('COMMENT ON DATABASE %I IS %L',
+            current_database(), 'furniture-shop-ingress-test:' || :'ingress_token') \gexec
+          SQL
+          node --test test/auth-login-ingress-support.test.mjs test/auth-login-ingress.integration.test.mjs
 
       - name: Seed demo data
         run: npm run db:seed

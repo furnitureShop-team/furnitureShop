@@ -17,6 +17,66 @@ import {
   getPaginationArgs,
 } from '../common/utils/pagination.util.js';
 import { resolvePublicAssetPath } from '../common/utils/public-assets.js';
+import {
+  normalizeCatalogLocale,
+  resolveCatalogText,
+  type SupportedLocale,
+} from '../common/utils/localized-catalog-text.js';
+
+type PublicProduct = Prisma.ProductGetPayload<{
+  select: typeof publicProductSelect;
+}>;
+
+function localizePublicProduct(
+  product: PublicProduct,
+  locale: SupportedLocale,
+) {
+  const {
+    nameKy,
+    nameEn,
+    descriptionKy,
+    descriptionEn,
+    category,
+    ...publicFields
+  } = product;
+  const {
+    nameKy: categoryNameKy,
+    nameEn: categoryNameEn,
+    ...categoryFields
+  } = category;
+
+  return {
+    ...publicFields,
+    name:
+      resolveCatalogText(
+        locale,
+        { ru: product.name, ky: nameKy, en: nameEn },
+        product.name,
+      ) ?? product.name,
+    description: resolveCatalogText(
+      locale,
+      {
+        ru: product.description,
+        ky: descriptionKy,
+        en: descriptionEn,
+      },
+      product.description,
+    ),
+    category: {
+      ...categoryFields,
+      name:
+        resolveCatalogText(
+          locale,
+          {
+            ru: category.name,
+            ky: categoryNameKy,
+            en: categoryNameEn,
+          },
+          category.name,
+        ) ?? category.name,
+    },
+  };
+}
 
 @Injectable()
 export class ProductsService {
@@ -97,8 +157,10 @@ export class ProductsService {
       },
     );
 
+    const locale = normalizeCatalogLocale(filters.locale);
+
     return {
-      data,
+      data: data.map((product) => localizePublicProduct(product, locale)),
       total,
       page,
       limit,
@@ -106,20 +168,32 @@ export class ProductsService {
     };
   }
 
-  async findOne(idOrSlug: string) {
-    const product = await this.prisma.product.findFirst({
-      where: {
-        isActive: true,
-        OR: [{ id: idOrSlug }, { slug: idOrSlug }],
-      },
+  async findOne(idOrSlug: string, requestedLocale?: string) {
+    const locale = normalizeCatalogLocale(requestedLocale);
+
+    const productById = await this.prisma.product.findUnique({
+      where: { id: idOrSlug },
       select: publicProductSelect,
     });
 
-    if (!product) {
+    if (productById) {
+      if (!productById.isActive) {
+        throw new ResourceNotFoundException('Product', idOrSlug);
+      }
+
+      return localizePublicProduct(productById, locale);
+    }
+
+    const productBySlug = await this.prisma.product.findUnique({
+      where: { slug: idOrSlug },
+      select: publicProductSelect,
+    });
+
+    if (!productBySlug || !productBySlug.isActive) {
       throw new ResourceNotFoundException('Product', idOrSlug);
     }
 
-    return product;
+    return localizePublicProduct(productBySlug, locale);
   }
 
   async findAllAdmin(query: AdminProductsQueryDto) {
@@ -234,8 +308,12 @@ export class ProductsService {
     return this.prisma.product.create({
       data: {
         name: dto.name,
+        nameKy: dto.nameKy?.trim() || null,
+        nameEn: dto.nameEn?.trim() || null,
         slug: dto.slug,
         description: dto.description,
+        descriptionKy: dto.descriptionKy?.trim() || null,
+        descriptionEn: dto.descriptionEn?.trim() || null,
         price: dto.price,
         oldPrice: dto.oldPrice,
         wholesalePrice: dto.wholesalePrice,
@@ -296,8 +374,20 @@ export class ProductsService {
       where: { id },
       data: {
         name: dto.name,
+        nameKy:
+          dto.nameKy === undefined ? undefined : dto.nameKy?.trim() || null,
+        nameEn:
+          dto.nameEn === undefined ? undefined : dto.nameEn?.trim() || null,
         slug: dto.slug,
         description: dto.description,
+        descriptionKy:
+          dto.descriptionKy === undefined
+            ? undefined
+            : dto.descriptionKy?.trim() || null,
+        descriptionEn:
+          dto.descriptionEn === undefined
+            ? undefined
+            : dto.descriptionEn?.trim() || null,
         price: dto.price,
         oldPrice: dto.oldPrice,
         ...(dto.wholesalePrice !== undefined && {
@@ -356,37 +446,51 @@ export class ProductsService {
     });
   }
 
-  async addImage(productId: string, url: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-    });
+  private async lockProductForImages(
+    tx: Prisma.TransactionClient,
+    productId: string,
+  ): Promise<void> {
+    const products = await tx.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT "id"
+        FROM "Product"
+        WHERE "id" = ${productId}
+        FOR UPDATE
+      `,
+    );
 
-    if (!product) {
+    if (products.length === 0) {
       throw new ResourceNotFoundException('Product', productId);
     }
+  }
 
-    const images = await this.prisma.productImage.findMany({
-      where: { productId },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-    });
+  async addImage(productId: string, url: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProductForImages(tx, productId);
 
-    const maxSortOrder = images.reduce(
-      (max, image) => Math.max(max, image.sortOrder),
-      -1,
-    );
+      const images = await tx.productImage.findMany({
+        where: { productId },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      });
 
-    const hasMainImage = images.some(
-      (image) => image.type === 'IMAGE' && image.isMain,
-    );
+      const maxSortOrder = images.reduce(
+        (max, image) => Math.max(max, image.sortOrder),
+        -1,
+      );
 
-    return this.prisma.productImage.create({
-      data: {
-        productId,
-        url,
-        isMain: !hasMainImage,
-        sortOrder: maxSortOrder + 1,
-        type: 'IMAGE',
-      },
+      const hasMainImage = images.some(
+        (image) => image.type === 'IMAGE' && image.isMain,
+      );
+
+      return tx.productImage.create({
+        data: {
+          productId,
+          url,
+          isMain: !hasMainImage,
+          sortOrder: maxSortOrder + 1,
+          type: 'IMAGE',
+        },
+      });
     });
   }
 
@@ -395,26 +499,28 @@ export class ProductsService {
     imageId: string,
     dto: UpdateProductImageDto,
   ) {
-    const image = await this.prisma.productImage.findFirst({
-      where: {
-        id: imageId,
-        productId,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProductForImages(tx, productId);
 
-    if (!image) {
-      throw new ResourceNotFoundException('Product image', imageId);
-    }
+      const image = await tx.productImage.findFirst({
+        where: {
+          id: imageId,
+          productId,
+        },
+      });
 
-    if (dto.isMain === true && image.type !== 'IMAGE') {
-      throw new BadRequestException(
-        'Only product images can be marked as main',
-      );
-    }
+      if (!image) {
+        throw new ResourceNotFoundException('Product image', imageId);
+      }
 
-    if (dto.isMain === true) {
-      return this.prisma.$transaction(async (db) => {
-        await db.productImage.updateMany({
+      if (dto.isMain === true && image.type !== 'IMAGE') {
+        throw new BadRequestException(
+          'Only product images can be marked as main',
+        );
+      }
+
+      if (dto.isMain === true) {
+        await tx.productImage.updateMany({
           where: {
             productId,
             isMain: true,
@@ -423,7 +529,7 @@ export class ProductsService {
           data: { isMain: false },
         });
 
-        return db.productImage.update({
+        return tx.productImage.update({
           where: { id: imageId },
           data: {
             alt: dto.alt,
@@ -431,12 +537,10 @@ export class ProductsService {
             sortOrder: dto.sortOrder,
           },
         });
-      });
-    }
+      }
 
-    if (dto.isMain === false && image.isMain) {
-      return this.prisma.$transaction(async (db) => {
-        const nextImage = await db.productImage.findFirst({
+      if (dto.isMain === false && image.isMain) {
+        const nextImage = await tx.productImage.findFirst({
           where: {
             productId,
             type: 'IMAGE',
@@ -451,7 +555,7 @@ export class ProductsService {
           );
         }
 
-        const updatedImage = await db.productImage.update({
+        const updatedImage = await tx.productImage.update({
           where: { id: imageId },
           data: {
             alt: dto.alt,
@@ -460,44 +564,46 @@ export class ProductsService {
           },
         });
 
-        await db.productImage.update({
+        await tx.productImage.update({
           where: { id: nextImage.id },
           data: { isMain: true },
         });
 
         return updatedImage;
-      });
-    }
+      }
 
-    return this.prisma.productImage.update({
-      where: { id: imageId },
-      data: {
-        alt: dto.alt,
-        isMain: dto.isMain,
-        sortOrder: dto.sortOrder,
-      },
+      return tx.productImage.update({
+        where: { id: imageId },
+        data: {
+          alt: dto.alt,
+          isMain: dto.isMain,
+          sortOrder: dto.sortOrder,
+        },
+      });
     });
   }
 
   async removeImage(productId: string, imageId: string) {
-    const image = await this.prisma.productImage.findFirst({
-      where: {
-        id: imageId,
-        productId,
-      },
-    });
+    const removedImage = await this.prisma.$transaction(async (tx) => {
+      await this.lockProductForImages(tx, productId);
 
-    if (!image) {
-      throw new ResourceNotFoundException('Product image', imageId);
-    }
+      const image = await tx.productImage.findFirst({
+        where: {
+          id: imageId,
+          productId,
+        },
+      });
 
-    await this.prisma.$transaction(async (db) => {
-      await db.productImage.delete({
+      if (!image) {
+        throw new ResourceNotFoundException('Product image', imageId);
+      }
+
+      await tx.productImage.delete({
         where: { id: imageId },
       });
 
       if (image.isMain) {
-        const nextImage = await db.productImage.findFirst({
+        const nextImage = await tx.productImage.findFirst({
           where: {
             productId,
             type: 'IMAGE',
@@ -506,15 +612,16 @@ export class ProductsService {
         });
 
         if (nextImage) {
-          await db.productImage.update({
+          await tx.productImage.update({
             where: { id: nextImage.id },
             data: { isMain: true },
           });
         }
       }
+      return image;
     });
 
-    await this.removeLocalImageFile(image.url);
+    await this.removeLocalImageFile(removedImage.url);
   }
 
   private async removeLocalImageFile(url: string) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import axios from 'axios';
 import { CustomSelect } from '@/components/CustomSelect';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SearchHighlight } from '@/components/SearchHighlight';
@@ -43,6 +44,8 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loadedUsersQueryKey, setLoadedUsersQueryKey] = useState('');
+  const [usersReloadKey, setUsersReloadKey] = useState(0);
+  const [usersRefreshWarning, setUsersRefreshWarning] = useState('');
   const [loadedAuditQueryKey, setLoadedAuditQueryKey] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -50,6 +53,7 @@ export default function AdminUsersPage() {
     null,
   );
   const [error, setError] = useState('');
+  const [usersLoadError, setUsersLoadError] = useState('');
   const [auditError, setAuditError] = useState('');
   const [success, setSuccess] = useState('');
   const [createForm, setCreateForm] = useState({
@@ -88,7 +92,8 @@ export default function AdminUsersPage() {
         setUserTotal(result.total);
         setUserTotalPages(result.totalPages);
         setLoadedUsersQueryKey(usersQueryKey);
-        setError('');
+        setUsersRefreshWarning('');
+        setUsersLoadError('');
         if (result.totalPages > 0 && userPage > result.totalPages) {
           setUserPage(result.totalPages);
         }
@@ -96,14 +101,19 @@ export default function AdminUsersPage() {
       .catch((requestError: unknown) => {
         console.error('Failed to load managed users:', requestError);
         if (!cancelled) {
-          setError(t('loadError'));
+          if (usersReloadKey > 0) {
+            setUsersLoadError('');
+            setUsersRefreshWarning(t('usersRefreshWarning'));
+          } else {
+            setUsersLoadError(t('loadError'));
+          }
           setLoadedUsersQueryKey(usersQueryKey);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [activeTab, debouncedSearch, userPage, usersQueryKey, t]);
+  }, [activeTab, debouncedSearch, userPage, usersQueryKey, usersReloadKey, t]);
 
   useEffect(() => {
     if (activeTab !== 'history') return;
@@ -178,48 +188,64 @@ export default function AdminUsersPage() {
     }
   };
 
+  const getCreateErrorMessage = (requestError: unknown) => {
+    if (!axios.isAxiosError<{ message?: unknown }>(requestError)) {
+      return t('createError');
+    }
+    if (requestError.response?.status === 409) return t('createConflict');
+    if (requestError.response?.status === 400) {
+      const message = requestError.response.data?.message;
+      const messages = (Array.isArray(message) ? message : [message]).filter(
+        (item): item is string =>
+          typeof item === 'string' && item.trim().length > 0,
+      );
+      return messages.length
+        ? t('createValidation', { details: messages.join('; ') })
+        : t('createValidationFallback');
+    }
+    return t('createError');
+  };
+
   const handleCreateUser = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSaving) return;
+    let created: AdminUser;
     try {
       setIsSaving(true);
       setError('');
       setSuccess('');
-      const created = await createAdminUser({
+      created = await createAdminUser({
         ...createForm,
         displayName: createForm.displayName.trim() || undefined,
       });
-      setCreateForm({
-        email: '',
-        username: '',
-        displayName: '',
-        password: '',
-        role: 'USER',
-      });
-      setShowCreateForm(false);
-      setUserPage(1);
-      setDebouncedSearch('');
-      setSearch('');
-      setSuccess(
-        t('userCreated', {
-          email: created.email,
-          role: t(`roles.${created.role}`),
-        }),
-      );
-      if (activeTab === 'assignments') {
-        const result = await getAdminUsers({ page: 1, limit: PAGE_SIZE });
-        setUsers(result.data);
-        setUserTotal(result.total);
-        setUserTotalPages(result.totalPages);
-        setLoadedUsersQueryKey(':1');
-      }
-      await refreshAudit();
     } catch (requestError: unknown) {
       console.error('Failed to create managed user:', requestError);
-      setError(t('createError'));
+      setError(getCreateErrorMessage(requestError));
+      return;
     } finally {
       setIsSaving(false);
     }
+    setCreateForm({
+      email: '',
+      username: '',
+      displayName: '',
+      password: '',
+      role: 'USER',
+    });
+    setShowCreateForm(false);
+    setUserPage(1);
+    setDebouncedSearch('');
+    setSearch('');
+    setSuccess(
+      t('userCreated', {
+        email: created.email,
+        role: t(`roles.${created.role}`),
+      }),
+    );
+    setLoadedUsersQueryKey('');
+    setUsersRefreshWarning('');
+    setUsersReloadKey((current) => current + 1);
+    void refreshAudit();
   };
 
   const formatAuditDate = (date: string) =>
@@ -251,6 +277,14 @@ export default function AdminUsersPage() {
           {error}
         </div>
       )}
+      {usersLoadError && (
+        <div
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          role="alert"
+        >
+          {usersLoadError}
+        </div>
+      )}
       {success && (
         <div
           className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
@@ -258,6 +292,28 @@ export default function AdminUsersPage() {
           aria-live="polite"
         >
           {success}
+        </div>
+      )}
+
+      {usersRefreshWarning && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          <p>{usersRefreshWarning}</p>
+          <button
+            type="button"
+            disabled={isLoading}
+            className="mt-2 font-semibold underline disabled:opacity-50"
+            onClick={() => {
+              setActiveTab('assignments');
+              setUsersRefreshWarning('');
+              setLoadedUsersQueryKey('');
+              setUsersReloadKey((current) => current + 1);
+            }}
+          >
+            {t('retryUsersRefresh')}
+          </button>
         </div>
       )}
 

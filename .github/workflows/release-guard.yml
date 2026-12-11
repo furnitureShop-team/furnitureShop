@@ -1,6 +1,5 @@
 name: Release guard
 
-# Releases go feature -> dev -> master. A pull request into master must come from dev.
 on:
   pull_request:
     branches: [master]

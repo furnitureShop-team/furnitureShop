@@ -17,6 +17,7 @@ import {
   type AdminCategory,
 } from '@/lib/adminCategoriesApi';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
+import { CustomSelect } from '@/components/CustomSelect';
 
 interface AdminProductFormProps {
   product?: AdminProduct;
@@ -24,8 +25,12 @@ interface AdminProductFormProps {
 
 interface FormState {
   name: string;
+  nameKy: string;
+  nameEn: string;
   slug: string;
   description: string;
+  descriptionKy: string;
+  descriptionEn: string;
   price: string;
   oldPrice: string;
   wholesalePrice: string;
@@ -80,6 +85,7 @@ const getApiError = (error: unknown) => {
 
 export default function AdminProductForm({ product }: AdminProductFormProps) {
   const t = useTranslations('AdminProducts');
+  const productT = useTranslations('ProductDetails');
   const accessT = useTranslations('CatalogAccess');
 
   const router = useRouter();
@@ -115,8 +121,12 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
   const [form, setForm] = useState<FormState>(() => ({
     name: product?.name ?? '',
+    nameKy: product?.nameKy ?? '',
+    nameEn: product?.nameEn ?? '',
     slug: product?.slug ?? '',
     description: product?.description ?? '',
+    descriptionKy: product?.descriptionKy ?? '',
+    descriptionEn: product?.descriptionEn ?? '',
     price: product?.price?.toString() ?? '',
     oldPrice: product?.oldPrice?.toString() ?? '',
     wholesalePrice: product?.wholesalePrice?.toString() ?? '',
@@ -193,6 +203,11 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
     setError(null);
 
+    if (!form.categoryId) {
+      setError(t('selectCategory'));
+      return;
+    }
+
     const existingCharacteristics = product?.characteristics;
 
     const characteristics: Record<string, unknown> =
@@ -230,8 +245,12 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
 
     const payload: Omit<AdminProductPayload, 'stock'> = {
       name: form.name.trim(),
+      nameKy: form.nameKy.trim() || null,
+      nameEn: form.nameEn.trim() || null,
       slug: form.slug.trim(),
       description: form.description.trim(),
+      descriptionKy: form.descriptionKy.trim() || null,
+      descriptionEn: form.descriptionEn.trim() || null,
       price: Number(form.price),
       oldPrice: form.oldPrice ? Number(form.oldPrice) : null,
       ...wholesalePricePayload,
@@ -327,6 +346,20 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
             />
           </label>
 
+          {(['nameKy', 'nameEn'] as const).map((field) => (
+            <label key={field} className="block">
+              <span className="mb-2 block text-sm font-medium text-gray-700">
+                {t(field)}
+              </span>
+              <input
+                maxLength={255}
+                value={form[field]}
+                onChange={(event) => updateField(field, event.target.value)}
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-900"
+              />
+            </label>
+          ))}
+
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-gray-700">
               {t('slug')}
@@ -356,32 +389,45 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
             />
           </label>
 
+          {(['descriptionKy', 'descriptionEn'] as const).map((field) => (
+            <label key={field} className="block sm:col-span-2">
+              <span className="mb-2 block text-sm font-medium text-gray-700">
+                {t(field)}
+              </span>
+              <textarea
+                rows={4}
+                value={form[field]}
+                onChange={(event) => updateField(field, event.target.value)}
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-gray-900"
+              />
+            </label>
+          ))}
+
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-medium text-gray-700">
               {t('category')}
             </span>
 
-            <select
-              required
-              disabled={categoriesLoading}
+            <CustomSelect
               value={form.categoryId}
-              onChange={(event) =>
-                updateField('categoryId', event.target.value)
-              }
-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900"
-            >
-              <option value="">
-                {categoriesLoading
-                  ? t('categoriesLoading')
-                  : t('selectCategory')}
-              </option>
-
-              {flatCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {`${'— '.repeat(category.level)}${category.name}`}
-                </option>
-              ))}
-            </select>
+              ariaLabel={t('category')}
+              disabled={categoriesLoading}
+              required
+              options={[
+                {
+                  value: '',
+                  label: categoriesLoading
+                    ? t('categoriesLoading')
+                    : t('selectCategory'),
+                },
+                ...flatCategories.map((category) => ({
+                  value: category.id,
+                  label: `${'- '.repeat(category.level)}${category.name}`,
+                })),
+              ]}
+              onChange={(value) => updateField('categoryId', value)}
+              buttonClassName="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900"
+            />
           </label>
         </div>
       </section>
@@ -515,20 +561,20 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               {t('material')}
             </span>
 
-            <select
+            <CustomSelect
               value={material}
+              ariaLabel={t('material')}
               disabled={characteristicsLoading}
-              onChange={(event) => setMaterial(event.target.value)}
-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
-            >
-              <option value="">{t('notSpecified')}</option>
-
-              {materialOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('notSpecified') },
+                ...materialOptions.map((option) => ({
+                  value: option,
+                  label: option,
+                })),
+              ]}
+              onChange={setMaterial}
+              buttonClassName="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
+            />
           </label>
 
           <label className="block">
@@ -536,20 +582,20 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               {t('assemblyRequired')}
             </span>
 
-            <select
+            <CustomSelect
               value={assemblyRequired}
+              ariaLabel={t('assemblyRequired')}
               disabled={characteristicsLoading}
-              onChange={(event) => setAssemblyRequired(event.target.value)}
-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
-            >
-              <option value="">{t('notSpecified')}</option>
-
-              {assemblyRequiredOptions.map((option) => (
-                <option key={String(option)} value={String(option)}>
-                  {option ? t('yes') : t('no')}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('notSpecified') },
+                ...assemblyRequiredOptions.map((option) => ({
+                  value: String(option),
+                  label: option ? t('yes') : t('no'),
+                })),
+              ]}
+              onChange={setAssemblyRequired}
+              buttonClassName="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
+            />
           </label>
         </div>
       </section>
@@ -557,9 +603,9 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
       <section className="flex flex-wrap gap-6 rounded-2xl border border-gray-200 bg-white p-6">
         {(
           [
-            ['isNew', 'NEW'],
-            ['isHit', 'HIT'],
-            ['isSale', 'SALE'],
+            ['isNew', productT('new')],
+            ['isHit', productT('hit')],
+            ['isSale', productT('sale')],
           ] as const
         ).map(([field, label]) => (
           <label key={field} className="flex items-center gap-2">

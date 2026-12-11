@@ -17,7 +17,10 @@ test('returns an existing product', async () => {
   const mockFetch: typeof fetch = async (input) => {
     const url = input instanceof Request ? input.url : String(input);
 
-    assert.ok(url.endsWith('/products/product-1'));
+    const { pathname, searchParams } = new URL(url);
+
+    assert.ok(pathname.endsWith('/products/product-1'));
+    assert.equal(searchParams.get('locale'), 'ru');
 
     return Response.json(product);
   };

@@ -12,6 +12,7 @@ import {
   getFiniteOrderAmount,
   getOrderLineTotal,
 } from '@/lib/checkoutContract';
+import type { OrderStatus } from '@/types/order';
 
 interface OrderConfirmationPageProps {
   searchParams: Promise<{ orderId?: string }>;
@@ -21,6 +22,7 @@ export default function OrderConfirmationPage({
   searchParams,
 }: OrderConfirmationPageProps) {
   const t = useTranslations('OrderConfirmation');
+  const statusT = useTranslations('MyOrders');
   const formatPrice = usePriceFormatter();
   const params = use(searchParams);
   const orderId = params.orderId;
@@ -91,6 +93,12 @@ export default function OrderConfirmationPage({
   }
 
   const finalTotal = getFiniteOrderAmount(order.totalAmount);
+  const statusLabels: Record<OrderStatus, string> = {
+    NEW: statusT('statusNew'),
+    PROCESSING: statusT('statusProcessing'),
+    DELIVERED: statusT('statusDelivered'),
+    CANCELED: statusT('statusCanceled'),
+  };
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-16">
@@ -111,7 +119,7 @@ export default function OrderConfirmationPage({
           <p className="text-gray-400 text-xs mt-1">
             {t('status')}{' '}
             <span className="uppercase font-medium text-brand-dark">
-              {order.status}
+              {statusLabels[order.status] ?? order.status}
             </span>
           </p>
         </div>

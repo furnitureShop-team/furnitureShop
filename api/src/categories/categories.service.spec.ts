@@ -6,7 +6,16 @@ import { PrismaService } from '../prisma/prisma.service.js';
 describe('CategoriesService parent validation', () => {
   const createPrismaMock = () => {
     const categories = [
-      { id: 'root', slug: 'root', parentId: null },
+      {
+        id: 'root',
+        slug: 'root',
+        parentId: null,
+        name: 'Root',
+        nameKy: null,
+        nameEn: null,
+        parent: null,
+        children: [],
+      },
       { id: 'child', slug: 'child', parentId: 'root' },
       { id: 'grandchild', slug: 'grandchild', parentId: 'child' },
       { id: 'other', slug: 'other', parentId: null },
@@ -34,6 +43,19 @@ describe('CategoriesService parent validation', () => {
   beforeEach(() => {
     prisma = createPrismaMock();
     service = new CategoriesService(prisma as unknown as PrismaService);
+  });
+
+  it('returns an existing category', async () => {
+    await expect(service.findOne('root')).resolves.toMatchObject({
+      id: 'root',
+      slug: 'root',
+    });
+  });
+
+  it('returns 404 when the category does not exist', async () => {
+    await expect(service.findOne('missing')).rejects.toMatchObject({
+      status: 404,
+    });
   });
 
   it('returns 400 for self-parent assignment without updating the tree', async () => {

@@ -6,6 +6,8 @@ export type CategorySegment = 'HOME' | 'OFFICE' | 'COMMON';
 export interface AdminCategory {
   id: string;
   name: string;
+  nameKy?: string | null;
+  nameEn?: string | null;
   slug: string;
   image?: string | null;
   segment?: CategorySegment;
@@ -15,6 +17,8 @@ export interface AdminCategory {
 
 export interface CreateCategoryPayload {
   name: string;
+  nameKy?: string | null;
+  nameEn?: string | null;
   slug: string;
   image?: string;
   segment?: CategorySegment;

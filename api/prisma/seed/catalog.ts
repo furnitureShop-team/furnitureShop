@@ -15,6 +15,16 @@ export async function seedCatalog(
     ['sale', 'Распродажа', 'COMMON', null],
   ] as const;
 
+  const categoryTranslations: Record<string, { ky: string; en: string }> = {
+    home: { ky: 'Үй эмеректери', en: 'Home furniture' },
+    sofas: { ky: 'Дивандар', en: 'Sofas' },
+    beds: { ky: 'Керебеттер', en: 'Beds' },
+    office: { ky: 'Кеңсе эмеректери', en: 'Office furniture' },
+    chairs: { ky: 'Кеңсе отургучтары', en: 'Office chairs' },
+    tables: { ky: 'Столдор', en: 'Tables' },
+    sale: { ky: 'Арзандатуу', en: 'Sale' },
+  };
+
   const legacyCategorySlugNames: Record<string, string> = {
     home: 'Home Furniture',
     sofas: 'Sofas',
@@ -46,6 +56,8 @@ export async function seedCatalog(
     await db.category.upsert(
       fixture(name, {
         name: title,
+        nameKy: categoryTranslations[name]?.ky,
+        nameEn: categoryTranslations[name]?.en,
         slug,
         segment,
         parentId: parent ? id(parent) : null,
@@ -722,6 +734,10 @@ export async function seedCatalog(
 
     const productData = {
       name: title,
+      nameKy: `Эмерек ${name.replaceAll('-', ' ')}`,
+      nameEn: (
+        legacyProductSlugNames[name] ?? name.replaceAll('-', ' ')
+      ).replace(/\b\w/g, (character) => character.toUpperCase()),
       slug,
       categoryId: id(category),
       price,
@@ -733,6 +749,9 @@ export async function seedCatalog(
       isSale,
       description:
         'Демонстрационный товар для проверки магазина. Не предназначен для продажи.',
+      descriptionKy:
+        'Дүкөндү текшерүү үчүн демонстрациялык товар. Сатууга арналган эмес.',
+      descriptionEn: 'Demo product for store testing. Not intended for sale.',
       characteristics: {
         material,
         assemblyRequired: true,

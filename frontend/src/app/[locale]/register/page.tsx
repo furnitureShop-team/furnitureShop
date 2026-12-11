@@ -173,11 +173,13 @@ function RegisterForm() {
 }
 
 export default function RegisterPage() {
+  const t = useTranslations('auth');
+
   return (
     <Suspense
       fallback={
         <div className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-bone">
-          Загрузка...
+          {t('loading')}
         </div>
       }
     >

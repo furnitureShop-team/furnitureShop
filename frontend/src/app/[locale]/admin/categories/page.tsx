@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { getAdminCategoryParentOptions } from '@/lib/adminCategoryParents';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 import { getAdminCategoryMutationErrorMessage } from '@/lib/adminCategoryMutationError';
+import { CustomSelect } from '@/components/CustomSelect';
 
 interface CategoryRowProps {
   category: AdminCategory;
@@ -92,6 +93,8 @@ export default function AdminCategoriesPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [name, setName] = useState('');
+  const [nameKy, setNameKy] = useState('');
+  const [nameEn, setNameEn] = useState('');
   const [slug, setSlug] = useState('');
   const [segment, setSegment] = useState<CategorySegment>('COMMON');
   const [parentId, setParentId] = useState('');
@@ -132,6 +135,8 @@ export default function AdminCategoriesPage() {
   const handleEdit = (category: AdminCategory) => {
     setEditingCategoryId(category.id);
     setName(category.name);
+    setNameKy(category.nameKy ?? '');
+    setNameEn(category.nameEn ?? '');
     setSlug(category.slug);
     setSegment(category.segment ?? 'COMMON');
     setParentId(category.parentId ?? '');
@@ -177,6 +182,8 @@ export default function AdminCategoriesPage() {
   const handleCancelEdit = () => {
     setEditingCategoryId(null);
     setName('');
+    setNameKy('');
+    setNameEn('');
     setSlug('');
     setSegment('COMMON');
     setParentId('');
@@ -192,7 +199,14 @@ export default function AdminCategoriesPage() {
       setError('');
       setSuccess('');
 
-      const payload = { name, slug, segment, parentId: parentId || null };
+      const payload = {
+        name,
+        nameKy: nameKy || null,
+        nameEn: nameEn || null,
+        slug,
+        segment,
+        parentId: parentId || null,
+      };
 
       if (editingCategoryId) {
         await updateAdminCategory(editingCategoryId, payload);
@@ -204,6 +218,8 @@ export default function AdminCategoriesPage() {
 
       setEditingCategoryId(null);
       setName('');
+      setNameKy('');
+      setNameEn('');
       setSlug('');
       setSegment('COMMON');
       setParentId('');
@@ -229,6 +245,7 @@ export default function AdminCategoriesPage() {
             requestError,
             t(editingCategoryId ? 'updateError' : 'createError'),
             (slug) => t('slugConflict', { slug }),
+            (key) => t(key),
           ),
         ),
       );
@@ -290,6 +307,36 @@ export default function AdminCategoriesPage() {
 
           <div>
             <label
+              htmlFor="category-name-ky"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              {t('nameKy')}
+            </label>
+            <input
+              id="category-name-ky"
+              value={nameKy}
+              onChange={(event) => setNameKy(event.target.value)}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="category-name-en"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              {t('nameEn')}
+            </label>
+            <input
+              id="category-name-en"
+              value={nameEn}
+              onChange={(event) => setNameEn(event.target.value)}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
+          </div>
+
+          <div>
+            <label
               htmlFor="category-slug"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
@@ -315,19 +362,17 @@ export default function AdminCategoriesPage() {
               {t('segment')}
             </label>
 
-            <select
+            <CustomSelect
               id="category-segment"
-              name="segment"
               value={segment}
-              onChange={(event) =>
-                setSegment(event.target.value as CategorySegment)
-              }
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
-            >
-              <option value="COMMON">{t('segments.COMMON')}</option>
-              <option value="HOME">{t('segments.HOME')}</option>
-              <option value="OFFICE">{t('segments.OFFICE')}</option>
-            </select>
+              options={[
+                { value: 'COMMON', label: t('segments.COMMON') },
+                { value: 'HOME', label: t('segments.HOME') },
+                { value: 'OFFICE', label: t('segments.OFFICE') },
+              ]}
+              onChange={(value) => setSegment(value as CategorySegment)}
+              buttonClassName="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
           </div>
 
           <div>
@@ -338,21 +383,19 @@ export default function AdminCategoriesPage() {
               {t('parent')}
             </label>
 
-            <select
+            <CustomSelect
               id="category-parent"
-              name="parentId"
               value={parentId}
-              onChange={(event) => setParentId(event.target.value)}
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
-            >
-              <option value="">{t('noParent')}</option>
-
-              {parentOptions.map(({ category, level }) => (
-                <option key={category.id} value={category.id}>
-                  {`${'— '.repeat(level)}${category.name}`}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('noParent') },
+                ...parentOptions.map(({ category, level }) => ({
+                  value: category.id,
+                  label: `${'— '.repeat(level)}${category.name}`,
+                })),
+              ]}
+              onChange={setParentId}
+              buttonClassName="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
           </div>
         </div>
 
