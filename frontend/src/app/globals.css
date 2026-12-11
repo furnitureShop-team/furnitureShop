@@ -606,3 +606,37 @@ html[data-storefront-theme='dark']
 .admin-dark input[type='file']::file-selector-button:hover {
   background-color: var(--admin-border);
 }
+
+/* Admin analytics (brand colors from @theme) */
+.analytics-primary-button {
+  background-color: #f0b429;
+  color: #1a1a1a;
+}
+
+.analytics-primary-button:not(:disabled):hover {
+  background-color: #de9e1f;
+}
+
+.analytics-chip-active {
+  border-color: #f0b429;
+  background-color: color-mix(in srgb, #f0b429 16%, transparent);
+  color: #c78912;
+}
+
+.admin-dark .analytics-chip-active {
+  color: var(--dark-brand-text);
+}
+
+.analytics-segment-active {
+  background-color: #ffffff;
+  color: #1a1a1a;
+}
+
+.admin-dark .analytics-segment-active {
+  background-color: var(--admin-surface-muted);
+  color: var(--admin-foreground);
+}
+
+.admin-dark .hover\:border-gray-300:hover {
+  border-color: var(--admin-border-strong);
+}

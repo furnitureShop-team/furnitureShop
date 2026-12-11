@@ -15,6 +15,7 @@ import { AnalyticsModule } from './analytics/analytics.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation.js';
 import { ContactsModule } from './contacts/contacts.module.js';
+import { FinanceModule } from './finance/finance.module.js';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { ContactsModule } from './contacts/contacts.module.js';
     AnalyticsModule,
     InventoryModule,
     ContactsModule,
+    FinanceModule,
   ],
   providers: [
     {
