@@ -1,0 +1,57 @@
+# CI override for deploy/ci/ingress-rate-limit.sh.
+# Runs the production stack behind the real nginx config with a test CA,
+# no published ports and test clients on a separate "edge" network.
+services:
+  frontend:
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+    volumes:
+      - ${INGRESS_TEST_CERTS:?}/ca.pem:/certs/ca.pem:ro
+    # In production the API domain resolves to the server and comes back
+    # to nginx through the docker gateway; here it goes to nginx directly.
+    extra_hosts:
+      - "${API_DOMAIN}:172.28.0.10"
+
+  nginx:
+    ports: !reset []
+    volumes:
+      - ${INGRESS_TEST_CERTS:?}/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      internal:
+        ipv4_address: 172.28.0.10
+      edge:
+        ipv4_address: 172.29.0.10
+
+  client-a: &client
+    image: curlimages/curl:latest
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - ${INGRESS_TEST_CERTS:?}/ca.pem:/certs/ca.pem:ro
+    networks:
+      edge:
+        ipv4_address: 172.29.0.21
+    profiles: [ingress-test]
+
+  client-b:
+    <<: *client
+    networks:
+      edge:
+        ipv4_address: 172.29.0.22
+
+  client-c:
+    <<: *client
+    networks:
+      edge:
+        ipv4_address: 172.29.0.23
+
+  client-d:
+    <<: *client
+    networks:
+      edge:
+        ipv4_address: 172.29.0.24
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
