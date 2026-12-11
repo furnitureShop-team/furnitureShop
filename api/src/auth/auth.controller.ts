@@ -129,7 +129,7 @@ export class AuthController {
   ) {
     const tokens = this.readAllRefreshCookies(request);
 
-    await Promise.all(tokens.map((token) => this.authService.logout(token)));
+    await this.authService.logout(tokens);
 
     response.clearCookie(
       REFRESH_COOKIE,

@@ -18,6 +18,7 @@ describe('InventoryService', () => {
         update: vi.fn(),
       },
       product: {
+        findMany: vi.fn(),
         findUnique: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn(),
@@ -203,7 +204,7 @@ describe('InventoryService', () => {
     ]);
     tx.productUnit.updateMany.mockResolvedValue({ count: 0 });
 
-    expect(
+    await expect(
       service.transfer(
         { barcodes: ['FS-1'], destinationWarehouseId: 'destination' },
         'user',
@@ -250,5 +251,118 @@ describe('InventoryService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(tx.productUnit.updateMany).not.toHaveBeenCalled();
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
+  });
+
+  it('includes hidden products only when in-stock units are on active warehouses', async () => {
+    tx.product.findMany.mockResolvedValue([]);
+
+    await service.findProducts();
+
+    expect(tx.product.findMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { isActive: true },
+          {
+            isActive: false,
+            units: {
+              some: {
+                status: ProductUnitStatus.IN_STOCK,
+                warehouse: {
+                  is: { isActive: true },
+                },
+              },
+            },
+          },
+        ],
+      },
+      select: { id: true, name: true, isActive: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    });
+  });
+
+  it('transfers the requested quantity and records every unit movement', async () => {
+    const dto = {
+      productId: 'product-1',
+      sourceWarehouseId: 'warehouse-source',
+      destinationWarehouseId: 'warehouse-destination',
+      quantity: 2,
+      note: 'Move to the second warehouse',
+    };
+
+    tx.product.findUnique.mockResolvedValue({ id: dto.productId });
+    tx.warehouse.findFirst
+      .mockResolvedValueOnce({ id: dto.sourceWarehouseId })
+      .mockResolvedValueOnce({ id: dto.destinationWarehouseId });
+    tx.$queryRaw.mockResolvedValue([{ id: 'unit-1' }, { id: 'unit-2' }]);
+    tx.productUnit.updateMany.mockResolvedValue({ count: 2 });
+    tx.stockMovement.createMany.mockResolvedValue({ count: 2 });
+
+    const result = await service.transferByQuantity(dto, 'warehouse-user');
+
+    expect(result.transferred).toBe(2);
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.productUnit.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['unit-1', 'unit-2'] },
+        productId: dto.productId,
+        warehouseId: dto.sourceWarehouseId,
+        status: ProductUnitStatus.IN_STOCK,
+      },
+      data: { warehouseId: dto.destinationWarehouseId },
+    });
+    expect(tx.stockMovement.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          productUnitId: 'unit-1',
+          type: StockMovementType.TRANSFERRED,
+          actorId: 'warehouse-user',
+          fromWarehouseId: dto.sourceWarehouseId,
+          toWarehouseId: dto.destinationWarehouseId,
+          note: dto.note,
+        }),
+        expect.objectContaining({
+          productUnitId: 'unit-2',
+          type: StockMovementType.TRANSFERRED,
+        }),
+      ]),
+    });
+  });
+
+  it('does not update units or movements when stock is insufficient', async () => {
+    const dto = {
+      productId: 'product-1',
+      sourceWarehouseId: 'warehouse-source',
+      destinationWarehouseId: 'warehouse-destination',
+      quantity: 2,
+    };
+
+    tx.product.findUnique.mockResolvedValue({ id: dto.productId });
+    tx.warehouse.findFirst
+      .mockResolvedValueOnce({ id: dto.sourceWarehouseId })
+      .mockResolvedValueOnce({ id: dto.destinationWarehouseId });
+    tx.$queryRaw.mockResolvedValue([{ id: 'unit-1' }]);
+
+    await expect(
+      service.transferByQuantity(dto, 'warehouse-user'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(tx.productUnit.updateMany).not.toHaveBeenCalled();
+    expect(tx.stockMovement.createMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects transfers between the same warehouse', async () => {
+    await expect(
+      service.transferByQuantity(
+        {
+          productId: 'product-1',
+          sourceWarehouseId: 'same-warehouse',
+          destinationWarehouseId: 'same-warehouse',
+          quantity: 1,
+        },
+        'warehouse-user',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

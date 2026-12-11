@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Header } from '@/widgets/Header/Header';
 import { Footer } from '@/widgets/Footer/Footer';
@@ -7,7 +8,7 @@ import { StoreContactsProvider } from '@/providers/StoreContactsProvider';
 import { StorefrontThemeProvider } from '@/providers/StorefrontThemeProvider';
 
 interface SiteLayoutProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export default function SiteLayout({ children }: SiteLayoutProps) {
@@ -21,13 +22,10 @@ export default function SiteLayout({ children }: SiteLayoutProps) {
     return children;
   }
 
-  const isWarehouseRedirect =
-    segments.length === 2 && segments[1] === 'warehouse';
-
   return (
     <StoreContactsProvider>
       <StorefrontThemeProvider>
-        <div className={isWarehouseRedirect ? undefined : 'storefront'}>
+        <div className="storefront">
           <Header />
 
           <main id="main-content" className="flex-grow">

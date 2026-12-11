@@ -43,8 +43,12 @@ const category = {
 const existingProduct: AdminProduct = {
   id: 'product-1',
   name: 'Existing sofa',
+  nameKy: null,
+  nameEn: null,
   slug: 'existing-sofa',
   description: 'Product description',
+  descriptionKy: null,
+  descriptionEn: null,
   characteristics: {
     material: 'Walnut custom',
     assemblyRequired: false,
@@ -79,11 +83,20 @@ function renderForm(product?: AdminProduct) {
   );
 }
 
+async function selectCustomOption(
+  user: ReturnType<typeof userEvent.setup>,
+  fieldName: string,
+  optionName: string,
+) {
+  await user.click(screen.getByRole('combobox', { name: fieldName }));
+  await user.click(await screen.findByRole('option', { name: optionName }));
+}
+
 async function fillRequiredFields(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Name'), 'New sofa');
   await user.type(screen.getByLabelText('Slug'), 'new-sofa');
   await user.type(screen.getByLabelText('Price'), '32000');
-  await user.selectOptions(screen.getByLabelText('Category'), 'category-1');
+  await selectCustomOption(user, 'Category', 'Living room');
 }
 
 describe('AdminProductForm characteristics', () => {
@@ -110,14 +123,8 @@ describe('AdminProductForm characteristics', () => {
 
     await fillRequiredFields(user);
 
-    await screen.findByRole('option', { name: 'Oak' });
-
-    await user.selectOptions(screen.getByLabelText('Material'), 'Oak');
-
-    await user.selectOptions(
-      screen.getByLabelText('Assembly required'),
-      'false',
-    );
+    await selectCustomOption(user, 'Material', 'Oak');
+    await selectCustomOption(user, 'Assembly required', 'No');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -140,20 +147,17 @@ describe('AdminProductForm characteristics', () => {
 
     renderForm(existingProduct);
 
-    await screen.findByRole('option', { name: 'Walnut custom' });
+    const materialSelect = screen.getByRole('combobox', { name: 'Material' });
+    const assemblySelect = screen.getByRole('combobox', {
+      name: 'Assembly required',
+    });
 
-    const materialSelect = screen.getByLabelText(
-      'Material',
-    ) as HTMLSelectElement;
+    expect(materialSelect.textContent ?? '').toContain('Walnut custom');
+    expect(assemblySelect.textContent ?? '').toContain(
+      enMessages.AdminProducts.no,
+    );
 
-    const assemblySelect = screen.getByLabelText(
-      'Assembly required',
-    ) as HTMLSelectElement;
-
-    expect(materialSelect.value).toBe('Walnut custom');
-    expect(assemblySelect.value).toBe('false');
-
-    await user.selectOptions(materialSelect, 'Oak');
+    await selectCustomOption(user, 'Material', 'Oak');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -179,9 +183,7 @@ describe('AdminProductForm characteristics', () => {
 
     renderForm(existingProduct);
 
-    await screen.findByRole('option', { name: 'Walnut custom' });
-
-    await user.selectOptions(screen.getByLabelText('Assembly required'), '');
+    await selectCustomOption(user, 'Assembly required', 'Not specified');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -216,11 +218,9 @@ describe('AdminProductForm characteristics', () => {
       ),
     ).toBeDefined();
 
-    const materialSelect = screen.getByLabelText(
-      'Material',
-    ) as HTMLSelectElement;
+    const materialSelect = screen.getByRole('combobox', { name: 'Material' });
 
-    expect(materialSelect.value).toBe('Walnut custom');
+    expect(materialSelect.textContent ?? '').toContain('Walnut custom');
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 

@@ -5,13 +5,32 @@ import { UpdateCategoryDto } from './dto/update-category.dto.js';
 import { ResourceInUseException } from '../common/exceptions/resource-in-use.exception.js';
 import { ResourceConflictException } from '../common/exceptions/resource-conflict.exception.js';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
+import {
+  normalizeCatalogLocale,
+  resolveCatalogText,
+  type SupportedLocale,
+} from '../common/utils/localized-catalog-text.js';
+
+function localizeCategoryName<
+  T extends { name: string; nameKy: string | null; nameEn: string | null },
+>(category: T, locale: SupportedLocale) {
+  return {
+    ...category,
+    name:
+      resolveCatalogText(
+        locale,
+        { ru: category.name, ky: category.nameKy, en: category.nameEn },
+        category.name,
+      ) ?? category.name,
+  };
+}
 
 @Injectable()
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.category.findMany({
+  async findAll(requestedLocale?: string) {
+    const categories = await this.prisma.category.findMany({
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       include: {
         parent: true,
@@ -20,9 +39,20 @@ export class CategoriesService {
         },
       },
     });
+
+    const locale = normalizeCatalogLocale(requestedLocale);
+    return categories.map((category) => ({
+      ...localizeCategoryName(category, locale),
+      parent: category.parent
+        ? localizeCategoryName(category.parent, locale)
+        : null,
+      children: category.children.map((child) =>
+        localizeCategoryName(child, locale),
+      ),
+    }));
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, requestedLocale?: string) {
     const category = await this.prisma.category.findUnique({
       where: { id },
       include: {
@@ -33,11 +63,20 @@ export class CategoriesService {
       },
     });
 
-    if (!productOrCategoryNotFound(category)) {
+    if (!category) {
       throw new ResourceNotFoundException('Category', id);
     }
 
-    return category;
+    const locale = normalizeCatalogLocale(requestedLocale);
+    return {
+      ...localizeCategoryName(category, locale),
+      parent: category.parent
+        ? localizeCategoryName(category.parent, locale)
+        : null,
+      children: category.children.map((child) =>
+        localizeCategoryName(child, locale),
+      ),
+    };
   }
 
   async create(dto: CreateCategoryDto) {
@@ -62,6 +101,8 @@ export class CategoriesService {
     return this.prisma.category.create({
       data: {
         name: dto.name,
+        nameKy: dto.nameKy?.trim() || null,
+        nameEn: dto.nameEn?.trim() || null,
         slug: dto.slug,
         image: dto.image,
         segment: dto.segment,
@@ -121,6 +162,10 @@ export class CategoriesService {
       where: { id },
       data: {
         name: dto.name,
+        nameKy:
+          dto.nameKy === undefined ? undefined : dto.nameKy?.trim() || null,
+        nameEn:
+          dto.nameEn === undefined ? undefined : dto.nameEn?.trim() || null,
         slug: dto.slug,
         image: dto.image,
         segment: dto.segment,
@@ -185,8 +230,4 @@ export class CategoriesService {
 
     return false;
   }
-}
-
-function productOrCategoryNotFound<T>(val: T | null): val is T {
-  return val !== null;
 }

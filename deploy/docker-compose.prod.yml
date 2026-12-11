@@ -1,10 +1,6 @@
-# Production stack for furnitureShop.
-# Lives on the server in /opt/furnitureshop next to .env (see .env.production.example).
-# IMAGE_API, IMAGE_MIGRATE, IMAGE_FRONTEND and IMAGE_TAG are set by deploy.sh.
-#
-#   https://SITE_DOMAIN  -> caddy -> frontend (Next.js; /api/* is proxied by Next to the API)
-#   https://API_DOMAIN   -> caddy -> api      (NestJS; also serves /static/**)
-# Only caddy publishes ports. db, api and frontend are reachable inside the network only.
+# Production stack. Run it through ./dc (sets the image tags of the current release).
+#   SITE_DOMAIN -> nginx -> frontend
+#   API_DOMAIN  -> nginx -> api
 
 name: furnitureshop
 
@@ -19,7 +15,6 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      # postgres 18 images keep data under /var/lib/postgresql/<major>/
       - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -50,7 +45,6 @@ services:
       CORS_ORIGINS: https://${SITE_DOMAIN}
       FRONTEND_BASE_URL: https://${SITE_DOMAIN}
       DEMO_ASSET_BASE_URL: https://${API_DOMAIN}/static/demo
-      # Requests reach the API only through caddy, which lives in this subnet.
       TRUST_PROXY: 172.28.0.0/24
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
@@ -92,31 +86,48 @@ services:
         condition: service_healthy
     networks: [internal]
 
-  caddy:
-    image: caddy:2-alpine
+  nginx:
+    image: nginx:stable-alpine
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN}
       API_DOMAIN: ${API_DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL}
       INGRESS_SHARED_SECRET: ${INGRESS_SHARED_SECRET}
+      SITE_UPSTREAM: frontend:3000
+      API_UPSTREAM: api:3001
+      TRUSTED_PROXY_CIDR: 172.28.0.0/24
+      NGINX_RESOLVER: 127.0.0.11
+      CERT_NAME: ${CERT_NAME:-furnitureshop}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    # reload every 6h to pick up renewed certificates
+    command: ["/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
+    depends_on:
+      - frontend
+      - api
     networks:
       internal:
         ipv4_address: 172.28.0.10
 
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+    networks: [internal]
+
 volumes:
   db-data:
   uploads:
-  caddy-data:
-  caddy-config:
+  letsencrypt:
+  certbot-www:
 
 networks:
   internal:

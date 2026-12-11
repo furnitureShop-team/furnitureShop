@@ -1,5 +1,3 @@
-'use client';
-
 import { useSyncExternalStore } from 'react';
 import { persist } from 'zustand/middleware';
 import type { Product } from '@/types/product';

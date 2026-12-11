@@ -24,6 +24,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { TransferQuantityDto } from './dto/transfer-quantity.dto.js';
 
 @Controller('inventory')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -71,6 +72,14 @@ export class InventoryController {
   @Post('receive')
   receive(@Body() dto: ReceiveInventoryDto, @Req() req: AuthRequest) {
     return this.inventoryService.receive(dto, req.user!.id);
+  }
+
+  @Post('transfers/by-quantity')
+  transferByQuantity(
+    @Body() dto: TransferQuantityDto,
+    @Req() req: AuthRequest,
+  ) {
+    return this.inventoryService.transferByQuantity(dto, req.user!.id);
   }
 
   @Post('transfers')

@@ -25,6 +25,7 @@ import {
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 import { formatCurrency } from '@/lib/format';
 import { PRODUCT_PLACEHOLDER } from '@/lib/product';
+import { CustomSelect } from '@/components/CustomSelect';
 
 type ProductsLoadResult = {
   key: string;
@@ -186,36 +187,35 @@ function AdminProductsList() {
       <div className="mt-6 flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           {t('status')}
-          <select
+          <CustomSelect
             value={status}
+            ariaLabel={t('status')}
             disabled={processingId !== null}
-            onChange={(event) =>
-              navigate({ status: event.target.value as AdminProductsStatus })
+            options={[
+              { value: 'all', label: t('allStatuses') },
+              { value: 'active', label: t('active') },
+              { value: 'inactive', label: t('inactive') },
+            ]}
+            onChange={(value) =>
+              navigate({ status: value as AdminProductsStatus })
             }
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
-          >
-            <option value="all">{t('allStatuses')}</option>
-            <option value="active">{t('active')}</option>
-            <option value="inactive">{t('inactive')}</option>
-          </select>
+            buttonClassName="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          />
         </label>
 
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           {t('pageSize')}
-          <select
-            value={limit}
+          <CustomSelect
+            value={String(limit)}
+            ariaLabel={t('pageSize')}
             disabled={processingId !== null}
-            onChange={(event) =>
-              navigate({ limit: Number(event.target.value) })
-            }
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2"
-          >
-            {availablePageSizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+            options={availablePageSizes.map((size) => ({
+              value: String(size),
+              label: String(size),
+            }))}
+            onChange={(value) => navigate({ limit: Number(value) })}
+            buttonClassName="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          />
         </label>
 
         {result && (
