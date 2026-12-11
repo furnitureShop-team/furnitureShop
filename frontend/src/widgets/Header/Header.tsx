@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { HeaderSearch } from '@/components/search/HeaderSearch';
 import { useEffect, useRef, useState } from 'react';
 
 export const Header = () => {
@@ -148,26 +149,7 @@ export const Header = () => {
             <ThemeToggle />
           </div>
 
-          <button
-            className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center transition hover:text-brand ${focusClass}`}
-            aria-label={t('search')}
-            type="button"
-          >
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
-          </button>
+          <HeaderSearch onOpen={closeMobileMenu} />
 
           <button
             className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center transition hover:text-brand ${focusClass}`}
