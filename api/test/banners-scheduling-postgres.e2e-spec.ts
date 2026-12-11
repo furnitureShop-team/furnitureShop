@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../src/common/guards/roles.guard.js';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ConfigModule } from '@nestjs/config';
 
 describe('Banner scheduling in PostgreSQL', () => {
   let app: INestApplication;
@@ -22,7 +23,7 @@ describe('Banner scheduling in PostgreSQL', () => {
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const guard = { canActivate: () => true };
     const moduleFixture = await Test.createTestingModule({
-      imports: [BannersModule],
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue(guard)

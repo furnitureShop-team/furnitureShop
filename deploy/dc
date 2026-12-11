@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# docker compose for the release that is currently deployed.
+#   ./dc ps
+#   ./dc logs -f api
+#   ./dc up -d api      (e.g. after editing .env)
+set -euo pipefail
+cd "$(dirname "$0")"
+
+prefix="${IMAGE_PREFIX:-$(cat .image-prefix 2>/dev/null || echo ghcr.io/furnitureshop-team/furnitureshop)}"
+# live release: .last-good -> releases/<id> (written by deploy.sh)
+export IMAGE_TAG="${IMAGE_TAG:-$(cat .last-good/release 2>/dev/null || cat .release 2>/dev/null || echo latest)}"
+export CERT_NAME="${CERT_NAME:-$(cat .last-good/cert-name 2>/dev/null || cat .cert-name 2>/dev/null || echo furnitureshop)}"
+export IMAGE_API="$prefix-api"
+export IMAGE_MIGRATE="$prefix-api-migrate"
+export IMAGE_FRONTEND="$prefix-frontend"
+
+files=(-f docker-compose.prod.yml)
+# optional server-local overrides (deploy/ci tests use it too)
+if [[ -f docker-compose.override.yml ]]; then
+  files+=(-f docker-compose.override.yml)
+fi
+exec docker compose "${files[@]}" "$@"

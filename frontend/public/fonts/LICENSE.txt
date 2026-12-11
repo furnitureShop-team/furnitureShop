@@ -1,0 +1,5 @@
+Inter-Regular.ttf and Inter-SemiBold.ttf are Latin and Cyrillic subsets of
+Inter 3.012, Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
+
+They are used to embed text in PDF reports (admin analytics) and are licensed
+under the SIL Open Font License, Version 1.1: https://openfontlicense.org

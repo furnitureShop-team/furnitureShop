@@ -1,8 +1,5 @@
 name: Deploy
 
-# Runs when a pull request dev -> master is merged:
-# guard -> backend + frontend CI -> build & push images to GHCR -> deploy to the server
-# (DB backup -> prisma migrate deploy -> restart -> health check -> rollback on failure).
 on:
   push:
     branches: [master]
@@ -15,8 +12,13 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  SITE_URL: https://${{ vars.SITE_DOMAIN }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  COMMIT_MSG: ${{ github.event.head_commit.message }}
+
 jobs:
-  # Only code that reached master through a merged pull request is deployed.
+  # Only commits that came to master through a merged PR are deployed.
   guard:
     name: Came from a merged PR
     runs-on: ubuntu-latest
@@ -36,11 +38,29 @@ jobs:
           prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
             --jq '[.[] | select(.merged_at != null and .base.ref == "master") | "#\(.number) \(.head.ref) -> \(.base.ref)"] | join(", ")')"
           if [ -z "$prs" ]; then
-            echo "::error::Commit ${GITHUB_SHA::7} was pushed to master directly, not through a merged pull request. Deploy refused."
+            echo "::error::Commit ${GITHUB_SHA::7} was pushed to master directly, not through a merged PR."
             exit 1
           fi
           echo "Merged PR: $prs"
           echo "Deploying ${GITHUB_SHA::7} from PR $prs" >> "$GITHUB_STEP_SUMMARY"
+
+  notify-start:
+    name: Telegram (start)
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    outputs:
+      message_id: ${{ steps.tg.outputs.message_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - id: tg
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: bash .github/scripts/notify-telegram.sh start
 
   backend-ci:
     needs: guard
@@ -72,17 +92,13 @@ jobs:
             context: frontend
             target: runtime
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Check repository variables
-        env:
-          API_DOMAIN: ${{ vars.API_DOMAIN }}
+        if: vars.API_DOMAIN == ''
         run: |
-          if [ -z "$API_DOMAIN" ]; then
-            echo "::error::Repository variable API_DOMAIN is not set (Settings -> Secrets and variables -> Actions -> Variables)."
-            exit 1
-          fi
+          echo "::error::Repository variable API_DOMAIN is not set."
+          exit 1
 
       - name: Image name
         id: image
@@ -114,20 +130,32 @@ jobs:
 
   deploy:
     name: Deploy to server
-    needs: build
+    needs: [build, notify-start]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
       name: production
-      url: https://${{ vars.SITE_DOMAIN }}
+      url: ${{ env.SITE_URL }}
     permissions:
       contents: read
       packages: read
     env:
       APP_DIR: /opt/furnitureshop
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - name: Telegram (deploying)
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          S_GUARD: success
+          S_BACKEND: success
+          S_FRONTEND: success
+          S_BUILD: success
+        run: bash .github/scripts/notify-telegram.sh update "${{ needs.notify-start.outputs.message_id }}"
 
       - name: Configure SSH
         env:
@@ -143,21 +171,21 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          {
-            echo "Host deploy-target"
-            echo "  HostName $DEPLOY_HOST"
-            echo "  User $DEPLOY_USER"
-            echo "  IdentityFile ~/.ssh/deploy_key"
-            echo "  IdentitiesOnly yes"
-            echo "  StrictHostKeyChecking yes"
-            echo "  ServerAliveInterval 30"
-          } >> ~/.ssh/config
+          cat >> ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $DEPLOY_HOST
+            User $DEPLOY_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          EOF
 
       - name: Upload deploy files
         run: |
-          scp deploy/docker-compose.prod.yml deploy/Caddyfile deploy/deploy.sh \
+          scp -r deploy/docker-compose.prod.yml deploy/deploy.sh deploy/dc deploy/nginx \
             deploy/.env.production.example "deploy-target:$APP_DIR/"
-          ssh deploy-target "chmod +x $APP_DIR/deploy.sh"
+          ssh deploy-target "chmod +x $APP_DIR/deploy.sh $APP_DIR/dc"
 
       - name: Log the server in to GHCR
         env:
@@ -176,5 +204,25 @@ jobs:
         run: ssh deploy-target "docker logout ghcr.io" || true
 
       - name: Summary
-        if: success()
-        run: echo "### Deployed \`${GITHUB_SHA::7}\` to https://${{ vars.SITE_DOMAIN }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "### Deployed \`${GITHUB_SHA::7}\` to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  notify-finish:
+    name: Telegram (result)
+    needs: [guard, notify-start, backend-ci, frontend-ci, build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          S_GUARD: ${{ needs.guard.result }}
+          S_BACKEND: ${{ needs.backend-ci.result }}
+          S_FRONTEND: ${{ needs.frontend-ci.result }}
+          S_BUILD: ${{ needs.build.result }}
+          S_DEPLOY: ${{ needs.deploy.result }}
+        run: bash .github/scripts/notify-telegram.sh finish "${{ needs.notify-start.outputs.message_id }}"
