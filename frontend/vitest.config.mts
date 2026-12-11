@@ -31,6 +31,9 @@ export default defineConfig({
       'test/storefront-header.test.tsx',
       'test/admin-product-form.test.tsx',
       'test/storefront-localization.vitest.ts',
+      'test/admin-analytics-period.vitest.ts',
+      'test/admin-analytics-dashboard.test.tsx',
+      'test/admin-analytics-report.vitest.ts',
     ],
   },
 });
