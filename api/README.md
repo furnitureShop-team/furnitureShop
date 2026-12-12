@@ -1288,3 +1288,26 @@ PostgreSQL, including literal wildcard characters, filters and pagination.
 Run e2e tests only against a separate database configured by `TEST_DATABASE_URL`,
 with existing migrations applied first. Fixtures use unique IDs and clean up
 only their own products and categories.
+
+## Вход через Google
+
+API принимает Google ID token через `POST /auth/google`. Один и тот же ID
+клиента OAuth 2.0 типа **Web application** нужно настроить во фронтенде и
+передать API через переменную окружения `GOOGLE_CLIENT_ID`.
+
+### Настройка Google Cloud
+
+1. Откройте Google Cloud Console и создайте проект или выберите существующий.
+2. Настройте экран согласия OAuth: укажите название приложения и контактный
+   адрес поддержки.
+3. Создайте идентификатор клиента OAuth 2.0 типа **Web application**.
+4. Добавьте адреса витрины в поле **Authorized JavaScript origins**:
+  - `http://localhost:3000` — для локальной разработки;
+  - `https://<домен-витрины>` — для production.
+5. Укажите полученный идентификатор клиента в переменной `GOOGLE_CLIENT_ID`
+   для API.
+6. Укажите тот же идентификатор клиента во фронтенде для Google Identity
+   Services.
+
+В **Authorized JavaScript origins** указываются только схема, домен и, при
+необходимости, порт. Не добавляйте путь API или другие пути.
