@@ -239,8 +239,8 @@ test('keeps mobile and desktop theme controls synchronized', async ({
 });
 
 test('closes the desktop language dropdown when its trigger is hidden at a mobile breakpoint', async ({
-                                                                                                        page,
-                                                                                                      }) => {
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockGuestApi(page);
   await page.goto('/en/about');
@@ -264,8 +264,8 @@ test('closes the desktop language dropdown when its trigger is hidden at a mobil
 });
 
 test('shows the selected locale without clipping at 320px', async ({
-                                                                     page,
-                                                                   }) => {
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 650 });
   await mockGuestApi(page);
   await page.goto('/en/about');
@@ -284,15 +284,16 @@ test('shows the selected locale without clipping at 320px', async ({
   await expect(selectedLocale).toBeVisible();
 
   const textIsNotClipped = await selectedLocale.evaluate(
-    (element) => element.clientWidth > 0 && element.scrollWidth <= element.clientWidth,
+    (element) =>
+      element.clientWidth > 0 && element.scrollWidth <= element.clientWidth,
   );
 
   expect(textIsNotClipped).toBe(true);
 });
 
 test('closes the desktop language dropdown on Escape when focus is on the body', async ({
-                                                                                          page,
-                                                                                        }) => {
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockGuestApi(page);
   await page.goto('/en/about');

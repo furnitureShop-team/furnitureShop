@@ -134,10 +134,7 @@ export function CustomSelect({
 
       let ancestor: HTMLElement | null = trigger;
 
-      while (
-        ancestor &&
-        window.getComputedStyle(ancestor).display !== 'none'
-        ) {
+      while (ancestor && window.getComputedStyle(ancestor).display !== 'none') {
         ancestor = ancestor.parentElement;
       }
 
