@@ -67,6 +67,7 @@ describe('AuthService Google sign-in', () => {
     const result = await service.loginWithGoogle({
       googleId: 'google-sub-123',
       email: 'person@example.com',
+      emailTrusted: false,
       displayName: 'Person Example',
     });
 
@@ -89,18 +90,20 @@ describe('AuthService Google sign-in', () => {
     });
   });
 
-  it('links a verified Google identity to an existing USER by email', async () => {
+  it('links a trusted Google identity to an existing USER by email', async () => {
     userModel.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: 'existing-user-id',
       role: Role.USER,
       googleId: null,
+      password: null,
     });
     userModel.updateMany.mockResolvedValue({ count: 1 });
     usersService.findPublicById.mockResolvedValue({ id: 'existing-user-id' });
 
     await service.loginWithGoogle({
       googleId: 'google-sub-123',
-      email: 'person@example.com',
+      email: 'person@gmail.com',
+      emailTrusted: true,
       displayName: 'Person Example',
     });
 
@@ -115,6 +118,59 @@ describe('AuthService Google sign-in', () => {
     expect(prismaService.refreshToken.create).toHaveBeenCalledTimes(1);
   });
 
+  it('requires the existing password before linking an untrusted email', async () => {
+    userModel.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'existing-user-id',
+      role: Role.USER,
+      googleId: null,
+      password: 'stored-password-hash',
+    });
+
+    await expect(
+      service.loginWithGoogle({
+        googleId: 'google-sub-123',
+        email: 'person@example.com',
+        emailTrusted: false,
+        displayName: 'Person Example',
+      }),
+    ).rejects.toThrow('A valid account password is required');
+
+    expect(userModel.updateMany).not.toHaveBeenCalled();
+    expect(prismaService.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('requires the existing password when an email conflict is found after account creation', async () => {
+    const emailConflict = new Prisma.PrismaClientKnownRequestError(
+      'Unique constraint failed',
+      { code: 'P2002', clientVersion: '6.19.3' },
+    );
+
+    userModel.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'raced-user-id',
+        role: Role.USER,
+        googleId: null,
+        password: 'stored-password-hash',
+      });
+
+    userModel.create.mockRejectedValueOnce(emailConflict);
+
+    await expect(
+      service.loginWithGoogle({
+        googleId: 'google-sub-123',
+        email: 'person@example.com',
+        emailTrusted: false,
+        displayName: 'Person Example',
+      }),
+    ).rejects.toThrow('A valid account password is required');
+
+    expect(userModel.updateMany).not.toHaveBeenCalled();
+    expect(prismaService.refreshToken.create).not.toHaveBeenCalled();
+  });
+
   it('refuses Google sign-in for staff accounts', async () => {
     userModel.findUnique.mockResolvedValueOnce({
       id: 'admin-id',
@@ -125,6 +181,7 @@ describe('AuthService Google sign-in', () => {
       service.loginWithGoogle({
         googleId: 'google-sub-123',
         email: 'admin@example.com',
+        emailTrusted: false,
         displayName: 'Admin',
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
@@ -154,6 +211,7 @@ describe('AuthService Google sign-in', () => {
     await service.loginWithGoogle({
       googleId: 'google-sub-123',
       email: 'person@example.com',
+      emailTrusted: false,
       displayName: 'Person Example',
     });
 

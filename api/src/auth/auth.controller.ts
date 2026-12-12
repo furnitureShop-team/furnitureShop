@@ -119,7 +119,10 @@ export class AuthController {
     const identity = await this.googleIdentityService.verifyIdToken(
       dto.idToken,
     );
-    const result = await this.authService.loginWithGoogle(identity);
+    const result = await this.authService.loginWithGoogle(
+      identity,
+      dto.password,
+    );
 
     this.setRefreshCookie(response, result.refreshToken);
 

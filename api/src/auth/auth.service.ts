@@ -75,7 +75,7 @@ export class AuthService {
     return this.generateTokenPair(user.id, user.role);
   }
 
-  async loginWithGoogle(identity: GoogleIdentity) {
+  async loginWithGoogle(identity: GoogleIdentity, password?: string) {
     const existingGoogleUser = await this.prisma.user.findUnique({
       where: { googleId: identity.googleId },
       select: { id: true, role: true },
@@ -91,11 +91,11 @@ export class AuthService {
 
     const existingEmailUser = await this.prisma.user.findUnique({
       where: { email: identity.email },
-      select: { id: true, role: true, googleId: true },
+      select: { id: true, role: true, googleId: true, password: true },
     });
 
     if (existingEmailUser) {
-      return this.linkGoogleIdentity(existingEmailUser, identity);
+      return this.linkGoogleIdentity(existingEmailUser, identity, password);
     }
 
     const maxAttempts = 5;
@@ -140,11 +140,11 @@ export class AuthService {
 
         const racedEmailUser = await this.prisma.user.findUnique({
           where: { email: identity.email },
-          select: { id: true, role: true, googleId: true },
+          select: { id: true, role: true, googleId: true, password: true },
         });
 
         if (racedEmailUser) {
-          return this.linkGoogleIdentity(racedEmailUser, identity);
+          return this.linkGoogleIdentity(racedEmailUser, identity, password);
         }
 
         if (attempt === maxAttempts - 1) {
@@ -643,8 +643,14 @@ export class AuthService {
   }
 
   private async linkGoogleIdentity(
-    user: { id: string; role: Role; googleId: string | null },
+    user: {
+      id: string;
+      role: Role;
+      googleId: string | null;
+      password: string | null;
+    },
     identity: GoogleIdentity,
+    password?: string,
   ) {
     this.ensureGoogleUserRole(user.role);
 
@@ -655,6 +661,20 @@ export class AuthService {
     }
 
     if (!user.googleId) {
+      if (!identity.emailTrusted) {
+        const passwordMatches =
+          password &&
+          Buffer.byteLength(password, 'utf8') <= 72 &&
+          user.password &&
+          (await bcrypt.compare(password, user.password));
+
+        if (!passwordMatches) {
+          throw new UnauthorizedException(
+            'A valid account password is required to link this Google account',
+          );
+        }
+      }
+
       const result = await this.prisma.user.updateMany({
         where: {
           id: user.id,

@@ -8,6 +8,7 @@ import { OAuth2Client } from 'google-auth-library';
 export type GoogleIdentity = {
   googleId: string;
   email: string;
+  emailTrusted: boolean;
   displayName: string | null;
 };
 
@@ -50,9 +51,13 @@ export class GoogleIdentityService {
       throw new UnauthorizedException('Invalid Google ID token');
     }
 
+    const email = payload.email.trim().toLowerCase();
+    const hostedDomain = payload.hd?.trim();
+
     return {
       googleId: payload.sub,
-      email: payload.email.trim().toLowerCase(),
+      email,
+      emailTrusted: email.endsWith('@gmail.com') || Boolean(hostedDomain),
       displayName: payload.name?.trim() || null,
     };
   }

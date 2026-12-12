@@ -34,6 +34,7 @@ describe('GoogleIdentityService', () => {
     await expect(service.verifyIdToken('valid-id-token')).resolves.toEqual({
       googleId: 'google-sub-123',
       email: 'person@example.com',
+      emailTrusted: false,
       displayName: 'Person Example',
     });
 
