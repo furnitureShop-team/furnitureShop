@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -7,13 +8,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { createHash, createHmac, randomBytes, randomInt } from 'crypto';
 import type { RegisterDto } from './dto/register.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PasswordResetEmailService } from './password-reset-email.service.js';
+import type { GoogleIdentity } from './google-identity.service.js';
 
 const PASSWORD_RESET_TTL_MS = 2 * 60 * 1000;
 const PASSWORD_RESET_RESEND_COOLDOWN_MS = 2 * 60 * 1000;
@@ -73,6 +75,91 @@ export class AuthService {
     return this.generateTokenPair(user.id, user.role);
   }
 
+  async loginWithGoogle(identity: GoogleIdentity, password?: string) {
+    const existingGoogleUser = await this.prisma.user.findUnique({
+      where: { googleId: identity.googleId },
+      select: { id: true, role: true },
+    });
+
+    if (existingGoogleUser) {
+      this.ensureGoogleUserRole(existingGoogleUser.role);
+      return this.generateTokenPair(
+        existingGoogleUser.id,
+        existingGoogleUser.role,
+      );
+    }
+
+    const existingEmailUser = await this.prisma.user.findUnique({
+      where: { email: identity.email },
+      select: { id: true, role: true, googleId: true, password: true },
+    });
+
+    if (existingEmailUser) {
+      return this.linkGoogleIdentity(existingEmailUser, identity, password);
+    }
+
+    const maxAttempts = 5;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const username = `google_${randomBytes(12).toString('hex')}`;
+
+      try {
+        const user = await this.prisma.user.create({
+          data: {
+            email: identity.email,
+            username,
+            displayName: identity.displayName,
+            password: null,
+            googleId: identity.googleId,
+            role: Role.USER,
+          },
+          select: { id: true, role: true },
+        });
+
+        return this.generateTokenPair(user.id, user.role);
+      } catch (error) {
+        if (
+          !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+          error.code !== 'P2002'
+        ) {
+          throw error;
+        }
+
+        const racedGoogleUser = await this.prisma.user.findUnique({
+          where: { googleId: identity.googleId },
+          select: { id: true, role: true },
+        });
+
+        if (racedGoogleUser) {
+          this.ensureGoogleUserRole(racedGoogleUser.role);
+          return this.generateTokenPair(
+            racedGoogleUser.id,
+            racedGoogleUser.role,
+          );
+        }
+
+        const racedEmailUser = await this.prisma.user.findUnique({
+          where: { email: identity.email },
+          select: { id: true, role: true, googleId: true, password: true },
+        });
+
+        if (racedEmailUser) {
+          return this.linkGoogleIdentity(racedEmailUser, identity, password);
+        }
+
+        if (attempt === maxAttempts - 1) {
+          throw new ConflictException(
+            'Could not generate a unique username for Google account',
+          );
+        }
+      }
+    }
+
+    throw new ConflictException(
+      'Could not generate a unique username for Google account',
+    );
+  }
+
   async login(
     identifier: { email?: string; username?: string },
     password: string,
@@ -88,8 +175,14 @@ export class AuthService {
         ? await this.usersService.findByUsername(identifier.username.trim())
         : null;
 
+    if (user && !user.password) {
+      throw new UnauthorizedException(
+        'This account has no password. Sign in with Google or reset your password.',
+      );
+    }
+
     const validPassword = user
-      ? await bcrypt.compare(password, user.password)
+      ? await bcrypt.compare(password, user.password!)
       : false;
 
     if (!user || !validPassword) {
@@ -547,5 +640,74 @@ export class AuthService {
       tokenUse: 'access',
     });
     return { accessToken, tokenType: 'Bearer' as const };
+  }
+
+  private async linkGoogleIdentity(
+    user: {
+      id: string;
+      role: Role;
+      googleId: string | null;
+      password: string | null;
+    },
+    identity: GoogleIdentity,
+    password?: string,
+  ) {
+    this.ensureGoogleUserRole(user.role);
+
+    if (user.googleId && user.googleId !== identity.googleId) {
+      throw new UnauthorizedException(
+        'This account is linked to another Google account',
+      );
+    }
+
+    if (!user.googleId) {
+      if (!identity.emailTrusted) {
+        const passwordMatches =
+          password &&
+          Buffer.byteLength(password, 'utf8') <= 72 &&
+          user.password &&
+          (await bcrypt.compare(password, user.password));
+
+        if (!passwordMatches) {
+          throw new UnauthorizedException(
+            'A valid account password is required to link this Google account',
+          );
+        }
+      }
+
+      const result = await this.prisma.user.updateMany({
+        where: {
+          id: user.id,
+          role: Role.USER,
+          googleId: null,
+        },
+        data: { googleId: identity.googleId },
+      });
+
+      if (result.count !== 1) {
+        const linkedGoogleUser = await this.prisma.user.findUnique({
+          where: { googleId: identity.googleId },
+          select: { id: true, role: true },
+        });
+
+        if (!linkedGoogleUser || linkedGoogleUser.id !== user.id) {
+          throw new UnauthorizedException(
+            'This account is linked to another Google account',
+          );
+        }
+
+        this.ensureGoogleUserRole(linkedGoogleUser.role);
+      }
+    }
+
+    return this.generateTokenPair(user.id, user.role);
+  }
+
+  private ensureGoogleUserRole(role: Role): void {
+    if (role !== Role.USER) {
+      throw new UnauthorizedException(
+        'Google sign-in is available only for customer accounts',
+      );
+    }
   }
 }
