@@ -306,7 +306,7 @@ export const Header = () => {
             </Link>
           ))}
         </nav>
-        <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 border-t border-gray-100 pt-3">
+        <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 border-t border-gray-100 pt-3 min-[400px]:grid-cols-2">
           <div className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700">
             <span>{t('language')}:</span>
             <CustomSelect

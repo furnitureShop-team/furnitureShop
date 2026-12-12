@@ -115,10 +115,39 @@ export function CustomSelect({
       }
     };
 
-    const updateMenuPosition = () => {
-      const bounds = triggerRef.current?.getBoundingClientRect();
-      if (!bounds) return;
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
 
+      event.preventDefault();
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    };
+
+    const updateMenuPosition = () => {
+      const trigger = triggerRef.current;
+
+      if (!trigger || !trigger.isConnected) {
+        setIsOpen(false);
+        setMenuStyle(null);
+        return;
+      }
+
+      let ancestor: HTMLElement | null = trigger;
+
+      while (
+        ancestor &&
+        window.getComputedStyle(ancestor).display !== 'none'
+        ) {
+        ancestor = ancestor.parentElement;
+      }
+
+      if (ancestor) {
+        setIsOpen(false);
+        setMenuStyle(null);
+        return;
+      }
+
+      const bounds = trigger.getBoundingClientRect();
       const viewportPadding = 8;
       const maxWidth = window.innerWidth - 2 * viewportPadding;
       const width = Math.min(Math.max(bounds.width, menuMinWidth), maxWidth);
@@ -144,6 +173,7 @@ export function CustomSelect({
 
     document.addEventListener('pointerdown', closeOnOutsideFocusOrPointer);
     document.addEventListener('focusin', closeOnOutsideFocusOrPointer);
+    document.addEventListener('keydown', closeOnEscape);
     window.addEventListener('resize', updateMenuPosition);
     window.addEventListener('scroll', updateMenuPosition, true);
     updateMenuPosition();
@@ -151,6 +181,7 @@ export function CustomSelect({
     return () => {
       document.removeEventListener('pointerdown', closeOnOutsideFocusOrPointer);
       document.removeEventListener('focusin', closeOnOutsideFocusOrPointer);
+      document.removeEventListener('keydown', closeOnEscape);
       window.removeEventListener('resize', updateMenuPosition);
       window.removeEventListener('scroll', updateMenuPosition, true);
     };
