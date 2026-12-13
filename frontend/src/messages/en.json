@@ -605,8 +605,9 @@
       "orders": "Orders",
       "users": "Users",
       "banners": "Banners",
-      "analytics": "Analytics",
-      "contacts": "Contacts"
+      "contacts": "Contacts",
+      "about": "About page",
+      "analytics": "Analytics"
     },
     "roles": {
       "USER": "Customer",
@@ -615,6 +616,38 @@
       "WAREHOUSE": "Warehouse staff"
     },
     "language": "Language"
+  },
+  "AdminAbout": {
+    "title": "About page",
+    "description": "Manage the page title, introduction, and highlight cards in Russian, Kyrgyz, and English.",
+    "loading": "Loading content...",
+    "loadError": "Failed to load page content.",
+    "pageContent": "Main content",
+    "pageTitle": "Page title",
+    "pageDescription": "Introduction",
+    "savePage": "Save main content",
+    "pageSaveSuccess": "Main content saved.",
+    "highlights": "Highlight cards",
+    "addHighlight": "Add card",
+    "highlightTitle": "Card title",
+    "highlightDescription": "Card description",
+    "createHighlight": "Create card",
+    "updateHighlight": "Save card",
+    "deleteHighlight": "Delete",
+    "confirmDelete": "Delete this card?",
+    "highlightCreateSuccess": "Card added.",
+    "highlightUpdateSuccess": "Card saved.",
+    "highlightDeleteSuccess": "Card deleted.",
+    "saveError": "Failed to save changes.",
+    "deleteError": "Failed to delete the card.",
+    "emptyHighlights": "There are no cards yet.",
+    "saving": "Saving...",
+    "creating": "Adding...",
+    "locales": {
+      "ru": "Russian",
+      "ky": "Kyrgyz",
+      "en": "English"
+    }
   },
   "AdminUsers": {
     "title": "Users",

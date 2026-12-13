@@ -448,6 +448,30 @@ enum SocialPlatform {
   TELEGRAM
 }
 
+
+model AboutPage {
+  id          String   @id @default("main")
+  title       Json
+  description Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  highlights AboutHighlight[]
+}
+
+model AboutHighlight {
+  id          String   @id @default(uuid())
+  title       Json
+  description Json
+  sortOrder   Int      @default(0)
+  pageId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  page AboutPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+
 enum FinanceEntryType {
   INCOME
   EXPENSE
