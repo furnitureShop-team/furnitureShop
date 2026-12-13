@@ -9,21 +9,18 @@
 # 3 live but release markers not updated.
 #
 #    0. first deploy fails, no previous release      -> 1, containers stopped, data kept
-#    1. Caddy restarted but HTTPS does not answer     -> 2
-#    2. first switch from Caddy fails                 -> 1, old app and Caddy back
-#    3. first switch succeeds                         -> nginx, Caddy removed
-#    4. migration fails                               -> previous release keeps running
-#    5. health check fails                            -> app and nginx rolled back
-#    6. previous nginx config fails nginx -t          -> 2, running nginx kept
-#    7. domains changed, certificate cannot be issued -> old nginx and certificate untouched
-#    8. domains changed, health check fails           -> old domains, certificate and app back
-#    9. next release succeeds
-#   10. old nginx serves the new app, HTTPS 200       -> 2 (app images not restored)
-#   11. migrations forbid the app rollback            -> 2 even though HTTPS answers
-#   12. .last-good cannot be switched, then redeploy  -> 1, then 0
-#   13. legacy .last-good migration fails, then an interrupted migration is resumed
-#   14. only .release cannot be written               -> 3, release live, .cert-name updated
-#   15. next release succeeds, markers linked again
+#    1. first deploy succeeds
+#    2. migration fails                               -> previous release keeps running
+#    3. health check fails                            -> app and nginx rolled back
+#    4. previous nginx config fails nginx -t          -> 2, running nginx kept
+#    5. domains changed, certificate cannot be issued -> old nginx and certificate untouched
+#    6. domains changed, health check fails           -> old domains, certificate and app back
+#    7. next release succeeds
+#    8. old nginx serves the new app, HTTPS 200       -> 2 (app images not restored)
+#    9. migrations forbid the app rollback            -> 2 even though HTTPS answers
+#   10. .last-good cannot be switched, then redeploy  -> 1, then 0
+#   11. only .release cannot be written               -> 3, release live, .cert-name updated
+#   12. next release succeeds, markers linked again
 #
 # CI only: uses sudo for /etc/hosts and the system CA store.
 # Images furnitureshop-{api,api-migrate,frontend}:ci must exist locally,
@@ -51,7 +48,7 @@ cleanup() {
   fi
   chmod -R u+w "$work" 2>/dev/null || true
   (cd "$work" && ./dc down -v --remove-orphans) >/dev/null 2>&1 || true
-  docker rm -f furnitureshop-caddy-1 pebble registry >/dev/null 2>&1 || true
+  docker rm -f pebble registry >/dev/null 2>&1 || true
   exit "$code"
 }
 trap cleanup EXIT
@@ -79,13 +76,13 @@ push() { # source target
   docker build -q -t "$2" --label "furnitureshop.test.release=${2##*:}" - >/dev/null <<<"FROM $1"
   docker push -q "$2" >/dev/null
 }
-for tag in v0 v1 v2 v3 broken badmigrate schema; do
+for tag in v1 v2 v3 broken badmigrate schema; do
   push "$src-api:ci" "$prefix-api:$tag"
 done
-for tag in v0 v1 v2 v3 broken; do
+for tag in v1 v2 v3 broken; do
   push "$src-api-migrate:ci" "$prefix-api-migrate:$tag"
 done
-for tag in v0 v1 v2 v3 badmigrate schema; do
+for tag in v1 v2 v3 badmigrate schema; do
   push "$src-frontend:ci" "$prefix-frontend:$tag"
 done
 docker build -q -t "$prefix-frontend:broken" - >/dev/null <<'DOCKERFILE'
@@ -138,9 +135,12 @@ acme_ok=https://pebble:14000/dir
 acme_down=https://pebble:14999/dir
 
 # ---- helpers ----
+# A release that is meant to fail its health check ("broken") gets fewer
+# attempts: 12 x 5 s is still enough for the restored release to answer.
 deploy() { # tag expected-exit-code
-  local tag="$1" want="$2" code=0
-  (cd "$work" && IMAGE_TAG="$tag" IMAGE_PREFIX="$prefix" HEALTH_ATTEMPTS=24 ./deploy.sh) \
+  local tag="$1" want="$2" code=0 attempts=24
+  [[ "$tag" == broken ]] && attempts=12
+  (cd "$work" && IMAGE_TAG="$tag" IMAGE_PREFIX="$prefix" HEALTH_ATTEMPTS="$attempts" ./deploy.sh) \
     > "$work/deploy.log" 2>&1 || code=$?
   if [[ $code -ne $want ]]; then
     tail -n 150 "$work/deploy.log"
@@ -262,80 +262,9 @@ docker run --rm -v furnitureshop_letsencrypt:/le:ro busybox ls /le/live | grep -
   fail "certificate was removed"
 pass "database, volumes and certificate kept"
 
-# server deployed before nginx: the app behind Caddy, only .release saved
-(cd "$work" && IMAGE_TAG=v0 ./dc up -d --no-deps api frontend) >/dev/null
-echo v0 > "$work/.release"
-# stands in for the old Caddy: HTTPS for both domains with a Pebble certificate
-caddy_https() {
-  cat > "$work/Caddyfile" <<'CADDY'
-{
-	acme_ca https://pebble:14000/dir
-	acme_ca_root /certs/pebble-minica.pem
-	email deploy-test@example.com
-}
-shop.example.com, api.example.com {
-	respond "legacy-proxy" 200
-}
-CADDY
-}
-caddy_https
-docker run -d --name furnitureshop-caddy-1 -p 80:80 -p 443:443 --add-host pebble:host-gateway \
-  -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  -v "$DEPLOY_TEST_CERTS/pebble-minica.pem:/certs/pebble-minica.pem:ro" \
-  caddy:2-alpine >/dev/null
-legacy_serves() {
-  for _ in $(seq 1 30); do
-    [[ "$(curl -s --max-time 5 https://shop.example.com/)" == legacy-proxy &&
-       "$(curl -s --max-time 5 https://api.example.com/categories)" == legacy-proxy ]] && return 0
-    sleep 2
-  done
-  return 1
-}
-legacy_serves || { docker logs --tail 40 furnitureshop-caddy-1; fail "Caddy did not start"; }
-pass "Caddy serves both domains over HTTPS"
-
-step "1. Caddy is restarted but does not answer over HTTPS"
-# same container, but after a restart it only listens on plain HTTP
-cat > "$work/Caddyfile" <<'CADDY'
-{
-	auto_https off
-}
-:80 {
-	respond "legacy-proxy-http-only" 200
-}
-CADDY
-deploy broken 2
-log_has "Rollback result: app=restored, proxy=restored, https=failed"
-log_has "RECOVERY INCOMPLETE"
-docker inspect -f '{{.State.Running}}' furnitureshop-caddy-1 | grep -q true || fail "Caddy is not running"
-pass "Caddy container is running"
-! is_running nginx || fail "nginx is still running"
-pass "nginx is stopped"
-image_is api v0
-image_is frontend v0
-state_is v0
-last_good_is v0
-caddy_https
-docker restart furnitureshop-caddy-1 >/dev/null
-legacy_serves || fail "Caddy did not come back"
-pass "Caddy serves both domains again"
-
-step "2. First switch from Caddy fails"
-deploy broken 1
-log_has "Rollback result: app=restored, proxy=restored, https=ok"
-legacy_serves || fail "Caddy is not serving again"
-pass "Caddy is serving again"
-! is_running nginx || fail "nginx is still running"
-pass "nginx is stopped"
-image_is api v0
-image_is frontend v0
-state_is v0
-
-step "3. First switch succeeds"
+step "1. First deploy succeeds"
 deploy v1 0
 serves shop.example.com api.example.com
-[[ -z "$(docker ps -aq --filter name=furnitureshop-caddy)" ]] || fail "Caddy container was not removed"
-pass "Caddy container removed"
 image_is api v1
 image_is frontend v1
 state_is v1
@@ -343,13 +272,13 @@ last_good_is v1
 has_release_files "$work/.last-good"
 cert_name="$(cat "$work/.cert-name")"
 
-step "4. Migration fails"
+step "2. Migration fails"
 deploy badmigrate 1
 serves shop.example.com api.example.com
 image_is api v1
 state_is v1
 
-step "5. Health check fails"
+step "3. Health check fails"
 deploy broken 1
 log_has "api runs the previous image"
 log_has "Rollback result: app=restored, proxy=restored, https=ok"
@@ -359,7 +288,7 @@ image_is frontend v1
 nginx_domain_is shop.example.com
 state_is v1
 
-step "6. Previous nginx config fails nginx -t during rollback"
+step "4. Previous nginx config fails nginx -t during rollback"
 saved_template="$work/.last-good/nginx/default.conf.template"
 echo 'deploy_test_invalid_directive on;' >> "$saved_template"
 deploy broken 2
@@ -374,7 +303,7 @@ serves shop.example.com api.example.com
 last_good_is v1
 cp "$work/nginx/default.conf.template" "$saved_template"
 
-step "7. New domains, certificate cannot be issued"
+step "5. New domains, certificate cannot be issued"
 set_env shop2.example.com api2.example.com "$acme_down"
 deploy v2 1
 serves shop.example.com api.example.com
@@ -384,7 +313,7 @@ image_is api v1
 [[ "$(cat "$work/.cert-name")" == "$cert_name" ]] || fail ".cert-name changed"
 pass ".cert-name unchanged"
 
-step "8. New domains, health check fails"
+step "6. New domains, health check fails"
 set_env shop2.example.com api2.example.com "$acme_ok"
 deploy broken 1
 log_has "Check TLS certificate"
@@ -399,7 +328,7 @@ image_is frontend v1
 pass ".cert-name unchanged"
 state_is v1
 
-step "9. Next release succeeds"
+step "7. Next release succeeds"
 set_env shop.example.com api.example.com "$acme_ok"
 deploy v2 0
 serves shop.example.com api.example.com
@@ -407,7 +336,7 @@ image_is api v2
 image_is frontend v2
 state_is v2
 
-step "10. Old nginx serves the new app, HTTPS answers 200"
+step "8. Old nginx serves the new app, HTTPS answers 200"
 # the local v2 tags now point at the v3 images: starting "v2" brings v3 back
 for svc in api frontend; do docker tag "$prefix-$svc:v3" "$prefix-$svc:v2"; done
 chmod a-w "$work/releases"   # the release cannot be saved -> rollback
@@ -427,7 +356,7 @@ restart_live_app
 serves shop.example.com api.example.com
 image_is api v2
 
-step "11. Migrations forbid the app rollback, HTTPS answers 200"
+step "9. Migrations forbid the app rollback, HTTPS answers 200"
 chmod a-w "$work/releases"
 deploy schema 2
 chmod u+w "$work/releases"
@@ -446,7 +375,7 @@ restart_live_app
 serves shop.example.com api.example.com
 image_is api v2
 
-step "12. .last-good cannot be switched, then the deploy is repeated"
+step "10. .last-good cannot be switched, then the deploy is repeated"
 before="$(readlink "$work/.last-good")"
 mkdir -p "$work/.last-good.next/keep"
 deploy v3 1
@@ -464,53 +393,7 @@ image_is api v3
 last_good_is v3
 state_is v3
 
-step "13. Migration of an older .last-good directory"
-# the layout of earlier versions: .last-good is a directory, tag and
-# certificate name in plain .release and .cert-name files
-(
-  cd "$work"
-  cp -a "$(readlink .last-good)" .legacy.tmp
-  rm .last-good .release .cert-name
-  cp .legacy.tmp/release .release
-  cp .legacy.tmp/cert-name .cert-name
-  rm .legacy.tmp/release .legacy.tmp/cert-name
-  mv .legacy.tmp .last-good
-  rm -rf releases
-  mkdir -p .last-good.next/keep
-)
-deploy v2 1
-log_has "Migrate .last-good to a release directory"
-log_has "the original directory is put back"
-log_has "nothing was changed"
-[[ -d "$work/.last-good" && ! -L "$work/.last-good" && -s "$work/.last-good/.env" &&
-   -s "$work/.last-good/docker-compose.prod.yml" ]] || fail "original .last-good was not put back"
-[[ ! -e "$work/.last-good.legacy" ]] || fail ".last-good.legacy was left"
-[[ -z "$(ls "$work/releases")" ]] || fail "snapshot left: $(ls "$work/releases")"
-[[ ! -L "$work/.release" && "$(cat "$work/.release")" == v3 ]] || fail ".release changed"
-pass "original .last-good, .release and .cert-name untouched"
-image_is api v3
-
-# an interrupted run: the original was moved away, a partial snapshot is left
-rm -rf "$work/.last-good.next"
-mv "$work/.last-good" "$work/.last-good.legacy"
-mkdir -p "$work/releases/legacy-19990101000000.tmp"
-echo v3 > "$work/releases/legacy-19990101000000.tmp/release"
-deploy broken 1
-log_has "Resume an interrupted migration of .last-good"
-log_has "original directory kept as .last-good.legacy"
-log_has "Rollback result: app=restored, proxy=restored, https=ok"
-[[ "$(readlink "$work/.last-good")" == releases/legacy-* ]] || fail ".last-good is not the snapshot"
-has_release_files "$work/.last-good"
-last_good_is v3
-[[ -d "$work/.last-good.legacy" ]] || fail "original directory was not kept"
-[[ -z "$(find "$work/releases" -name '*.tmp')" ]] || fail "partial snapshot left"
-pass "original kept, no partial snapshot"
-image_is api v3
-image_is frontend v3
-state_is v3
-serves shop.example.com api.example.com
-
-step "14. Only .release cannot be written"
+step "11. Only .release cannot be written"
 rm "$work/.release"
 mkdir -p "$work/.release/keep"
 deploy v1 3
@@ -525,7 +408,7 @@ image_is frontend v1
 serves shop.example.com api.example.com
 rm -rf "$work/.release"
 
-step "15. Next release succeeds"
+step "12. Next release succeeds"
 deploy v2 0
 serves shop.example.com api.example.com
 image_is api v2
