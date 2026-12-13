@@ -21,7 +21,7 @@
 #   10. .last-good cannot be switched, then redeploy  -> 1, then 0
 #   11. only .release cannot be written               -> 3, release live, .cert-name updated
 #   12. next release succeeds, markers linked again
-#   13. backup.sh to a local S3 (MinIO), then restore.sh brings back the
+#   13. backup.sh to a local S3 server (rclone serve s3), then restore.sh brings back the
 #       database and uploaded files; a wrong key fails the backup with exit 1
 #
 # CI only: uses sudo for /etc/hosts and the system CA store.
@@ -50,7 +50,7 @@ cleanup() {
   fi
   chmod -R u+w "$work" 2>/dev/null || true
   (cd "$work" && ./dc down -v --remove-orphans) >/dev/null 2>&1 || true
-  docker rm -f pebble registry minio >/dev/null 2>&1 || true
+  docker rm -f pebble registry s3-test >/dev/null 2>&1 || true
   exit "$code"
 }
 trap cleanup EXIT
@@ -421,24 +421,24 @@ state_is v2
 last_good_is v2
 
 step "13. Backup to S3 and restore"
-docker run -d --name minio -p 9000:9000 \
-  -e MINIO_ROOT_USER=backup-test -e MINIO_ROOT_PASSWORD=backup-test-secret \
-  minio/minio:latest server /data >/dev/null
+# an S3-compatible server from the same rclone image backup.sh uses
+docker run -d --name s3-test -p 9000:9000 --entrypoint sh rclone/rclone:latest -c \
+  'mkdir -p /data/furnitureshop-test-backups && exec rclone serve s3 --addr :9000 --auth-key backup-test,backup-test-secret /data' >/dev/null
 for _ in $(seq 1 30); do
-  curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null && break
+  curl -s -o /dev/null http://127.0.0.1:9000/ && break
   sleep 1
 done
-curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null || fail "MinIO did not start"
+curl -s -o /dev/null http://127.0.0.1:9000/ || { docker logs s3-test; fail "S3 test server did not start"; }
 cat >> "$work/.env" <<'ENV'
-BACKUP_S3_PROVIDER=Minio
+BACKUP_S3_PROVIDER=Rclone
 BACKUP_S3_ENDPOINT=http://127.0.0.1:9000
 BACKUP_S3_REGION=us-east-1
 BACKUP_S3_BUCKET=furnitureshop-test-backups
 BACKUP_S3_KEY_ID=backup-test
 BACKUP_S3_SECRET=backup-test-secret
 ENV
-s3() { # rclone against MinIO
-  docker run --rm --network host -e RCLONE_CONFIG_T_TYPE=s3 -e RCLONE_CONFIG_T_PROVIDER=Minio \
+s3() { # rclone against the test S3 server
+  docker run --rm --network host -e RCLONE_CONFIG_T_TYPE=s3 -e RCLONE_CONFIG_T_PROVIDER=Rclone \
     -e RCLONE_CONFIG_T_ENDPOINT=http://127.0.0.1:9000 -e RCLONE_CONFIG_T_ACCESS_KEY_ID=backup-test \
     -e RCLONE_CONFIG_T_SECRET_ACCESS_KEY=backup-test-secret rclone/rclone:latest "$@"
 }
