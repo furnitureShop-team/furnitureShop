@@ -21,6 +21,8 @@
 #   10. .last-good cannot be switched, then redeploy  -> 1, then 0
 #   11. only .release cannot be written               -> 3, release live, .cert-name updated
 #   12. next release succeeds, markers linked again
+#   13. backup.sh to a local S3 (MinIO), then restore.sh brings back the
+#       database and uploaded files; a wrong key fails the backup with exit 1
 #
 # CI only: uses sudo for /etc/hosts and the system CA store.
 # Images furnitureshop-{api,api-migrate,frontend}:ci must exist locally,
@@ -48,7 +50,7 @@ cleanup() {
   fi
   chmod -R u+w "$work" 2>/dev/null || true
   (cd "$work" && ./dc down -v --remove-orphans) >/dev/null 2>&1 || true
-  docker rm -f pebble registry >/dev/null 2>&1 || true
+  docker rm -f pebble registry minio >/dev/null 2>&1 || true
   exit "$code"
 }
 trap cleanup EXIT
@@ -114,7 +116,8 @@ docker build -q -t "$prefix-api-migrate:schema" "$work/img-schema" >/dev/null
 docker push -q "$prefix-api-migrate:schema" >/dev/null
 
 # ---- server directory, as uploaded by deploy.yml ----
-cp -r "$repo/deploy/docker-compose.prod.yml" "$repo/deploy/deploy.sh" "$repo/deploy/dc" "$repo/deploy/nginx" "$work/"
+cp -r "$repo/deploy/docker-compose.prod.yml" "$repo/deploy/deploy.sh" "$repo/deploy/dc" "$repo/deploy/nginx" \
+  "$repo/deploy/backup.sh" "$repo/deploy/restore.sh" "$work/"
 cp "$repo/deploy/ci/docker-compose.deploy-test.yml" "$work/docker-compose.override.yml"
 
 set_env() { # site api acme-server
@@ -416,6 +419,74 @@ image_is frontend v2
 [[ -L "$work/.release" ]] || fail ".release is not linked again"
 state_is v2
 last_good_is v2
+
+step "13. Backup to S3 and restore"
+docker run -d --name minio -p 9000:9000 \
+  -e MINIO_ROOT_USER=backup-test -e MINIO_ROOT_PASSWORD=backup-test-secret \
+  minio/minio:latest server /data >/dev/null
+for _ in $(seq 1 30); do
+  curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null && break
+  sleep 1
+done
+curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null || fail "MinIO did not start"
+cat >> "$work/.env" <<'ENV'
+BACKUP_S3_PROVIDER=Minio
+BACKUP_S3_ENDPOINT=http://127.0.0.1:9000
+BACKUP_S3_REGION=us-east-1
+BACKUP_S3_BUCKET=furnitureshop-test-backups
+BACKUP_S3_KEY_ID=backup-test
+BACKUP_S3_SECRET=backup-test-secret
+ENV
+s3() { # rclone against MinIO
+  docker run --rm --network host -e RCLONE_CONFIG_T_TYPE=s3 -e RCLONE_CONFIG_T_PROVIDER=Minio \
+    -e RCLONE_CONFIG_T_ENDPOINT=http://127.0.0.1:9000 -e RCLONE_CONFIG_T_ACCESS_KEY_ID=backup-test \
+    -e RCLONE_CONFIG_T_SECRET_ACCESS_KEY=backup-test-secret rclone/rclone:latest "$@"
+}
+s3 mkdir t:furnitureshop-test-backups
+psql_shop() { (cd "$work" && ./dc exec -T db psql -X -qtA -v ON_ERROR_STOP=1 -U shop -d shop -c "$1"); }
+on_uploads() { docker run --rm -v furnitureshop_uploads:/u busybox sh -c "$1"; }
+
+# state that the backup must keep
+psql_shop "create table backup_probe (v text); insert into backup_probe values ('before')"
+on_uploads 'echo probe > /u/backup-probe.txt'
+categories_before="$(psql_shop 'select count(*) from "Category"')"
+
+(cd "$work" && ./backup.sh) > "$work/backup.log" 2>&1 || { cat "$work/backup.log"; fail "backup.sh failed"; }
+pass "backup.sh: exit 0"
+dump="$(s3 lsf t:furnitureshop-test-backups/db/ | tail -n 1)"
+[[ "$dump" == shop_*.sql.gz ]] || fail "no dump in the bucket"
+pass "bucket has db/$dump"
+s3 lsf t:furnitureshop-test-backups/uploads/ | grep -qx backup-probe.txt || fail "uploads were not synced"
+pass "bucket has uploads/backup-probe.txt"
+[[ -s "$work/backups/daily/$dump" ]] || fail "local copy of the dump is missing"
+pass "local copy backups/daily/$dump"
+
+# lose data after the backup
+psql_shop "insert into backup_probe values ('after')"
+on_uploads 'rm /u/backup-probe.txt'
+
+(cd "$work" && ./restore.sh db latest --yes) > "$work/restore.log" 2>&1 || { cat "$work/restore.log"; fail "restore.sh db failed"; }
+pass "restore.sh db latest: exit 0"
+[[ "$(psql_shop "select string_agg(v, ',') from backup_probe")" == before ]] || fail "database was not restored to the backup"
+pass "database is back to the backup (backup_probe = before)"
+[[ "$(psql_shop 'select count(*) from "Category"')" == "$categories_before" ]] || fail "categories differ after restore"
+pass "categories restored ($categories_before)"
+ls "$work"/backups/before-restore-*.sql.gz >/dev/null 2>&1 || fail "the database was not saved before the restore"
+pass "previous database saved before the restore"
+
+(cd "$work" && ./restore.sh uploads --yes) > "$work/restore.log" 2>&1 || { cat "$work/restore.log"; fail "restore.sh uploads failed"; }
+[[ "$(on_uploads 'cat /u/backup-probe.txt')" == probe ]] || fail "uploaded file was not restored"
+pass "uploaded file restored"
+serves shop.example.com api.example.com
+image_is api v2
+
+# a wrong key: the backup fails and says where
+sed -i 's/^BACKUP_S3_SECRET=.*/BACKUP_S3_SECRET=wrong-secret/' "$work/.env"
+code=0
+(cd "$work" && ./backup.sh) > "$work/backup.log" 2>&1 || code=$?
+[[ $code -eq 1 ]] || { cat "$work/backup.log"; fail "backup.sh with a wrong key: exit $code, expected 1"; }
+grep -q "backup failed at: upload of" "$work/backup.log" || { cat "$work/backup.log"; fail "no error about the upload"; }
+pass "backup.sh with a wrong key: exit 1, upload error reported"
 
 echo
 echo "All deploy scenarios passed"

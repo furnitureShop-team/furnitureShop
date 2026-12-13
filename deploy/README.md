@@ -214,3 +214,55 @@ check.
 проверен (или не прошёл первый деплой); `2` прежний релиз восстановлен не
 полностью, нужно ручное вмешательство; `3` релиз живой, но `.release` или
 `.cert-name` не обновлены.
+
+## Бэкапы
+
+Каждую ночь в 03:15 по Бишкеку cron запускает `backup.sh` (пользователь
+`deploy`, лог в `backups/backup.log`):
+
+1. `pg_dump` в `backups/daily/<база>_<время>.sql.gz`. Скрипт проверяет, что
+   дамп целый (gzip и последняя строка pg_dump), на сервере хранятся 7 последних;
+2. дамп загружается в bucket в `db/`, размер в bucket сверяется с локальным;
+3. том `uploads` синхронизируется в `uploads/`: передаются только изменения.
+
+Bucket: Backblaze B2 `furnitureshop-team-backups` (бесплатно до 10 GB).
+Правила жизненного цикла в B2: дампы из `db/` удаляются через 30 дней,
+файлы, удалённые с сайта, исчезают из `uploads/` через 30 дней.
+rclone запускается в Docker, на сервере ничего не ставится. Если бэкап не
+прошёл, `backup.sh` завершается с кодом 1 и, если в `.env` заданы
+`TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`, пишет в группу.
+
+Настройка на работающем сервере (один раз):
+
+```bash
+# 1. В /opt/furnitureshop/.env заполнить BACKUP_S3_* (см. .env.production.example)
+# 2. Cron, от root:
+echo '15 21 * * * deploy /opt/furnitureshop/backup.sh >> /opt/furnitureshop/backups/backup.log 2>&1' \
+  | sudo tee /etc/cron.d/furnitureshop-backup
+# 3. Проверить вручную:
+sudo -u deploy /opt/furnitureshop/backup.sh
+```
+
+Ключ B2 должен иметь доступ только к этому bucket (Read and Write).
+
+### Восстановление
+
+```bash
+cd /opt/furnitureshop
+./restore.sh list               # дампы в bucket
+./restore.sh db latest          # или имя дампа, или путь к локальному файлу
+./restore.sh uploads            # вернуть загруженные файлы
+```
+
+`restore.sh db` скачивает дамп и проверяет его, сохраняет текущую базу в
+`backups/before-restore-<время>.sql.gz`, останавливает api и frontend,
+пересоздаёт схему `public` из дампа и запускает их снова. Перед заменой
+просит ввести имя базы. Если что-то пошло не так, вернуть прежнюю базу:
+`./restore.sh db backups/before-restore-<время>.sql.gz`.
+
+`restore.sh uploads` копирует файлы из bucket в том `uploads`. Файлы, которых
+нет в bucket, остаются.
+
+Проверять бэкап стоит хотя бы раз в месяц: `./restore.sh list` показывает
+свежий дамп, а сценарий 13 в CI каждый раз восстанавливает базу и файлы
+из MinIO.
