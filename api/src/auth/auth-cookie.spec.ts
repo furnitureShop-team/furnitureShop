@@ -8,6 +8,7 @@ import {
 } from './auth.controller.js';
 import type { Response, Request } from 'express';
 import type { AuthService } from './auth.service.js';
+import type { GoogleIdentityService } from './google-identity.service.js';
 
 describe('Auth Cookie Options & Endpoints Path (Task-118 / S-07)', () => {
   const originalEnv = process.env.NODE_ENV;
@@ -56,12 +57,19 @@ describe('Auth Cookie Options & Endpoints Path (Task-118 / S-07)', () => {
       logout: vi.fn(),
     } as unknown as AuthService;
 
+    const mockGoogleIdentityService = {
+      verifyIdToken: vi.fn(),
+    } as unknown as GoogleIdentityService;
+
     let controller: AuthController;
     let mockResponse: Partial<Response>;
 
     beforeEach(() => {
       vi.clearAllMocks();
-      controller = new AuthController(mockAuthService);
+      controller = new AuthController(
+        mockAuthService,
+        mockGoogleIdentityService,
+      );
       mockResponse = {
         cookie: vi.fn(),
         clearCookie: vi.fn(),

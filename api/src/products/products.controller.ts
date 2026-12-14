@@ -25,7 +25,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { UpdateProductImageDto } from './dto/update-product-image.dto.js';
 import { AdminProductsQueryDto } from './dto/admin-products-query.dto.js';
 import { LocaleQueryDto } from '../common/dto/locale-query.dto.js';
-
 import {
   withStoredImage,
   type UploadedImageFile,

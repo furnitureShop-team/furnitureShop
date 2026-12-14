@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# One-time preparation of a fresh Ubuntu droplet. Run as root:
-#   bash setup-server.sh "ssh-ed25519 AAAA... github-actions-deploy"
-# Installs Docker, creates the `deploy` user that GitHub Actions logs in as,
-# opens only ports 22/80/443 and creates /opt/furnitureshop.
+# Server bootstrap (Ubuntu), run once as root:
+#   bash setup-server.sh "<deploy public key>"
 set -Eeuo pipefail
 
 DEPLOY_PUBKEY="${1:?Pass the public key of the GitHub Actions deploy key as the first argument}"
@@ -22,7 +20,7 @@ if ! command -v docker >/dev/null; then
 fi
 systemctl enable --now docker
 
-echo "==> Swap (Next.js and Postgres on a small droplet need it)"
+echo "==> Swap"
 if ! swapon --show | grep -q .; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -45,7 +43,6 @@ apt-get install -y ufw
 ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
-ufw allow 443/udp
 ufw --force enable
 
 echo "==> Automatic security updates"

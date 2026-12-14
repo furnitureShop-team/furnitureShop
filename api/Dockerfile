@@ -1,45 +1,39 @@
 # syntax=docker/dockerfile:1.7
-# ---------------------------------------------------------------------------
-# Backend (NestJS + Prisma). Final targets:
-#   runtime  — the API server (production dependencies only)
-#   migrate  — one-shot image that runs `prisma migrate deploy`
-# ---------------------------------------------------------------------------
+# targets: runtime (API), migrate (prisma migrate deploy)
 
 ARG NODE_VERSION=24.22.2
 
 FROM node:${NODE_VERSION}-bookworm-slim AS base
-# OpenSSL is required by the Prisma query engine.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
-# ---- all dependencies (build + migrations) ----
+# deps
 FROM base AS deps
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 
-# ---- build ----
+# build
 FROM deps AS build
 COPY . .
 RUN npx prisma generate && npm run build
 
-# ---- production dependencies only ----
+# prod deps
 FROM base AS prod-deps
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts \
  && npm rebuild bcrypt
-# Generated Prisma client (typed client + query engine) from the build stage.
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 
-# ---- migrations ----
+# migrations
 FROM deps AS migrate
 ENV NODE_ENV=production
 COPY prisma ./prisma
 USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
-# ---- API runtime ----
+# runtime
 FROM base AS runtime
 ENV NODE_ENV=production \
     PORT=3001

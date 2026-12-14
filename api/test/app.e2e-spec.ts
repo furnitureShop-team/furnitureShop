@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
-import { parseTrustProxy } from '../src/main.js';
+import { parseTrustProxy } from '../src/common/proxy/trust-proxy.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { configureStaticAssets } from '../src/common/utils/static-assets.js';
 import { createHash, randomUUID } from 'node:crypto';

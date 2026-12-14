@@ -10,7 +10,6 @@ import {
   Post,
   UseGuards,
   BadRequestException,
-  Req,
   UploadedFile,
   UseInterceptors,
   type CallHandler,
@@ -25,8 +24,8 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
-
 import {
   withStoredImage,
   type UploadedImageFile,
@@ -37,12 +36,14 @@ class BannerBodyInterceptor implements NestInterceptor {
     const request = context
       .switchToHttp()
       .getRequest<Request<unknown, unknown, Record<string, unknown>>>();
+
     const isCreate = request.method === 'POST';
     const isMultipart = request.is('multipart/form-data');
     const isMultipartPatch = request.method === 'PATCH' && isMultipart;
 
     for (const field of ['alt', 'link'] as const) {
       const value = request.body?.[field];
+
       if (
         (isCreate && typeof value === 'string' && value.trim() === '') ||
         (isMultipartPatch && value === 'null')
@@ -65,7 +66,10 @@ class BannerBodyInterceptor implements NestInterceptor {
 
 @Controller('banners')
 export class BannersController {
-  constructor(private readonly bannersService: BannersService) {}
+  constructor(
+    private readonly bannersService: BannersService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Get()
   findActive() {
@@ -122,12 +126,13 @@ export class BannersController {
   async uploadImage(
     @Param('id') id: string,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Req() request: Request,
   ) {
-    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
 
     return withStoredImage('banners', file, (imageUrl) =>
-      this.bannersService.updateImage(id, imageUrl, requestOrigin),
+      this.bannersService.updateImage(id, imageUrl, this.getPublicApiUrl()),
     );
   }
 
@@ -146,9 +151,8 @@ export class BannersController {
     @Param('id') id: string,
     @Body() dto: UpdateBannerDto,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Req() request: Request,
   ) {
-    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+    const requestOrigin = this.getPublicApiUrl();
 
     if (!file) {
       return this.bannersService.update(id, dto, undefined, requestOrigin);
@@ -169,9 +173,11 @@ export class BannersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string, @Req() request: Request) {
-    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+  remove(@Param('id') id: string) {
+    return this.bannersService.remove(id, this.getPublicApiUrl());
+  }
 
-    return this.bannersService.remove(id, requestOrigin);
+  private getPublicApiUrl(): string {
+    return this.configService.getOrThrow<string>('PUBLIC_API_URL');
   }
 }

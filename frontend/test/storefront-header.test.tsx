@@ -310,13 +310,64 @@ it('removes its document keyboard handler when unmounted', async () => {
   expect(escape.defaultPrevented).toBe(false);
 });
 
-it('exposes only one favorites control when the mobile menu is expanded', async () => {
-  const { user } = setup();
-  await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-  expect(
-    screen.getAllByRole('button', { name: en.Nav.favorites }),
-  ).toHaveLength(1);
-});
+it.each([
+  { accountState: 'guest', signedIn: false },
+  { accountState: 'authenticated', signedIn: true },
+])(
+  'keeps search and omits inactive favorites from the $accountState header with the mobile menu closed and open',
+  async ({ signedIn }) => {
+    state.user = signedIn ? account('USER') : null;
+
+    const { menu, user } = setup();
+    const header = screen.getByRole('banner');
+    const inactiveControls =
+      '[aria-label="Favorites"], [aria-label="Nav.favorites"]';
+    const trigger = within(header).getByRole('button', {
+      name: en.Nav.openMenu,
+    });
+    const desktopNav = within(header).getByRole('navigation', { name: '' });
+
+    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(
+      within(header)
+        .getByRole('button', { name: en.Nav.search })
+        .getAttribute('aria-haspopup'),
+    ).toBe('dialog');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      within(header)
+        .getByRole('link', { name: en.Nav.cart })
+        .getAttribute('href'),
+    ).toBe('/cart');
+    expect(
+      within(desktopNav)
+        .getByRole('link', { name: en.Nav.catalog })
+        .getAttribute('href'),
+    ).toBe('/catalog');
+
+    await user.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(
+      within(menu).getByRole('combobox', { name: en.Nav.language }),
+    ).toBeTruthy();
+    expect(
+      within(menu).getByRole('button', { name: en.Nav.switchToDark }),
+    ).toBeTruthy();
+    if (signedIn) {
+      expect(
+        within(menu).getByRole('button', { name: en.Auth.logout }),
+      ).toBeTruthy();
+    } else {
+      expect(
+        within(menu).getByRole('link', { name: en.Auth.login }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('link', { name: en.Auth.register }),
+      ).toBeTruthy();
+    }
+  },
+);
 
 it('renders a full-width loading placeholder while account initialization is pending', async () => {
   state.initialized = false;
