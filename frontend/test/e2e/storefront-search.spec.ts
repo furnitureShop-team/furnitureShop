@@ -350,7 +350,14 @@ for (const locale of ['ru', 'ky', 'en'] as const) {
       await page
         .getByRole('combobox', { name: t.Nav.language, exact: true })
         .filter({ visible: true })
-        .selectOption(locale === 'en' ? 'ru' : 'en');
+        .click();
+
+      await page
+        .getByRole('option', {
+          name: locale === 'en' ? 'RU' : 'EN',
+          exact: true,
+        })
+        .click();
       await expect(page).toHaveURL(
         new RegExp(`/${locale === 'en' ? 'ru' : 'en'}/search\\?`),
       );
