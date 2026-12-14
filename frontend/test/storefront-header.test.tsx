@@ -312,20 +312,25 @@ it.each([
   { accountState: 'guest', signedIn: false },
   { accountState: 'authenticated', signedIn: true },
 ])(
-  'omits inactive controls from the $accountState header with the mobile menu closed and open',
+  'keeps search and omits inactive favorites from the $accountState header with the mobile menu closed and open',
   async ({ signedIn }) => {
     state.user = signedIn ? account('USER') : null;
 
     const { menu, user } = setup();
     const header = screen.getByRole('banner');
     const inactiveControls =
-      '[aria-label="Search"], [aria-label="Favorites"], [aria-label="Nav.search"], [aria-label="Nav.favorites"]';
+      '[aria-label="Favorites"], [aria-label="Nav.favorites"]';
     const trigger = within(header).getByRole('button', {
       name: en.Nav.openMenu,
     });
     const desktopNav = within(header).getByRole('navigation', { name: '' });
 
     expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(
+      within(header)
+        .getByRole('button', { name: en.Nav.search })
+        .getAttribute('aria-haspopup'),
+    ).toBe('dialog');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(
       within(header)

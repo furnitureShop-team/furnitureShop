@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { HeaderSearch } from '@/components/search/HeaderSearch';
 import { useEffect, useRef, useState } from 'react';
 
 export const Header = () => {
@@ -147,6 +148,8 @@ export const Header = () => {
           <div className="hidden xl:block">
             <ThemeToggle />
           </div>
+
+          <HeaderSearch onOpen={closeMobileMenu} />
 
           <div className="hidden min-w-0 xl:block">
             <AuthButtons />
