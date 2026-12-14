@@ -10,6 +10,7 @@ import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HeaderSearch } from '@/components/search/HeaderSearch';
 import { useEffect, useRef, useState } from 'react';
+import { CustomSelect } from '@/components/CustomSelect';
 
 export const Header = () => {
   const t = useTranslations('Nav');
@@ -30,6 +31,12 @@ export const Header = () => {
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+
+      const openSelect = document.querySelector(
+        '#mobile-navigation [role="combobox"][aria-expanded="true"]',
+      );
+
+      if (openSelect) return;
 
       event.preventDefault();
       setOpenMenuPath(null);
@@ -131,18 +138,19 @@ export const Header = () => {
 
         <div className="flex shrink-0 items-center gap-1 text-gray-700 sm:gap-3 xl:min-w-0 xl:shrink xl:gap-2 2xl:gap-3">
           <div className="hidden xl:block">
-            <select
+            <CustomSelect
+              variant="storefront"
+              menuMinWidth={120}
               value={locale}
-              onChange={(event) => handleLocaleChange(event.target.value)}
-              className={`w-12 cursor-pointer rounded-lg border border-gray-200 bg-white px-1 py-1 text-xs hover:border-brand sm:w-auto sm:px-2 sm:text-sm ${focusClass}`}
-              aria-label={t('language')}
-            >
-              {routing.locales.map((availableLocale) => (
-                <option key={availableLocale} value={availableLocale}>
-                  {availableLocale.toUpperCase()}
-                </option>
-              ))}
-            </select>
+              options={routing.locales.map((availableLocale) => ({
+                value: availableLocale,
+                label: availableLocale.toUpperCase(),
+              }))}
+              onChange={handleLocaleChange}
+              ariaLabel={t('language')}
+              className="w-auto"
+              buttonClassName={`w-12 cursor-pointer rounded-lg border border-gray-200 bg-white px-1 py-1 text-xs hover:border-brand sm:w-auto sm:px-2 sm:text-sm ${focusClass}`}
+            />
           </div>
 
           <div className="hidden xl:block">
@@ -265,22 +273,23 @@ export const Header = () => {
             </Link>
           ))}
         </nav>
-        <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 border-t border-gray-100 pt-3">
-          <label className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700">
+        <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 border-t border-gray-100 pt-3 min-[400px]:grid-cols-2">
+          <div className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700">
             <span>{t('language')}:</span>
-            <select
+            <CustomSelect
+              variant="storefront"
+              menuMinWidth={120}
               value={locale}
-              onChange={(event) => handleLocaleChange(event.target.value)}
-              aria-label={t('language')}
-              className={`min-w-0 cursor-pointer rounded bg-transparent py-1 ${focusClass}`}
-            >
-              {routing.locales.map((availableLocale) => (
-                <option key={availableLocale} value={availableLocale}>
-                  {availableLocale.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={routing.locales.map((availableLocale) => ({
+                value: availableLocale,
+                label: availableLocale.toUpperCase(),
+              }))}
+              onChange={handleLocaleChange}
+              ariaLabel={t('language')}
+              className="min-w-0 flex-1"
+              buttonClassName={`min-w-0 cursor-pointer rounded bg-transparent py-1 ${focusClass}`}
+            />
+          </div>
           <ThemeToggle showLabel />
         </div>
         <div className="mt-2">
