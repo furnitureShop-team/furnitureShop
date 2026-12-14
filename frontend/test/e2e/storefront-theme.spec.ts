@@ -329,3 +329,63 @@ test('closes the desktop language dropdown on Escape when focus is on the body',
 
   await expect(languageList).toHaveCount(0);
 });
+
+test('closes the mobile language dropdown before dismissing navigation on Escape', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockGuestApi(page);
+  await page.goto('/en/about');
+
+  const menuButton = page.getByRole('button', {
+    name: en.Nav.openMenu,
+    exact: true,
+  });
+  const mobileNavigation = page.locator('#mobile-navigation');
+
+  await page.evaluate(() => {
+    document.body.tabIndex = -1;
+    document.body.focus();
+  });
+
+  await menuButton.dispatchEvent('pointerdown', {
+    bubbles: true,
+    cancelable: true,
+    pointerType: 'mouse',
+    button: 0,
+    buttons: 1,
+  });
+  await menuButton.dispatchEvent('click');
+
+  const languageTrigger = mobileNavigation.getByRole('combobox', {
+    name: en.Nav.language,
+  });
+
+  await languageTrigger.dispatchEvent('pointerdown', {
+    bubbles: true,
+    cancelable: true,
+    pointerType: 'mouse',
+    button: 0,
+    buttons: 1,
+  });
+  await languageTrigger.dispatchEvent('click');
+
+  const languageList = page.getByRole('listbox', {
+    name: en.Nav.language,
+  });
+
+  await expect(languageList).toBeVisible();
+  expect(
+    await page.evaluate(() => document.activeElement === document.body),
+  ).toBe(true);
+
+  await page.keyboard.press('Escape');
+
+  await expect(languageList).toHaveCount(0);
+  await expect(mobileNavigation).toBeVisible();
+  await expect(languageTrigger).toBeFocused();
+
+  await page.keyboard.press('Escape');
+
+  await expect(mobileNavigation).toBeHidden();
+});

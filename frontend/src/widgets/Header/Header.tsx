@@ -31,6 +31,12 @@ export const Header = () => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
 
+      const openSelect = document.querySelector(
+        '#mobile-navigation [role="combobox"][aria-expanded="true"]',
+      );
+
+      if (openSelect) return;
+
       event.preventDefault();
       setOpenMenuPath(null);
       menuButtonRef.current?.focus();
