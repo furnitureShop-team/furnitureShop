@@ -99,11 +99,13 @@ describe.each([
 
         expect(entries).toHaveLength(role === 'USER' ? 0 : 1);
         if (role !== 'USER') {
-          expect(entries[0].getAttribute('href')).toBe('/admin');
+          expect(entries[0].getAttribute('href')).toBe(
+            role === 'WAREHOUSE' ? '/admin/warehouse' : '/admin',
+          );
         }
-        expect(
-          container.querySelector('a[href="/admin/warehouse"]'),
-        ).toBeNull();
+        expect(container.querySelectorAll('a[href^="/admin"]')).toHaveLength(
+          entries.length,
+        );
       },
     );
 

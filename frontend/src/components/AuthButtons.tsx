@@ -28,6 +28,7 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
     user?.role === 'ADMIN' ||
     user?.role === 'MANAGER' ||
     user?.role === 'WAREHOUSE';
+  const panelHref = user?.role === 'WAREHOUSE' ? '/admin/warehouse' : '/admin';
 
   const focusClass =
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2';
@@ -49,7 +50,7 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
           <>
             {isStaff && (
               <Link
-                href="/admin"
+                href={panelHref}
                 onClick={onNavigate}
                 className={`${actionClass} border-gray-200 bg-gray-100 text-charcoal hover:border-brand hover:bg-gray-200`}
               >
@@ -98,7 +99,7 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
 
         {isStaff && (
           <Link
-            href="/admin"
+            href={panelHref}
             className={`inline-flex shrink-0 items-center justify-center px-4 py-2 text-sm font-bold text-charcoal bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 transition-all duration-200 ${focusClass}`}
           >
             {t('admin')}

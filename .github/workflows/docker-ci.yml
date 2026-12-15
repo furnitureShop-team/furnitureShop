@@ -1,7 +1,5 @@
 name: Docker build
 
-# Checks on every pull request that the production images still build.
-# Images are built and pushed for real by deploy.yml.
 on:
   pull_request:
 
@@ -46,3 +44,121 @@ jobs:
             API_URL_SERVER=https://api.example.com
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  nginx:
+    name: Nginx config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: nginx -t
+        run: |
+          mkdir -p /tmp/le/live/furnitureshop
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=test \
+            -keyout /tmp/le/live/furnitureshop/privkey.pem \
+            -out /tmp/le/live/furnitureshop/fullchain.pem 2>/dev/null
+          docker run --rm \
+            -e SITE_DOMAIN=shop.example.com \
+            -e API_DOMAIN=api.example.com \
+            -e INGRESS_SHARED_SECRET=test \
+            -e SITE_UPSTREAM=frontend:3000 \
+            -e API_UPSTREAM=api:3001 \
+            -e TRUSTED_PROXY_CIDR=172.28.0.0/24 \
+            -e NGINX_RESOLVER=127.0.0.11 \
+            -e CERT_NAME=furnitureshop \
+            -v "$PWD/deploy/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v /tmp/le:/etc/letsencrypt:ro \
+            --add-host frontend:127.0.0.1 \
+            --add-host api:127.0.0.1 \
+            nginx:stable-alpine /docker-entrypoint.sh nginx -t
+
+  ingress:
+    name: Ingress rate limits (nginx)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Load api image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          target: runtime
+          load: true
+          tags: furnitureshop-api:ci
+          cache-from: type=gha,scope=api
+
+      - name: Load api-migrate image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          target: migrate
+          load: true
+          tags: furnitureshop-api-migrate:ci
+          cache-from: type=gha,scope=api-migrate
+
+      - name: Load frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          target: runtime
+          load: true
+          tags: furnitureshop-frontend:ci
+          build-args: |
+            API_URL_SERVER=https://api.example.com
+          cache-from: type=gha,scope=frontend
+
+      - name: Login rate limits and forwarded headers through nginx
+        env:
+          IMAGE_PREFIX: furnitureshop
+          IMAGE_TAG: ci
+        run: bash deploy/ci/ingress-rate-limit.sh
+
+  deploy-scenarios:
+    name: Deploy script scenarios
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Load api image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          target: runtime
+          load: true
+          tags: furnitureshop-api:ci
+          cache-from: type=gha,scope=api
+
+      - name: Load api-migrate image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          target: migrate
+          load: true
+          tags: furnitureshop-api-migrate:ci
+          cache-from: type=gha,scope=api-migrate
+
+      - name: Load frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          target: runtime
+          load: true
+          tags: furnitureshop-frontend:ci
+          build-args: |
+            API_URL_SERVER=https://api.example.com
+          cache-from: type=gha,scope=frontend
+
+      - name: Run deploy.sh with failure scenarios
+        run: bash deploy/ci/deploy-scenarios.sh

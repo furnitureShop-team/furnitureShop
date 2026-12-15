@@ -28,6 +28,7 @@ import {
   publicAssetsDirectory,
   resolvePublicAssetPath,
 } from '../src/common/utils/public-assets.js';
+import { ConfigService } from '@nestjs/config';
 
 vi.mock('../src/common/utils/public-assets.js', async () => {
   const { mkdtemp } = await import('node:fs/promises');
@@ -46,6 +47,7 @@ describe('image upload HTTP routes', () => {
   const origin = 'https://assets.example.test';
   const products = { addImage: vi.fn() };
   const banners = { create: vi.fn(), update: vi.fn(), updateImage: vi.fn() };
+  const config = { getOrThrow: vi.fn(() => origin) };
   const routes = [
     {
       method: 'post',
@@ -88,6 +90,7 @@ describe('image upload HTTP routes', () => {
       providers: [
         { provide: ProductsService, useValue: products },
         { provide: BannersService, useValue: banners },
+        { provide: ConfigService, useValue: config },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -103,6 +106,7 @@ describe('image upload HTTP routes', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    config.getOrThrow.mockReturnValue(origin);
     vi.stubEnv('PUBLIC_API_URL', origin);
     products.addImage.mockImplementation(async (_id: string, url: string) => ({
       url,

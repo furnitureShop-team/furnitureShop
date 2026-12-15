@@ -22,6 +22,8 @@ import { RegisterDto } from './dto/register.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { VerifyPasswordResetCodeDto } from './dto/verify-password-reset-code.dto.js';
 import type { AuthRequest } from './types/auth-request.type.js';
+import { GoogleLoginDto } from './dto/google-login.dto.js';
+import { GoogleIdentityService } from './google-identity.service.js';
 
 export const REFRESH_COOKIE = 'refresh_token';
 export const REFRESH_COOKIE_PATH = '/api/auth';
@@ -38,7 +40,10 @@ export const getRefreshCookieOptions = (
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly googleIdentityService: GoogleIdentityService,
+  ) {}
 
   @Throttle(authThrottle('forgotPassword'))
   @Post('forgot-password')
@@ -97,6 +102,30 @@ export class AuthController {
       dto.password,
     );
     this.setRefreshCookie(response, result.refreshToken);
+    return {
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      user: result.user,
+    };
+  }
+
+  @Throttle(authThrottle('login'))
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  async loginWithGoogle(
+    @Body() dto: GoogleLoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const identity = await this.googleIdentityService.verifyIdToken(
+      dto.idToken,
+    );
+    const result = await this.authService.loginWithGoogle(
+      identity,
+      dto.password,
+    );
+
+    this.setRefreshCookie(response, result.refreshToken);
+
     return {
       accessToken: result.accessToken,
       tokenType: result.tokenType,

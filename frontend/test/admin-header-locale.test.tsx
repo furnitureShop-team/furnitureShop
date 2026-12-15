@@ -83,7 +83,8 @@ describe.each(localeChanges)('admin locale: $from -> $to', ({ from, to }) => {
         </NextIntlClientProvider>,
       );
 
-      await user.selectOptions(screen.getByRole('combobox'), to);
+      await user.click(screen.getByRole('combobox'));
+      await user.click(screen.getByRole('option', { name: to.toUpperCase() }));
 
       expect(state.replace).toHaveBeenCalledTimes(1);
       expect(state.replace).toHaveBeenCalledWith(`${pathname}${search}`, {

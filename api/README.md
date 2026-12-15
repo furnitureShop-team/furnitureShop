@@ -920,6 +920,75 @@ JSON-строка `"null"` для даты даёт `400`. В ответах д�
 }
 ```
 
+#### Аналитика за период
+
+Три эндпоинта требуют Bearer `ADMIN` и считаются по существующим заказам,
+позициям заказов, товарам и пользователям. Дашборд запрашивает их отдельно,
+поэтому ошибка одного запроса не скрывает остальные разделы.
+
+- `GET /analytics/overview?from&to[&interval]` — показатели периода и
+  предыдущего периода той же длины, ряд для графика и заказы по статусам.
+- `GET /analytics/top-products?from&to[&locale]` — до 10 товаров по выручке
+  (`byRevenue`) и по количеству (`byQuantity`).
+- `GET /analytics/low-stock[?threshold][&locale]` — активные товары с
+  остатком не больше `threshold` (по умолчанию `5`, от `0` до `1000`): до 10
+  позиций с наименьшим остатком и общее число `total`.
+
+`from` и `to` — календарные дни `YYYY-MM-DD` в часовом поясе магазина
+`Asia/Bishkek`, обе даты входят в период. `to` не может быть раньше `from`,
+период — не длиннее 366 дней, иначе `400`. `interval` — `day`, `week` или
+`month`; без него до 31 дня группировка по дням, до 120 — по неделям, дальше —
+по месяцам. Недели начинаются с понедельника. В ряду есть все интервалы
+периода, пустые — с нулями.
+
+Выручка, средний чек (`averageOrderValue`), проданные товары (`itemsSold`) и
+топ товаров считаются только по доставленным заказам, как в сводке. `orders` и
+`ordersByStatus` учитывают все заказы, созданные в периоде, `newCustomers` —
+пользователей с ролью `USER`. Денежные значения — строки с двумя знаками.
+`locale` (`ru`, `ky`, `en`) выбирает перевод названий товаров. Позиции
+удалённых товаров показываются с названием и slug из заказа.
+
+```json
+{
+  "period": {
+    "from": "2026-12-01",
+    "to": "2026-12-07",
+    "days": 7,
+    "interval": "day",
+    "timeZone": "Asia/Bishkek"
+  },
+  "previousPeriod": { "from": "2026-11-24", "to": "2026-11-30" },
+  "currency": "KGS",
+  "totals": {
+    "current": {
+      "revenue": "52000.00",
+      "orders": 6,
+      "deliveredOrders": 4,
+      "canceledOrders": 1,
+      "averageOrderValue": "13000.00",
+      "itemsSold": 7,
+      "newCustomers": 2
+    },
+    "previous": { "...": "те же поля" }
+  },
+  "series": [
+    {
+      "date": "2026-12-01",
+      "orders": 2,
+      "deliveredOrders": 1,
+      "revenue": "18000.00",
+      "newCustomers": 0
+    }
+  ],
+  "ordersByStatus": [
+    { "status": "NEW", "count": 1 },
+    { "status": "PROCESSING", "count": 0 },
+    { "status": "DELIVERED", "count": 4 },
+    { "status": "CANCELED", "count": 1 }
+  ]
+}
+```
+
 ## Формат ошибок
 
 `HttpExceptionFilter` возвращает объект с `statusCode`, `message`, `path` и
@@ -1182,3 +1251,63 @@ Set the same `PUBLIC_API_URL` in the API and frontend environments. Frontend
 `API_URL_SERVER` can remain an internal API origin; `PUBLIC_API_URL` is the public
 asset origin. Ensure the public origin actually serves `/static/` and is
 reachable from both Next.js and the browser.
+
+### Public product search — Task-209
+
+`GET /products` accepts an optional `search` query parameter.
+Search is trimmed before validation and must contain between 2 and 100
+characters inclusive. Empty, whitespace-only, too short, too long and
+non-string values return HTTP 400. Search values containing the NUL character
+(`U+0000`, URL-encoded as `%00`) also return HTTP 400 before querying PostgreSQL.
+Repeated search parameters are rejected.
+
+Matching is case-insensitive and checks substrings in the Russian, Kyrgyz and
+English product names and the product slug. Percent signs, underscores and
+backslashes are treated as literal characters. Descriptions are not searched.
+
+Search is combined with `categoryId`/`categorySlug`, `sale`/`new`/`hit`, and
+pagination. Existing category precedence (`categorySlug` before `categoryId`)
+and parent/child category behavior are preserved. Inactive products are
+excluded from both results and the matching count.
+
+The `locale` parameter controls response localization, while searching checks
+all supported product names. Existing Russian fallback behavior is preserved.
+The response remains `{ data, total, page, limit, totalPages }`, with the existing
+ordering by `createdAt` descending and `id` ascending. Omitting `search` preserves
+the existing listing behavior and public field selection.
+
+Example: `GET /products?search=sofa&locale=en&page=1&limit=25`.
+URL-encode special characters in search values; for example, `%_` becomes `%25_`.
+No schema migration or new dependency is required. The storefront search UI is
+handled separately in Task-210.
+
+Coverage: `src/products/dto/find-products-search.dto.spec.ts` validates input,
+`src/products/products.search.spec.ts` checks query composition, and
+`test/products-search.e2e-spec.ts` exercises the public HTTP endpoint against
+PostgreSQL, including literal wildcard characters, filters and pagination.
+Run e2e tests only against a separate database configured by `TEST_DATABASE_URL`,
+with existing migrations applied first. Fixtures use unique IDs and clean up
+only their own products and categories.
+
+## Вход через Google
+
+API принимает Google ID token через `POST /auth/google`. Один и тот же ID
+клиента OAuth 2.0 типа **Web application** нужно настроить во фронтенде и
+передать API через переменную окружения `GOOGLE_CLIENT_ID`.
+
+### Настройка Google Cloud
+
+1. Откройте Google Cloud Console и создайте проект или выберите существующий.
+2. Настройте экран согласия OAuth: укажите название приложения и контактный
+   адрес поддержки.
+3. Создайте идентификатор клиента OAuth 2.0 типа **Web application**.
+4. Добавьте адреса витрины в поле **Authorized JavaScript origins**:
+  - `http://localhost:3000` — для локальной разработки;
+  - `https://<домен-витрины>` — для production.
+5. Укажите полученный идентификатор клиента в переменной `GOOGLE_CLIENT_ID`
+   для API.
+6. Укажите тот же идентификатор клиента во фронтенде для Google Identity
+   Services.
+
+В **Authorized JavaScript origins** указываются только схема, домен и, при
+необходимости, порт. Не добавляйте путь API или другие пути.

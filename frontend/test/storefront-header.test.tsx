@@ -163,10 +163,14 @@ it.each(['USER', 'MANAGER', 'WAREHOUSE', 'ADMIN'] as const)(
       name: en.Auth.admin,
     });
     expect(adminLinks).toHaveLength(role === 'USER' ? 0 : 1);
-    if (role !== 'USER') {
-      expect(adminLinks[0].getAttribute('href')).toBe('/admin');
+    const panelPath = role === 'WAREHOUSE' ? '/admin/warehouse' : '/admin';
+    // Both desktop and mobile controls are mounted in JSDOM.
+    const panelLinks = container.querySelectorAll('a[href^="/admin"]');
+    expect(panelLinks).toHaveLength(role === 'USER' ? 0 : 2);
+    for (const link of panelLinks) {
+      expect(link.getAttribute('href')).toBe(panelPath);
+      expect(link.textContent).toBe(en.Auth.admin);
     }
-    expect(container.querySelector('a[href="/admin/warehouse"]')).toBeNull();
     expect(menu.textContent).not.toContain(state.user.displayName);
     expect(
       within(menu).queryByRole('link', { name: en.Auth.login }),
@@ -204,7 +208,9 @@ it('does not render a persisted count before cart hydration', () => {
 it('changes locale without losing filters and closes the menu', async () => {
   const { menu, user } = setup();
   await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-  await user.selectOptions(within(menu).getByRole('combobox'), 'ky');
+  const languageSelect = within(menu).getByRole('combobox');
+  await user.click(languageSelect);
+  await user.click(screen.getByRole('option', { name: 'KY' }));
   expect(state.replace).toHaveBeenCalledExactlyOnceWith(
     '/catalog?new=true&page=2',
     { locale: 'ky' },
@@ -310,13 +316,64 @@ it('removes its document keyboard handler when unmounted', async () => {
   expect(escape.defaultPrevented).toBe(false);
 });
 
-it('exposes only one favorites control when the mobile menu is expanded', async () => {
-  const { user } = setup();
-  await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-  expect(
-    screen.getAllByRole('button', { name: en.Nav.favorites }),
-  ).toHaveLength(1);
-});
+it.each([
+  { accountState: 'guest', signedIn: false },
+  { accountState: 'authenticated', signedIn: true },
+])(
+  'keeps search and omits inactive favorites from the $accountState header with the mobile menu closed and open',
+  async ({ signedIn }) => {
+    state.user = signedIn ? account('USER') : null;
+
+    const { menu, user } = setup();
+    const header = screen.getByRole('banner');
+    const inactiveControls =
+      '[aria-label="Favorites"], [aria-label="Nav.favorites"]';
+    const trigger = within(header).getByRole('button', {
+      name: en.Nav.openMenu,
+    });
+    const desktopNav = within(header).getByRole('navigation', { name: '' });
+
+    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(
+      within(header)
+        .getByRole('button', { name: en.Nav.search })
+        .getAttribute('aria-haspopup'),
+    ).toBe('dialog');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      within(header)
+        .getByRole('link', { name: en.Nav.cart })
+        .getAttribute('href'),
+    ).toBe('/cart');
+    expect(
+      within(desktopNav)
+        .getByRole('link', { name: en.Nav.catalog })
+        .getAttribute('href'),
+    ).toBe('/catalog');
+
+    await user.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(
+      within(menu).getByRole('combobox', { name: en.Nav.language }),
+    ).toBeTruthy();
+    expect(
+      within(menu).getByRole('button', { name: en.Nav.switchToDark }),
+    ).toBeTruthy();
+    if (signedIn) {
+      expect(
+        within(menu).getByRole('button', { name: en.Auth.logout }),
+      ).toBeTruthy();
+    } else {
+      expect(
+        within(menu).getByRole('link', { name: en.Auth.login }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('link', { name: en.Auth.register }),
+      ).toBeTruthy();
+    }
+  },
+);
 
 it('renders a full-width loading placeholder while account initialization is pending', async () => {
   state.initialized = false;

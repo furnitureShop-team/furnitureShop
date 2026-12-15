@@ -141,6 +141,19 @@ export class ProductsService {
       ];
     }
 
+    if (filters.search !== undefined) {
+      const contains = filters.search.replace(/[\\%_]/g, '\\$&');
+
+      where.AND = {
+        OR: [
+          { name: { contains, mode: 'insensitive' } },
+          { nameKy: { contains, mode: 'insensitive' } },
+          { nameEn: { contains, mode: 'insensitive' } },
+          { slug: { contains, mode: 'insensitive' } },
+        ],
+      };
+    }
+
     const [data, total] = await this.prisma.$transaction(
       [
         this.prisma.product.findMany({

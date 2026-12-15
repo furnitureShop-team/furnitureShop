@@ -115,6 +115,11 @@ for (const locale of ['ru', 'ky', 'en'] as const) {
           }
         });
 
+        const panelPath =
+          role === 'WAREHOUSE'
+            ? `/${locale}/admin/warehouse`
+            : `/${locale}/admin`;
+
         async function openStorefrontEntry(currentPage: Page) {
           const header = currentPage.locator('.storefront > header');
           await expect(header).toBeVisible();
@@ -125,23 +130,19 @@ for (const locale of ['ru', 'ky', 'en'] as const) {
               .click();
           }
           await expect(
-            header.locator(`a[href="/${locale}/admin/warehouse"]`),
-          ).toHaveCount(0);
+            header.locator(`a[href^="/${locale}/admin"]:visible`),
+          ).toHaveCount(1);
           const entry = header.getByRole('link', {
             name: messages.Auth.admin,
             exact: true,
           });
           await expect(entry).toHaveCount(1);
-          await expect(entry).toHaveAttribute('href', `/${locale}/admin`);
+          await expect(entry).toHaveAttribute('href', panelPath);
           return entry;
         }
 
         await page.goto(`/${locale}/about`);
         await (await openStorefrontEntry(page)).click();
-        const panelPath =
-          role === 'WAREHOUSE'
-            ? `/${locale}/admin/warehouse`
-            : `/${locale}/admin`;
         await expect(page).toHaveURL(`${baseURL}${panelPath}`);
 
         const panel = page.locator('.admin-dark');
