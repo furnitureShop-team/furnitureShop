@@ -217,6 +217,7 @@ describe('WishlistService', () => {
     expect(prisma.product.findMany).toHaveBeenCalledWith({
       where: { id: { in: [productId, otherProductId] }, isActive: true },
       select: { id: true },
+      orderBy: { id: 'asc' },
     });
     expect(prisma.wishlist.createMany).toHaveBeenCalledWith({
       data: [{ userId, productId }],

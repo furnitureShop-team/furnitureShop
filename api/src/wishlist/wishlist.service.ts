@@ -104,6 +104,8 @@ export class WishlistService {
       const products = await transaction.product.findMany({
         where: { id: { in: productIds }, isActive: true },
         select: { id: true },
+        // Overlapping merges acquire unique-index locks in the same order.
+        orderBy: { id: 'asc' },
       });
 
       if (products.length === 0) return 0;
