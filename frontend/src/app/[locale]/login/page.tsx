@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { Link } from '@/i18n/navigation';
 import { getSafeReturnPath } from '@/lib/safeAuthRedirect';
 import { routing } from '@/i18n/routing';
+import GoogleSignIn from '@/components/GoogleSignIn';
 
 function LoginForm() {
   const t = useTranslations('auth.login');
@@ -142,6 +143,8 @@ function LoginForm() {
             {isLoading ? t('submitting') : t('submit')}
           </button>
         </form>
+
+        <GoogleSignIn />
       </div>
     </div>
   );

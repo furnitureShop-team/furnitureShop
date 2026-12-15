@@ -35,6 +35,7 @@ export default defineConfig({
       'test/admin-analytics-period.vitest.ts',
       'test/admin-analytics-dashboard.test.tsx',
       'test/admin-analytics-report.vitest.ts',
+      'test/google-sign-in.test.tsx',
     ],
   },
 });
