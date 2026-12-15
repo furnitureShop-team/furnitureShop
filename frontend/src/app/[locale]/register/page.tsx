@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter, Link } from '@/i18n/navigation';
+import GoogleSignIn from '@/components/GoogleSignIn';
 
 function RegisterForm() {
   const t = useTranslations('auth.register');
@@ -167,6 +168,8 @@ function RegisterForm() {
             {isLoading ? t('submitting') : t('submit')}
           </button>
         </form>
+
+        <GoogleSignIn />
       </div>
     </div>
   );
