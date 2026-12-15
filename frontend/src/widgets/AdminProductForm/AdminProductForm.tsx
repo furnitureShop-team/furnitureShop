@@ -17,6 +17,7 @@ import {
   type AdminCategory,
 } from '@/lib/adminCategoriesApi';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
+import { CustomSelect } from '@/components/CustomSelect';
 
 interface AdminProductFormProps {
   product?: AdminProduct;
@@ -201,6 +202,11 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
     event.preventDefault();
 
     setError(null);
+
+    if (!form.categoryId) {
+      setError(t('selectCategory'));
+      return;
+    }
 
     const existingCharacteristics = product?.characteristics;
 
@@ -402,27 +408,26 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               {t('category')}
             </span>
 
-            <select
-              required
-              disabled={categoriesLoading}
+            <CustomSelect
               value={form.categoryId}
-              onChange={(event) =>
-                updateField('categoryId', event.target.value)
-              }
-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900"
-            >
-              <option value="">
-                {categoriesLoading
-                  ? t('categoriesLoading')
-                  : t('selectCategory')}
-              </option>
-
-              {flatCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {`${'— '.repeat(category.level)}${category.name}`}
-                </option>
-              ))}
-            </select>
+              ariaLabel={t('category')}
+              disabled={categoriesLoading}
+              required
+              options={[
+                {
+                  value: '',
+                  label: categoriesLoading
+                    ? t('categoriesLoading')
+                    : t('selectCategory'),
+                },
+                ...flatCategories.map((category) => ({
+                  value: category.id,
+                  label: `${'- '.repeat(category.level)}${category.name}`,
+                })),
+              ]}
+              onChange={(value) => updateField('categoryId', value)}
+              buttonClassName="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900"
+            />
           </label>
         </div>
       </section>
@@ -556,20 +561,20 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               {t('material')}
             </span>
 
-            <select
+            <CustomSelect
               value={material}
+              ariaLabel={t('material')}
               disabled={characteristicsLoading}
-              onChange={(event) => setMaterial(event.target.value)}
-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
-            >
-              <option value="">{t('notSpecified')}</option>
-
-              {materialOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('notSpecified') },
+                ...materialOptions.map((option) => ({
+                  value: option,
+                  label: option,
+                })),
+              ]}
+              onChange={setMaterial}
+              buttonClassName="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
+            />
           </label>
 
           <label className="block">
@@ -577,20 +582,20 @@ export default function AdminProductForm({ product }: AdminProductFormProps) {
               {t('assemblyRequired')}
             </span>
 
-            <select
+            <CustomSelect
               value={assemblyRequired}
+              ariaLabel={t('assemblyRequired')}
               disabled={characteristicsLoading}
-              onChange={(event) => setAssemblyRequired(event.target.value)}
-              className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
-            >
-              <option value="">{t('notSpecified')}</option>
-
-              {assemblyRequiredOptions.map((option) => (
-                <option key={String(option)} value={String(option)}>
-                  {option ? t('yes') : t('no')}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('notSpecified') },
+                ...assemblyRequiredOptions.map((option) => ({
+                  value: String(option),
+                  label: option ? t('yes') : t('no'),
+                })),
+              ]}
+              onChange={setAssemblyRequired}
+              buttonClassName="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none focus:border-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100"
+            />
           </label>
         </div>
       </section>

@@ -12,10 +12,17 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { UsersManagementModule } from './users/users-management.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
+import { ConfigModule } from '@nestjs/config';
+import { validateEnv } from './config/env.validation.js';
 import { ContactsModule } from './contacts/contacts.module.js';
+import { FinanceModule } from './finance/finance.module.js';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+    }),
     ThrottlerModule.forRootAsync({
       useFactory: () => {
         getAuthRateLimits();
@@ -39,6 +46,7 @@ import { ContactsModule } from './contacts/contacts.module.js';
     AnalyticsModule,
     InventoryModule,
     ContactsModule,
+    FinanceModule,
   ],
   providers: [
     {

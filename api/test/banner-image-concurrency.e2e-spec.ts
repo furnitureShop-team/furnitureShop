@@ -24,6 +24,7 @@ import { configureApp } from '../src/configure-app.js';
 import { configureStaticAssets } from '../src/common/utils/static-assets.js';
 import { resolvePublicAssetPath } from '../src/common/utils/public-assets.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ConfigModule } from '@nestjs/config';
 
 const hooks = vi.hoisted(() => ({
   beforeDelete: undefined as undefined | (() => Promise<void>),
@@ -65,7 +66,9 @@ describe('banner image references in PostgreSQL', () => {
 
   beforeAll(async () => {
     vi.stubEnv('PUBLIC_API_URL', origin);
-    const module = await Test.createTestingModule({ imports: [BannersModule] })
+    const module = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
+    })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)

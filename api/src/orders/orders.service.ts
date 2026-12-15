@@ -71,6 +71,7 @@ export class OrdersService {
           id: {
             in: productIds,
           },
+          isActive: true,
         },
       });
 
@@ -79,6 +80,10 @@ export class OrdersService {
       );
 
       for (const item of dto.items) {
+        if (!productsMap.has(item.productId)) {
+          throw new ResourceNotFoundException('Product', item.productId);
+        }
+
         const product = productsMap.get(item.productId);
 
         if (!product) {
@@ -164,6 +169,7 @@ export class OrdersService {
         const updateResult = await tx.product.updateMany({
           where: {
             id: item.productId,
+            isActive: true,
             stock: { gte: item.quantity },
           },
           data: {

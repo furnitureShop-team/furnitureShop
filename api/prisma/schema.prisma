@@ -12,7 +12,8 @@ model User {
   email                       String    @unique
   username                    String    @unique
   displayName                 String?
-  password                    String
+  password                    String?
+  googleId                    String?   @unique
   passwordResetTokenHash      String?   @unique
   passwordResetTokenExpiresAt DateTime?
   passwordResetCodeHash       String?
@@ -27,9 +28,13 @@ model User {
   inn         String?
   okpo        String?
 
+  // Admin analytics dashboard settings (selected metrics and widgets)
+  analyticsPreferences Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  financeEntries      FinanceEntry[]
   orders              Order[]
   reviews             Review[]
   wishlist            Wishlist[]
@@ -440,4 +445,28 @@ enum SocialPlatform {
   INSTAGRAM
   WHATSAPP
   TELEGRAM
+}
+
+enum FinanceEntryType {
+  INCOME
+  EXPENSE
+}
+
+// Manual income and expenses entered by an admin (rent, salaries, ads, ...).
+model FinanceEntry {
+  id          String           @id @default(uuid())
+  type        FinanceEntryType
+  amount      Decimal          @db.Decimal(12, 2)
+  description String
+  // Calendar day in the store time zone
+  occurredOn  DateTime         @db.Date
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([occurredOn])
+  @@index([type, occurredOn])
 }

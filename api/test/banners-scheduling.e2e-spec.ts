@@ -22,6 +22,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { access, rm } from 'node:fs/promises';
 import { resolvePublicAssetPath } from '../src/common/utils/public-assets.js';
 import sharp from 'sharp';
+import { ConfigModule } from '@nestjs/config';
 
 describe('Banner scheduling HTTP API', () => {
   let app: INestApplication;
@@ -119,7 +120,7 @@ describe('Banner scheduling HTTP API', () => {
 
     vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const moduleFixture = await Test.createTestingModule({
-      imports: [BannersModule],
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
     })
       .overrideProvider(PrismaService)
       .useValue(prisma)

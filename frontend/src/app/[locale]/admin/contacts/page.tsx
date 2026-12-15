@@ -15,6 +15,7 @@ import {
   type StoreContactType,
   type StoreSocialLink,
 } from '@/lib/contactsApi';
+import { CustomSelect } from '@/components/CustomSelect';
 
 const contactTypes: StoreContactType[] = [
   'PHONE',
@@ -287,20 +288,16 @@ export default function AdminContactsPage() {
             >
               {t('type')}
             </label>
-            <select
+            <CustomSelect
               id="contact-type"
               value={contactType}
-              onChange={(event) =>
-                setContactType(event.target.value as StoreContactType)
-              }
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
-            >
-              {contactTypes.map((type) => (
-                <option key={type} value={type}>
-                  {t(`types.${type}`)}
-                </option>
-              ))}
-            </select>
+              options={contactTypes.map((type) => ({
+                value: type,
+                label: t(`types.${type}`),
+              }))}
+              onChange={(value) => setContactType(value as StoreContactType)}
+              buttonClassName="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
           </div>
 
           <div>
@@ -417,27 +414,20 @@ export default function AdminContactsPage() {
             >
               {t('platform')}
             </label>
-            <select
+            <CustomSelect
               id="social-platform"
               value={platform}
-              onChange={(event) =>
-                setPlatform(event.target.value as SocialPlatform)
-              }
-              className="w-full rounded-xl border border-gray-300 px-4 py-3"
-            >
-              {socialPlatforms.map((item) => (
-                <option
-                  key={item}
-                  value={item}
-                  disabled={socialLinks.some(
-                    (link) =>
-                      link.platform === item && link.id !== editingSocialLinkId,
-                  )}
-                >
-                  {t(`platforms.${item}`)}
-                </option>
-              ))}
-            </select>
+              options={socialPlatforms.map((item) => ({
+                value: item,
+                label: t(`platforms.${item}`),
+                disabled: socialLinks.some(
+                  (link) =>
+                    link.platform === item && link.id !== editingSocialLinkId,
+                ),
+              }))}
+              onChange={(value) => setPlatform(value as SocialPlatform)}
+              buttonClassName="w-full rounded-xl border border-gray-300 px-4 py-3"
+            />
           </div>
 
           <div>
