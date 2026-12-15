@@ -1,6 +1,13 @@
 import axios from 'axios';
 import { create } from 'zustand';
 import axiosApi from '@/axios';
+import {
+  advanceAuthSession,
+  assertAuthSession,
+  authRequestTimeout,
+  getAuthSession,
+  runAuthCookieRequest,
+} from '@/lib/authSession';
 import { useCartStore } from './useCartStore';
 import type {
   AuthUser,
@@ -21,7 +28,7 @@ interface AuthState {
   register: (credentials: RegisterCredentials) => Promise<boolean>;
   restoreSession: () => Promise<void>;
   logout: () => Promise<void>;
-  expireSession: () => Promise<void>;
+  expireSession: () => AbortSignal;
   clearError: () => void;
   updateToken: (token: string) => void;
 }
@@ -54,144 +61,90 @@ async function initializeAuthenticatedCart(): Promise<void> {
   }
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
-  accessToken: null,
-  isLoading: false,
-  isInitialized: false,
-  error: null,
-
-  updateToken: (token) => set({ accessToken: token }),
-
-  login: async (credentials) => {
-    set({ isLoading: true, error: null });
-
-    let data: LoginResponse;
-    try {
-      const response = await axiosApi.post<LoginResponse>(
-        '/auth/login',
-        credentials,
-      );
-      data = response.data;
-    } catch (error) {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: getErrorMessage(error),
-      });
-      return false;
-    }
-
-    set({
-      user: data.user,
-      accessToken: data.accessToken,
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-    return true;
-  },
-
-  register: async (credentials) => {
-    set({ isLoading: true, error: null });
-
-    let data: LoginResponse;
-    try {
-      const response = await axiosApi.post<LoginResponse>(
-        '/auth/register',
-        credentials,
-      );
-      data = response.data;
-    } catch (error) {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: getErrorMessage(error),
-      });
-      return false;
-    }
-
-    set({
-      user: data.user,
-      accessToken: data.accessToken,
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-    return true;
-  },
-
-  restoreSession: async () => {
-    if (get().isInitialized || get().isLoading) return;
-
-    set({ isLoading: true, error: null });
-
-    let user: AuthUser;
-    try {
-      const refreshResponse =
-        await axiosApi.post<RefreshResponse>('/auth/refresh');
-
-      get().updateToken(refreshResponse.data.accessToken);
-
-      const userResponse = await axiosApi.get<AuthUser>('/auth/me');
-      user = userResponse.data;
-    } catch {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-      await useCartStore.getState().setMode('guest');
-      return;
-    }
-
-    set({
-      user,
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-  },
-
-  expireSession: async () => {
+export const useAuthStore = create<AuthState>((set, get) => {
+  function beginTransition(isLoading: boolean): AbortSignal {
+    const owner = advanceAuthSession();
     set({
       user: null,
       accessToken: null,
-      isLoading: false,
-      isInitialized: true,
+      isLoading,
+      isInitialized: !isLoading || get().isInitialized,
       error: null,
     });
-    await useCartStore.getState().setMode('guest');
-  },
+    const cart = useCartStore.getState();
+    if (cart.mode === 'authed') void cart.setMode('guest');
+    return owner;
+  }
 
-  logout: async () => {
+  async function authenticate(
+    path: '/auth/login' | '/auth/register' | '/auth/refresh',
+    credentials?: LoginCredentials | RegisterCredentials,
+  ): Promise<boolean> {
+    const owner = beginTransition(true);
     try {
-      await axiosApi.post('/auth/logout');
-    } finally {
+      const { data } = await runAuthCookieRequest(() => {
+        assertAuthSession(owner);
+        return axiosApi.post<LoginResponse | RefreshResponse>(
+          path,
+          credentials,
+          {
+            timeout: authRequestTimeout,
+          },
+        );
+      });
+      assertAuthSession(owner);
+      if (!data.user || !data.accessToken)
+        throw new Error('Invalid session response');
+
+      const authenticated = advanceAuthSession();
       set({
-        user: null,
-        accessToken: null,
+        user: data.user,
+        accessToken: data.accessToken,
         isLoading: false,
         isInitialized: true,
         error: null,
       });
-      await useCartStore.getState().setMode('guest');
+      if (authenticated === getAuthSession())
+        await initializeAuthenticatedCart();
+      return authenticated === getAuthSession();
+    } catch (error) {
+      if (owner === getAuthSession()) {
+        set({
+          isLoading: false,
+          isInitialized: true,
+          error: path === '/auth/refresh' ? null : getErrorMessage(error),
+        });
+      }
+      return false;
     }
-  },
+  }
 
-  clearError: () => {
-    set({ error: null });
-  },
-}));
+  return {
+    user: null,
+    accessToken: null,
+    isLoading: false,
+    isInitialized: false,
+    error: null,
+    updateToken: (token) => set({ accessToken: token }),
+    login: (credentials) => authenticate('/auth/login', credentials),
+    register: (credentials) => authenticate('/auth/register', credentials),
+    restoreSession: async () => {
+      if (get().isInitialized || get().isLoading) return;
+      await authenticate('/auth/refresh');
+    },
+    expireSession: () => beginTransition(false),
+    logout: async () => {
+      const owner = beginTransition(false);
+      try {
+        await runAuthCookieRequest(() =>
+          axiosApi.post('/auth/logout', undefined, {
+            timeout: authRequestTimeout,
+          }),
+        );
+      } catch (error) {
+        if (owner === getAuthSession()) throw error;
+      }
+    },
+    clearError: () => set({ error: null }),
+  };
+});

@@ -32,7 +32,7 @@ for (const locale of ['ru', 'ky', 'en']) {
         refreshes += 1;
         await route.fulfill({
           status: refreshes === 1 ? 200 : 401,
-          json: { accessToken: 'expired-token', tokenType: 'Bearer' },
+          json: { accessToken: 'expired-token', tokenType: 'Bearer', user },
         });
       } else if (path === '/api/auth/me') {
         await route.fulfill({ json: user });

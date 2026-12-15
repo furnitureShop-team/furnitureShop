@@ -52,11 +52,8 @@ describe('auth survives cart initialization errors (F-12)', () => {
 
   it('keeps the restored session after a cart merge failure', async () => {
     vi.mocked(axiosApi.post).mockResolvedValueOnce({
-      data: { accessToken: 'restored-token' } as RefreshResponse,
+      data: { accessToken: 'restored-token', user } as RefreshResponse,
     } as AxiosResponse<RefreshResponse>);
-    vi.mocked(axiosApi.get).mockResolvedValueOnce({
-      data: user,
-    } as AxiosResponse<AuthUser>);
     vi.spyOn(useCartStore.getState(), 'setMode').mockRejectedValueOnce(
       new Error('merge failed'),
     );

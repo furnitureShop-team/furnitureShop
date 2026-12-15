@@ -1,99 +1,113 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios, { CanceledError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/useAuthStore';
 import { redirectToLocalizedLogin } from '@/lib/authRecoveryNavigation';
+import {
+  assertAuthSession,
+  authRequestTimeout,
+  getAuthSession,
+  runAuthCookieRequest,
+} from '@/lib/authSession';
+import type { RefreshResponse } from '@/types/auth';
 
-const axiosApi = axios.create({
-  baseURL: '/api',
-  withCredentials: true,
-});
+const axiosApi = axios.create({ baseURL: '/api', withCredentials: true });
 
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
-
-type QueueResult = { ok: true; token: string } | { ok: false; reason: unknown };
-
-const processQueue = (result: QueueResult) => {
-  failedQueue.forEach((prom) => {
-    if (result.ok) {
-      prom.resolve(result.token);
-    } else {
-      prom.reject(result.reason);
-    }
-  });
-  failedQueue = [];
+type SessionRequest = InternalAxiosRequestConfig & {
+  authSession?: AbortSignal;
+  sentToken?: string | null;
+  _retry?: boolean;
 };
 
-axiosApi.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().accessToken;
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+let refresh: { owner: AbortSignal; promise: Promise<void> } | undefined;
 
-axiosApi.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & {
-      _retry?: boolean;
-    };
+function refreshSession(owner: AbortSignal): Promise<void> {
+  if (refresh?.owner === owner) return refresh.promise;
 
-    if (error.response?.status !== 401 || originalRequest._retry) {
-      return Promise.reject(error);
-    }
+  let onSessionEnd!: () => void;
+  const canceled = new Promise<never>((_resolve, reject) => {
+    onSessionEnd = () =>
+      reject(new CanceledError('Authentication session changed'));
+    owner.addEventListener('abort', onSessionEnd, { once: true });
+  });
 
-    if (originalRequest.url?.includes('/auth/')) {
-      return Promise.reject(error);
-    }
-
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      })
-        .then((token) => {
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-          }
-          return axiosApi(originalRequest);
-        })
-        .catch((err) => Promise.reject(err));
-    }
-
-    originalRequest._retry = true;
-    isRefreshing = true;
-
+  const operation = runAuthCookieRequest(async () => {
+    assertAuthSession(owner);
     try {
-      const { data } = await axios.post(
+      const { data } = await axios.post<RefreshResponse>(
         '/api/auth/refresh',
         {},
-        { withCredentials: true },
+        { withCredentials: true, timeout: authRequestTimeout },
       );
-
-      const newAccessToken = data.accessToken;
-
-      useAuthStore.getState().updateToken(newAccessToken);
-
-      if (originalRequest.headers) {
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+      assertAuthSession(owner);
+      const auth = useAuthStore.getState();
+      if (!data.user || data.user.id !== auth.user?.id) {
+        auth.expireSession();
+        throw new CanceledError('Refresh did not match the current account');
       }
-
-      processQueue({ ok: true, token: newAccessToken });
-
-      return axiosApi(originalRequest);
-    } catch (refreshError: unknown) {
-      processQueue({ ok: false, reason: refreshError });
-
-      await useAuthStore.getState().expireSession();
-
-      redirectToLocalizedLogin();
-
-      return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
+      auth.updateToken(data.accessToken);
+    } catch (error) {
+      assertAuthSession(owner);
+      // The current session's own refresh failure should reach its callers.
+      owner.removeEventListener('abort', onSessionEnd);
+      const expiredSession = useAuthStore.getState().expireSession();
+      if (expiredSession === getAuthSession()) redirectToLocalizedLogin();
+      throw error;
     }
+  });
+
+  const promise = Promise.race([operation, canceled]).finally(() => {
+    owner.removeEventListener('abort', onSessionEnd);
+    if (refresh?.owner === owner) refresh = undefined;
+  });
+  refresh = { owner, promise };
+  return promise;
+}
+
+axiosApi.interceptors.request.use(
+  (request: SessionRequest) => {
+    // Axios runs this interceptor in the invocation stack, before dispatch.
+    const owner = request.authSession ?? getAuthSession();
+    assertAuthSession(owner);
+    request.authSession = owner;
+    const token = useAuthStore.getState().accessToken;
+    request.sentToken = token;
+    if (token) request.headers.set('Authorization', `Bearer ${token}`);
+    else request.headers.delete('Authorization');
+    return request;
+  },
+  (error: unknown) => {
+    throw error;
+  },
+  { synchronous: true },
+);
+
+axiosApi.interceptors.response.use(
+  (response) => {
+    const { authSession } = response.config as SessionRequest;
+    if (authSession) assertAuthSession(authSession);
+    return response;
+  },
+  async (error: unknown) => {
+    if (!axios.isAxiosError(error)) throw error;
+    const request = error.config as SessionRequest | undefined;
+    const owner = request?.authSession;
+    if (!owner) throw error;
+    assertAuthSession(owner);
+
+    if (
+      error.response?.status !== 401 ||
+      request._retry ||
+      !request.sentToken ||
+      request.url?.includes('/auth/')
+    ) {
+      throw error;
+    }
+
+    request._retry = true;
+    if (useAuthStore.getState().accessToken === request.sentToken) {
+      await refreshSession(owner);
+    }
+    assertAuthSession(owner);
+    return axiosApi(request);
   },
 );
 

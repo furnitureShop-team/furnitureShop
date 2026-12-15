@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { Product } from '@/types/product';
 import { create, type StoreApi } from 'zustand';
 import { cartApi, type ServerCartItem } from '@/lib/cartApi';
+import { getAuthSession } from '@/lib/authSession';
 
 export interface CartEntry {
   productId: string;
@@ -233,6 +234,7 @@ export const useCartStore = create<CartStore>()(
           return;
         }
 
+        const owner = getAuthSession();
         const prevItems = get().items;
         const prevProducts = get().products;
 
@@ -254,6 +256,7 @@ export const useCartStore = create<CartStore>()(
 
         try {
           const data = await cartApi.add(product.id, quantity);
+          if (owner !== getAuthSession()) return;
           set((state) => {
             const others = state.items.filter(
               (i) => i.productId !== product.id,
@@ -267,7 +270,9 @@ export const useCartStore = create<CartStore>()(
             };
           });
         } catch (e) {
-          set({ items: prevItems, products: prevProducts });
+          if (owner === getAuthSession()) {
+            set({ items: prevItems, products: prevProducts });
+          }
           throw e;
         }
       },
@@ -304,6 +309,7 @@ export const useCartStore = create<CartStore>()(
           return;
         }
 
+        const owner = getAuthSession();
         const prevItems = get().items;
         set((state) => ({
           items: state.items.map((i) =>
@@ -313,6 +319,7 @@ export const useCartStore = create<CartStore>()(
 
         try {
           const data = await cartApi.update(productId, quantity);
+          if (owner !== getAuthSession()) return;
           set((state) => ({
             items: state.items.map((i) =>
               i.productId === productId ? { ...i, quantity: data.quantity } : i,
@@ -320,7 +327,7 @@ export const useCartStore = create<CartStore>()(
             products: { ...state.products, [data.productId]: data.product },
           }));
         } catch {
-          set({ items: prevItems });
+          if (owner === getAuthSession()) set({ items: prevItems });
         }
       },
 
@@ -334,6 +341,7 @@ export const useCartStore = create<CartStore>()(
           return;
         }
 
+        const owner = getAuthSession();
         const prevItems = get().items;
         set((state) => ({
           items: state.items.filter((i) => i.productId !== productId),
@@ -342,7 +350,7 @@ export const useCartStore = create<CartStore>()(
         try {
           await cartApi.remove(productId);
         } catch {
-          set({ items: prevItems });
+          if (owner === getAuthSession()) set({ items: prevItems });
         }
       },
 
@@ -354,6 +362,7 @@ export const useCartStore = create<CartStore>()(
           return;
         }
 
+        const owner = getAuthSession();
         const prevItems = get().items;
         const prevProducts = get().products;
         set({ items: [], products: {} });
@@ -361,7 +370,9 @@ export const useCartStore = create<CartStore>()(
         try {
           await cartApi.clear();
         } catch {
-          set({ items: prevItems, products: prevProducts });
+          if (owner === getAuthSession()) {
+            set({ items: prevItems, products: prevProducts });
+          }
         }
       },
 

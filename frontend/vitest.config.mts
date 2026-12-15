@@ -26,6 +26,7 @@ export default defineConfig({
       'test/site-layout.test.tsx',
       'test/cart-merge-retry.vitest.ts',
       'test/auth-cart.vitest.ts',
+      'test/auth-session-isolation.vitest.ts',
       'test/safe-auth-redirect.vitest.ts',
       'test/auth-recovery-navigation.test.tsx',
       'test/storefront-header.test.tsx',

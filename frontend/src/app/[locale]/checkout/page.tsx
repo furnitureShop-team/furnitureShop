@@ -6,6 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { createOrder } from '@/services/orders.service';
 import { usePriceFormatter } from '@/lib/format';
+import { getAuthSession } from '@/lib/authSession';
 import {
   buildCreateOrderPayload,
   getOrderApiErrorMessage,
@@ -98,6 +99,7 @@ export default function CheckoutPage() {
       return;
     }
 
+    const owner = getAuthSession();
     setIsSubmitting(true);
     setSubmitError('');
 
@@ -116,13 +118,17 @@ export default function CheckoutPage() {
         }),
       );
 
+      if (owner !== getAuthSession()) return;
       setOrderCreated(true);
       await clearCart();
+      if (owner !== getAuthSession()) return;
       router.replace(
         `/order-confirmation?orderId=${encodeURIComponent(order.id)}`,
       );
     } catch (error: unknown) {
-      setSubmitError(getOrderApiErrorMessage(error, t('submitError')));
+      if (owner === getAuthSession()) {
+        setSubmitError(getOrderApiErrorMessage(error, t('submitError')));
+      }
     } finally {
       setIsSubmitting(false);
     }
