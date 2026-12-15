@@ -58,10 +58,7 @@ export class WishlistService {
     const productId = requestedProductId.toLowerCase();
 
     await this.prisma.$transaction(async (transaction) => {
-      const product = await transaction.product.findFirst({
-        where: { id: productId, isActive: true },
-        select: { id: true },
-      });
+      const [product] = await this.lockActiveProducts(transaction, [productId]);
 
       if (!product) {
         throw new NotFoundException('Product not found or inactive');
@@ -101,12 +98,7 @@ export class WishlistService {
     if (productIds.length === 0) return { added: 0 };
 
     const added = await this.prisma.$transaction(async (transaction) => {
-      const products = await transaction.product.findMany({
-        where: { id: { in: productIds }, isActive: true },
-        select: { id: true },
-        // Overlapping merges acquire unique-index locks in the same order.
-        orderBy: { id: 'asc' },
-      });
+      const products = await this.lockActiveProducts(transaction, productIds);
 
       if (products.length === 0) return 0;
 
@@ -119,5 +111,19 @@ export class WishlistService {
     });
 
     return { added };
+  }
+
+  private lockActiveProducts(
+    transaction: Prisma.TransactionClient,
+    ids: string[],
+  ) {
+    // FOR SHARE blocks DELETE and non-key updates (including isActive) until
+    // insertion commits. KEY SHARE would not protect against deactivation.
+    return transaction.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT "id" FROM "Product"
+      WHERE "id" IN (${Prisma.join(ids)}) AND "isActive" = true
+      ORDER BY "id" ASC
+      FOR SHARE
+    `);
   }
 }

@@ -19,6 +19,7 @@ describe('WishlistService', () => {
       createMany: vi.fn(),
       deleteMany: vi.fn(),
     },
+    $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   };
   let service: WishlistService;
@@ -146,7 +147,7 @@ describe('WishlistService', () => {
   );
 
   it('adds an active product without requiring stock and prevents duplicates', async () => {
-    prisma.product.findFirst.mockResolvedValue({ id: productId });
+    prisma.$queryRaw.mockResolvedValue([{ id: productId }]);
     prisma.wishlist.createMany
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
@@ -157,10 +158,11 @@ describe('WishlistService', () => {
     await expect(service.add(userId, productId)).resolves.toEqual({
       productId,
     });
-    expect(prisma.product.findFirst).toHaveBeenCalledWith({
-      where: { id: productId, isActive: true },
-      select: { id: true },
-    });
+    const sql = prisma.$queryRaw.mock.calls[0][0] as Prisma.Sql;
+    expect(sql.text).toContain('FOR SHARE');
+    expect(sql.text).toContain('ORDER BY "id" ASC');
+    expect(sql.text).toContain('"isActive" = true');
+    expect(sql.values).toEqual([productId]);
     expect(prisma.wishlist.createMany).toHaveBeenCalledTimes(2);
     expect(prisma.wishlist.createMany).toHaveBeenCalledWith({
       data: [{ userId, productId }],
@@ -169,7 +171,7 @@ describe('WishlistService', () => {
   });
 
   it('rejects a missing or inactive product before writing', async () => {
-    prisma.product.findFirst.mockResolvedValue(null);
+    prisma.$queryRaw.mockResolvedValue([]);
     await expect(service.add(userId, productId)).rejects.toBeInstanceOf(
       NotFoundException,
     );
@@ -177,7 +179,7 @@ describe('WishlistService', () => {
   });
 
   it('propagates database failures instead of reporting a successful addition', async () => {
-    prisma.product.findFirst.mockResolvedValue({ id: productId });
+    prisma.$queryRaw.mockResolvedValue([{ id: productId }]);
     const error = new Error('database unavailable');
     prisma.wishlist.createMany.mockRejectedValue(error);
     await expect(service.add(userId, productId)).rejects.toBe(error);
@@ -199,7 +201,7 @@ describe('WishlistService', () => {
   });
 
   it('deduplicates merge input and inserts only products returned as active', async () => {
-    prisma.product.findMany.mockResolvedValue([{ id: productId }]);
+    prisma.$queryRaw.mockResolvedValue([{ id: productId }]);
     const result = await service.merge(userId, {
       productIds: [
         productId,
@@ -214,11 +216,10 @@ describe('WishlistService', () => {
     });
 
     expect(result).toEqual({ added: 1 });
-    expect(prisma.product.findMany).toHaveBeenCalledWith({
-      where: { id: { in: [productId, otherProductId] }, isActive: true },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
+    const sql = prisma.$queryRaw.mock.calls[0][0] as Prisma.Sql;
+    expect(sql.values).toEqual([productId, otherProductId]);
+    expect(sql.text).toContain('ORDER BY "id" ASC');
+    expect(sql.text).toContain('FOR SHARE');
     expect(prisma.wishlist.createMany).toHaveBeenCalledWith({
       data: [{ userId, productId }],
       skipDuplicates: true,
@@ -226,7 +227,7 @@ describe('WishlistService', () => {
   });
 
   it('reports zero new records on a repeated merge', async () => {
-    prisma.product.findMany.mockResolvedValue([{ id: productId }]);
+    prisma.$queryRaw.mockResolvedValue([{ id: productId }]);
     prisma.wishlist.createMany.mockResolvedValue({ count: 0 });
     await expect(
       service.merge(userId, { productIds: [productId] }),
@@ -244,7 +245,7 @@ describe('WishlistService', () => {
   );
 
   it('does not insert unknown or inactive products', async () => {
-    prisma.product.findMany.mockResolvedValue([]);
+    prisma.$queryRaw.mockResolvedValue([]);
     await expect(
       service.merge(userId, { productIds: [productId] }),
     ).resolves.toEqual({ added: 0 });

@@ -2,8 +2,18 @@ import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Prisma, PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WishlistModule } from '../src/wishlist/wishlist.module.js';
@@ -365,4 +375,125 @@ describe('Wishlist API in PostgreSQL', () => {
     await put('not-a-uuid').expect(400);
     await remove('not-a-uuid').expect(400);
   });
+
+  it.each(['delete', 'deactivate'] as const)(
+    'holds product eligibility locks through HTTP insertion against concurrent %s',
+    async (operation) => {
+      const selected = randomUUID();
+      await prisma.product.create({
+        data: {
+          id: selected,
+          categoryId,
+          slug: `${tag}-${selected}`,
+          name: 'Race fixture',
+          price: '100',
+        },
+      });
+      const reached = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const original = prisma.$transaction.bind(prisma);
+      const spy = vi.spyOn(prisma, '$transaction').mockImplementation((async (
+        work: (tx: Prisma.TransactionClient) => Promise<unknown>,
+      ) =>
+        original(
+          async (tx) =>
+            work(
+              new Proxy(tx, {
+                get(target, key) {
+                  if (key !== 'wishlist') return Reflect.get(target, key);
+                  return new Proxy(target.wishlist, {
+                    get(delegate, method) {
+                      if (method !== 'createMany')
+                        return Reflect.get(delegate, method);
+                      return async (args: Prisma.WishlistCreateManyArgs) => {
+                        reached.resolve();
+                        await release.promise;
+                        return delegate.createMany(args);
+                      };
+                    },
+                  });
+                },
+              }),
+            ),
+          { timeout: 15_000 },
+        )) as typeof prisma.$transaction);
+      const other = new PrismaClient();
+      let write: Promise<unknown> | undefined;
+      let http: Promise<request.Response> | undefined;
+      try {
+        http = (
+          operation === 'delete'
+            ? merge({ productIds: [selected, products[0]] })
+            : put(selected)
+        ).then((response) => response);
+        await Promise.race([
+          reached.promise,
+          http.then(() => {
+            throw new Error('Insertion gate not reached');
+          }),
+        ]);
+        spy.mockRestore();
+        const pidReady = Promise.withResolvers<number>();
+        write = other.$transaction(
+          async (tx) => {
+            const [row] = await tx.$queryRaw<
+              { pid: number }[]
+            >`SELECT pg_backend_pid() AS pid`;
+            pidReady.resolve(row.pid);
+            if (operation === 'delete')
+              await tx.product.delete({ where: { id: selected } });
+            else
+              await tx.product.update({
+                where: { id: selected },
+                data: { isActive: false },
+              });
+          },
+          { timeout: 15_000 },
+        );
+        // Observe a real PostgreSQL lock wait instead of assuming scheduling
+        // from an arbitrary sleep. The third connection cannot affect fixtures.
+        const pid = await pidReady.promise;
+        const deadline = Date.now() + 5_000;
+        let blocked = false;
+        while (Date.now() < deadline) {
+          const [state] = await prisma.$queryRaw<{ blocked: boolean }[]>`
+            SELECT cardinality(pg_blocking_pids(${pid}::int)) > 0 AS blocked
+          `;
+          if (state.blocked) {
+            blocked = true;
+            break;
+          }
+          await delay(10);
+        }
+        expect(blocked).toBe(true);
+        release.resolve();
+        const response = await http;
+        expect(response.status).toBe(200);
+        if (operation === 'delete') expect(response.body).toEqual({ added: 2 });
+        await write;
+        // The concurrent change happens after insertion commits. Deleting one
+        // product must not roll back the other valid merge entry.
+        if (operation === 'delete') {
+          expect(
+            await prisma.wishlist.count({
+              where: { userId: users[0], productId: products[0] },
+            }),
+          ).toBe(1);
+        } else {
+          expect(
+            await prisma.wishlist.count({
+              where: { userId: users[0], productId: selected },
+            }),
+          ).toBe(1);
+        }
+      } finally {
+        spy.mockRestore();
+        release.resolve();
+        await Promise.allSettled([http, write]);
+        await other.$disconnect();
+        await prisma.product.deleteMany({ where: { id: selected } });
+      }
+    },
+    20_000,
+  );
 });
