@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -73,12 +74,31 @@ export class WishlistService {
     return { productId };
   }
 
-  async remove(userId: string, requestedProductId: string) {
+  async remove(
+    userId: string,
+    requestedProductId: string,
+    mergeDeadline?: number,
+  ) {
     const productId = requestedProductId.toLowerCase();
-
-    await this.prisma.wishlist.deleteMany({
-      where: { userId, productId },
-    });
+    const where = { userId, productId };
+    if (mergeDeadline === undefined) {
+      await this.prisma.wishlist.deleteMany({ where });
+    } else {
+      if (!Number.isSafeInteger(mergeDeadline) || mergeDeadline < 1) {
+        throw new BadRequestException('Invalid wishlist merge deadline');
+      }
+      await this.prisma.$transaction(async (transaction) => {
+        await transaction.$queryRaw`
+          SELECT "id" FROM "Product" WHERE "id" = ${productId} FOR UPDATE
+        `;
+        // A delayed merge either finished before this lock or must now see
+        // its deadline has passed when it acquires the product share lock.
+        if (mergeDeadline > (await this.databaseTime(transaction))) {
+          throw new ConflictException('Wishlist merge deadline has not passed');
+        }
+        await transaction.wishlist.deleteMany({ where });
+      });
+    }
 
     return { success: true };
   }
@@ -100,6 +120,14 @@ export class WishlistService {
     const added = await this.prisma.$transaction(async (transaction) => {
       const products = await this.lockActiveProducts(transaction, productIds);
 
+      if (dto.deadline !== undefined) {
+        const now = await this.databaseTime(transaction);
+        if (dto.deadline <= now || dto.deadline > now + 60_000) {
+          throw new ConflictException(
+            'Wishlist merge deadline is outside the allowed window',
+          );
+        }
+      }
       if (products.length === 0) return 0;
 
       const result = await transaction.wishlist.createMany({
@@ -111,6 +139,13 @@ export class WishlistService {
     });
 
     return { added };
+  }
+
+  private async databaseTime(transaction: Prisma.TransactionClient) {
+    const [row] = await transaction.$queryRaw<{ now: Date }[]>`
+      SELECT clock_timestamp() AS now
+    `;
+    return row.now.getTime();
   }
 
   private lockActiveProducts(

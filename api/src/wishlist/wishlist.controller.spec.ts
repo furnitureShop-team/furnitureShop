@@ -26,7 +26,7 @@ describe('Wishlist HTTP contract and access', () => {
   let refreshToken: string;
   let expiredToken: string;
   let deletedUserToken: string;
-  const userIds = [randomUUID(), randomUUID()];
+  const userIds: string[] = [randomUUID(), randomUUID()];
   const productId = randomUUID();
   const services = {
     findAll: vi.fn(),

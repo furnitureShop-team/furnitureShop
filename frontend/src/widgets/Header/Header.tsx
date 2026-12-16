@@ -9,6 +9,12 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HeaderSearch } from '@/components/search/HeaderSearch';
+import { FavoriteIcon } from '@/components/FavoriteToggle';
+import { useAccountFavorites } from '@/store/useAccountFavorites';
+import {
+  useFavoritesStore,
+  useGuestFavoritesStatus,
+} from '@/store/useFavoritesStore';
 import { useEffect, useRef, useState } from 'react';
 import { CustomSelect } from '@/components/CustomSelect';
 
@@ -16,6 +22,13 @@ export const Header = () => {
   const t = useTranslations('Nav');
   const totalCount = useCartStore((state) => state.getTotalCount());
   const hydrated = useCartHydrated();
+  const favoritesStatus = useGuestFavoritesStatus();
+  const savedCount = useFavoritesStore((state) => state.productIds.length);
+  const accountFavorites = useAccountFavorites(
+    favoritesStatus === 'accountUnavailable',
+  );
+  const favoritesCount =
+    favoritesStatus === 'guest' ? savedCount : (accountFavorites.total ?? 0);
 
   const locale = useLocale();
   const pathname = usePathname();
@@ -162,6 +175,28 @@ export const Header = () => {
           <div className="hidden min-w-0 xl:block">
             <AuthButtons />
           </div>
+
+          <Link
+            href="/favorites"
+            onClick={closeMobileMenu}
+            aria-label={
+              favoritesCount > 0
+                ? t('favoritesCount', { count: favoritesCount })
+                : t('favorites')
+            }
+            aria-current={pathname === '/favorites' ? 'page' : undefined}
+            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center transition hover:text-brand ${focusClass}`}
+          >
+            <FavoriteIcon />
+            {favoritesCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-charcoal"
+              >
+                {favoritesCount > 99 ? '99+' : favoritesCount}
+              </span>
+            )}
+          </Link>
 
           <Link
             href="/cart"

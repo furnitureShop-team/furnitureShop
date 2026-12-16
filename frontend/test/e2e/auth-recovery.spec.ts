@@ -46,6 +46,11 @@ for (const locale of ['ru', 'ky', 'en']) {
           status: loggedIn ? 200 : 401,
           json: { items: [] },
         });
+      } else if (path === '/api/wishlist') {
+        await route.fulfill({
+          status: loggedIn ? 200 : 401,
+          json: { data: [], total: 0, page: 1, limit: 25, totalPages: 0 },
+        });
       } else if (path === '/api/contacts') {
         await route.fulfill({ json: { contacts: [], socialLinks: [] } });
       } else {
