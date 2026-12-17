@@ -1,8 +1,12 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
-import { getProductsPage } from '@/lib/serverApi.ts';
+import { getCategories, getProductsPage } from '@/lib/serverApi.ts';
 import type { ProductPage } from '@/types/product';
+import type { Category } from '@/types/category';
+import { canonicalCatalogQuery, readCatalogQuery } from '@/lib/seo/core';
+import { apiImageUrl, buildPageMetadata, pageLocale } from '@/lib/seo/metadata';
 import { redirect } from 'next/navigation';
 import {
   buildStorefrontSearchHref,
@@ -21,6 +25,86 @@ interface CatalogPageProps {
     search?: string | string[];
     limit?: string;
   }>;
+}
+
+// The catalog is also the category page (?categorySlug=...). Metadata follows
+// the same filters as the page; the canonical URL keeps only categorySlug,
+// sale, new, hit and page > 1, so aliases and tracking parameters collapse.
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const [locale, query] = await Promise.all([
+    pageLocale(params),
+    searchParams.then(readCatalogQuery),
+  ]);
+  const [t, seo] = await Promise.all([
+    getTranslations({ locale, namespace: 'Catalog' }),
+    getTranslations({ locale, namespace: 'Seo.catalog' }),
+  ]);
+
+  let category: Category | undefined;
+  const wantsCategory = Boolean(query.categorySlug || query.categoryId);
+  if (wantsCategory) {
+    try {
+      const categories = await getCategories(locale);
+      category = categories.find((item) =>
+        query.categorySlug
+          ? item.slug === query.categorySlug
+          : item.id === query.categoryId,
+      );
+    } catch (error) {
+      console.error('Failed to load categories for catalog metadata:', error);
+    }
+  }
+
+  const filterTitle = query.sale
+    ? t('saleTitle')
+    : query.new
+      ? t('newTitle')
+      : query.hit
+        ? seo('hitTitle')
+        : undefined;
+  const filterDescription = query.sale
+    ? seo('saleDescription')
+    : query.new
+      ? seo('newDescription')
+      : query.hit
+        ? seo('hitDescription')
+        : seo('description');
+
+  let title: string;
+  let description: string;
+  if (category) {
+    title = filterTitle ? `${filterTitle}: ${category.name}` : category.name;
+    description = seo('categoryDescription', { category: category.name });
+  } else if (wantsCategory) {
+    title = seo('unknownCategory');
+    description = seo('description');
+  } else {
+    title = filterTitle ?? t('title');
+    description = filterDescription;
+  }
+  if (query.page > 1) {
+    const suffix = seo('pageSuffix', { page: query.page });
+    title = `${title} — ${suffix}`;
+    description = `${description} ${suffix}.`;
+  }
+
+  const imageUrl = apiImageUrl(category?.image);
+  return buildPageMetadata({
+    locale,
+    path: '/catalog',
+    query: canonicalCatalogQuery(query, category?.slug),
+    title,
+    description,
+    image: imageUrl && category ? { url: imageUrl, alt: category.name } : null,
+    // an unknown category renders an empty list: keep it out of the index
+    noindex: wantsCategory && !category,
+  });
 }
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
