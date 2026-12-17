@@ -580,6 +580,18 @@
       "registerLink": "Register",
       "forgotPasswordLink": "Forgot password?"
     },
+    "google": {
+      "passwordRequired": "Enter your existing account password to link Google.",
+      "password": "Account password",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "loading": "Signing in...",
+      "staff": "Staff members must sign in with a password.",
+      "unauthorized": "Unable to verify your account. Check your password or try signing in again.",
+      "rateLimit": "Too many attempts. Please try again later.",
+      "network": "Unable to connect to Google or the server. Please try again.",
+      "error": "Unable to sign in with Google."
+    },
     "validation": {
       "email": "Enter a valid email",
       "usernameMin": "Minimum 3 characters",
