@@ -11,6 +11,7 @@ import {
   getOrderApiErrorMessage,
 } from '@/lib/checkoutContract';
 import type { DeliveryMethod, PaymentMethod } from '@/types/order';
+import { CustomSelect } from '@/components/CustomSelect';
 
 type CheckoutValues = {
   name: string;
@@ -273,22 +274,25 @@ export default function CheckoutPage() {
             >
               {t('deliveryMethodLabel')}
             </label>
-            <select
+            <CustomSelect
               id="checkout-delivery"
+              variant="storefront"
               value={formData.deliveryMethod}
-              onChange={(event) => {
-                const method = event.target.value as DeliveryMethod;
+              options={[
+                { value: 'COURIER', label: t('courier') },
+                { value: 'PICKUP', label: t('pickup') },
+              ]}
+              ariaLabel={t('deliveryMethodLabel')}
+              onChange={(value) => {
+                const method = value as DeliveryMethod;
                 updateField('deliveryMethod', method);
 
                 if (method === 'PICKUP') {
                   setErrors((current) => ({ ...current, address: undefined }));
                 }
               }}
-              className={fieldClass}
-            >
-              <option value="COURIER">{t('courier')}</option>
-              <option value="PICKUP">{t('pickup')}</option>
-            </select>
+              buttonClassName={fieldClass}
+            />
           </div>
 
           {formData.deliveryMethod === 'COURIER' && (
@@ -333,23 +337,23 @@ export default function CheckoutPage() {
             >
               {t('paymentMethodLabel')}
             </label>
-            <select
+            <CustomSelect
               id="checkout-payment"
+              variant="storefront"
               value={formData.paymentMethod}
-              onChange={(event) =>
-                updateField(
-                  'paymentMethod',
-                  event.target.value as PaymentMethod,
-                )
+              options={[
+                { value: 'CASH_ON_DELIVERY', label: t('cashOnDelivery') },
+                { value: 'MBANK', label: t('mbank') },
+                { value: 'O_DENGI', label: t('oDengi') },
+                { value: 'ELKART', label: t('elkart') },
+                { value: 'BANK_TRANSFER', label: t('bankTransfer') },
+              ]}
+              ariaLabel={t('paymentMethodLabel')}
+              onChange={(value) =>
+                updateField('paymentMethod', value as PaymentMethod)
               }
-              className={fieldClass}
-            >
-              <option value="CASH_ON_DELIVERY">{t('cashOnDelivery')}</option>
-              <option value="MBANK">{t('mbank')}</option>
-              <option value="O_DENGI">{t('oDengi')}</option>
-              <option value="ELKART">{t('elkart')}</option>
-              <option value="BANK_TRANSFER">{t('bankTransfer')}</option>
-            </select>
+              buttonClassName={fieldClass}
+            />
           </div>
 
           <div className="border-t border-gray-100 pt-5">
