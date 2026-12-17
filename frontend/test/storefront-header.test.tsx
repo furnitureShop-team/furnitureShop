@@ -154,17 +154,23 @@ it.each([
 );
 
 it.each(['USER', 'MANAGER', 'WAREHOUSE', 'ADMIN'] as const)(
-  'preserves %s permissions and logout without displaying a long account name in the menu',
+  'keeps one staff entry and preserves logout for %s',
   async (role) => {
     state.user = account(role);
-    const { menu, user } = setup();
+    const { container, menu, user } = setup();
     await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
-    const admin = within(menu).queryByRole('link', { name: en.Auth.admin });
-    const warehouse = within(menu).queryByRole('link', {
-      name: en.Auth.warehouse,
+    const adminLinks = within(menu).queryAllByRole('link', {
+      name: en.Auth.admin,
     });
-    expect(Boolean(admin)).toBe(role === 'ADMIN' || role === 'MANAGER');
-    expect(Boolean(warehouse)).toBe(role === 'ADMIN' || role === 'WAREHOUSE');
+    expect(adminLinks).toHaveLength(role === 'USER' ? 0 : 1);
+    const panelPath = role === 'WAREHOUSE' ? '/admin/warehouse' : '/admin';
+    // Both desktop and mobile controls are mounted in JSDOM.
+    const panelLinks = container.querySelectorAll('a[href^="/admin"]');
+    expect(panelLinks).toHaveLength(role === 'USER' ? 0 : 2);
+    for (const link of panelLinks) {
+      expect(link.getAttribute('href')).toBe(panelPath);
+      expect(link.textContent).toBe(en.Auth.admin);
+    }
     expect(menu.textContent).not.toContain(state.user.displayName);
     expect(
       within(menu).queryByRole('link', { name: en.Auth.login }),
