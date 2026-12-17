@@ -1201,7 +1201,6 @@
     "product": {
       "description": "{name} — {category}. Photos, specifications and price at the Baha furniture store.",
       "descriptionWithoutCategory": "{name}. Photos, specifications and price at the Baha furniture store.",
-      "notFound": "Product not found",
       "unavailable": "Product temporarily unavailable"
     },
     "contacts": {

@@ -27,9 +27,8 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  if (!product) {
-    return { title: seo('notFound'), robots: { index: false, follow: false } };
-  }
+  // same 404 as the page (Next renders not-found with noindex)
+  if (!product) notFound();
 
   const categoryName = product.category?.name?.trim();
   const description =

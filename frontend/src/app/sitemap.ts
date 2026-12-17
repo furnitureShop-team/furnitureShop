@@ -72,6 +72,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const uniqueProducts = [
     ...new Map(products.map((product) => [product.id, product])).values(),
   ];
+  // A category page lists the products of the category and of its direct
+  // subcategories; empty categories stay reachable but are not listed.
+  const categoriesWithProducts = new Set<string>();
+  for (const product of uniqueProducts) {
+    categoriesWithProducts.add(product.categoryId);
+    if (product.category?.parentId) {
+      categoriesWithProducts.add(product.category.parentId);
+    }
+  }
   return [
     ...STATIC_PATHS.flatMap((path) =>
       entries(siteUrl, path, {
@@ -80,14 +89,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: path === '/' ? 1 : 0.7,
       }),
     ),
-    ...categories.flatMap((category) =>
-      entries(siteUrl, '/catalog', {
-        query: new URLSearchParams({ categorySlug: category.slug }),
-        lastModified: category.updatedAt,
-        changeFrequency: 'weekly',
-        priority: 0.8,
-      }),
-    ),
+    ...categories
+      .filter((category) => categoriesWithProducts.has(category.id))
+      .flatMap((category) =>
+        entries(siteUrl, '/catalog', {
+          query: new URLSearchParams({ categorySlug: category.slug }),
+          lastModified: category.updatedAt,
+          changeFrequency: 'weekly',
+          priority: 0.8,
+        }),
+      ),
     ...uniqueProducts.flatMap((product) =>
       entries(siteUrl, `/catalog/${product.id}`, {
         lastModified: product.updatedAt,

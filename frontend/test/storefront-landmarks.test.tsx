@@ -24,6 +24,10 @@ vi.mock('@/lib/serverApi.ts', () => ({
   getProductsPage: vi.fn(),
 }));
 
+// Pages now export generateMetadata from a server-only module; the test
+// renders the page components only.
+vi.mock('server-only', () => ({}));
+
 vi.mock('@/lib/contactsApi', () => ({
   getPublicContacts: vi.fn().mockResolvedValue({
     contacts: [],
