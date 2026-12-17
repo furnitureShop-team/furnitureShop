@@ -8,12 +8,17 @@ import { getProductMainImage, calculateProductDiscount } from '@/lib/product';
 import type { Product } from '@/types/product';
 import Image from 'next/image';
 import { useState } from 'react';
+import { SearchHighlight } from './SearchHighlight';
 
 interface ProductCardProps {
   product: Product;
+  searchQuery?: string;
 }
 
-export const ProductCard = ({ product }: ProductCardProps) => {
+export const ProductCard = ({
+  product,
+  searchQuery = '',
+}: ProductCardProps) => {
   const t = useTranslations('Product');
   const td = useTranslations('ProductDetails');
   const tc = useTranslations('ProductCard');
@@ -82,7 +87,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
 
         <Link href={`/catalog/${product.id}`}>
           <h3 className="break-words text-lg font-semibold text-charcoal transition hover:text-brand-dark">
-            {product.name}
+            <SearchHighlight text={product.name} query={searchQuery} />
           </h3>
         </Link>
 

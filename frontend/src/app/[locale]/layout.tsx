@@ -3,6 +3,7 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { isLocale, routing } from '@/i18n/routing';
 import '../globals.css';
+import '../storefront-search.css';
 import AuthProvider from '@/providers/AuthProvider';
 import SiteLayout from '@/providers/SiteLayout';
 import { inter } from '@/app/fonts';
