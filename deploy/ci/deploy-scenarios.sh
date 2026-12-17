@@ -21,8 +21,9 @@
 #   10. .last-good cannot be switched, then redeploy  -> 1, then 0
 #   11. only .release cannot be written               -> 3, release live, .cert-name updated
 #   12. next release succeeds, markers linked again
-#   13. backup.sh to a local S3 server (rclone serve s3), then restore.sh brings back the
-#       database and uploaded files; a wrong key fails the backup with exit 1
+#   13. two backups to a local S3 server (rclone serve s3), more changes, then
+#       restore.sh brings back the database and files of each backup; a damaged
+#       backup is refused; a missing uploads volume or a wrong key fail the backup
 #
 # CI only: uses sudo for /etc/hosts and the system CA store.
 # Images furnitureshop-{api,api-migrate,frontend}:ci must exist locally,
@@ -446,39 +447,88 @@ s3 mkdir t:furnitureshop-test-backups
 psql_shop() { (cd "$work" && ./dc exec -T db psql -X -qtA -v ON_ERROR_STOP=1 -U shop -d shop -c "$1"); }
 on_uploads() { docker run --rm -v furnitureshop_uploads:/u busybox sh -c "$1"; }
 
-# state that the backup must keep
-psql_shop "create table backup_probe (v text); insert into backup_probe values ('before')"
-on_uploads 'echo probe > /u/backup-probe.txt'
+uploads_state() { # name=content of every uploaded file, sorted
+  on_uploads 'cd /u && find . -type f | sort | while read -r f; do printf "%s=%s " "${f#./}" "$(cat "$f")"; done'
+}
+probe() { psql_shop "select string_agg(v, ',' order by v) from backup_probe"; }
+run_backup() {
+  (cd "$work" && ./backup.sh) > "$work/backup.log" 2>&1 || { cat "$work/backup.log" >&2; fail "backup.sh failed"; }
+  sed -n 's/.*Backup \([0-9_]*\) finished.*/\1/p' "$work/backup.log"
+  sleep 1 # the next backup gets its own time
+}
+restore() { # args...
+  (cd "$work" && ./restore.sh "$@" --yes) > "$work/restore.log" 2>&1 < /dev/null ||
+    { cat "$work/restore.log"; fail "restore.sh $* failed"; }
+}
+
+# backup 1: database row "one", files a=v1, b=b1
+psql_shop "create table backup_probe (v text); insert into backup_probe values ('one')"
+on_uploads 'rm -f /u/a.txt /u/b.txt /u/d.txt /u/e.txt; echo v1 > /u/a.txt; echo b1 > /u/b.txt'
 categories_before="$(psql_shop 'select count(*) from "Category"')"
+base="$(on_uploads 'cd /u && find . -type f ! -name a.txt ! -name b.txt ! -name d.txt ! -name e.txt | wc -l')"
+first="$(run_backup)"
+[[ -n "$first" ]] || fail "backup 1 has no time"
+pass "backup 1: $first"
+s3 lsf "t:furnitureshop-test-backups/db/shop_$first.sql.gz" | grep -q . || fail "no dump of backup 1 in the bucket"
+s3 lsf "t:furnitureshop-test-backups/uploads/manifests/$first.tsv" | grep -q . || fail "no uploads manifest of backup 1"
+pass "bucket has the dump and the uploads manifest of backup 1"
 
-(cd "$work" && ./backup.sh) > "$work/backup.log" 2>&1 || { cat "$work/backup.log"; fail "backup.sh failed"; }
-pass "backup.sh: exit 0"
-dump="$(s3 lsf t:furnitureshop-test-backups/db/ | tail -n 1)"
-[[ "$dump" == shop_*.sql.gz ]] || fail "no dump in the bucket"
-pass "bucket has db/$dump"
-s3 lsf t:furnitureshop-test-backups/uploads/ | grep -qx backup-probe.txt || fail "uploads were not synced"
-pass "bucket has uploads/backup-probe.txt"
-[[ -s "$work/backups/daily/$dump" ]] || fail "local copy of the dump is missing"
-pass "local copy backups/daily/$dump"
+# backup 2: row "two", a changed to v2, b deleted, d added
+psql_shop "insert into backup_probe values ('two')"
+on_uploads 'echo v2 > /u/a.txt; rm /u/b.txt; echo d > /u/d.txt'
+second="$(run_backup)"
+[[ -n "$second" && "$second" != "$first" ]] || fail "backup 2 has no time of its own"
+pass "backup 2: $second"
 
-# lose data after the backup
-psql_shop "insert into backup_probe values ('after')"
-on_uploads 'rm /u/backup-probe.txt'
+# after the last backup: row "three", a=v3, e added (not backed up)
+psql_shop "insert into backup_probe values ('three')"
+on_uploads 'echo v3 > /u/a.txt; echo e > /u/e.txt'
 
-(cd "$work" && ./restore.sh db latest --yes) > "$work/restore.log" 2>&1 || { cat "$work/restore.log"; fail "restore.sh db failed"; }
-pass "restore.sh db latest: exit 0"
-[[ "$(psql_shop "select string_agg(v, ',') from backup_probe")" == before ]] || fail "database was not restored to the backup"
-pass "database is back to the backup (backup_probe = before)"
+# the oldest backup: database and files as they were then
+restore all "$first"
+[[ "$(probe)" == one ]] || fail "backup 1: database is '$(probe)', expected one"
+pass "backup 1: database restored (one)"
+state="$(uploads_state)"
+[[ "$state" == *"a.txt=v1 "* && "$state" == *"b.txt=b1 "* && "$state" != *"d.txt"* && "$state" != *"e.txt"* ]] ||
+  fail "backup 1: uploads are $state"
+pass "backup 1: files restored (a=v1, b=b1, no d, no e)"
+[[ "$(on_uploads 'cd /u && find . -type f ! -name a.txt ! -name b.txt ! -name d.txt ! -name e.txt | wc -l')" == "$base" ]] ||
+  fail "backup 1: other uploaded files changed"
 [[ "$(psql_shop 'select count(*) from "Category"')" == "$categories_before" ]] || fail "categories differ after restore"
-pass "categories restored ($categories_before)"
-ls "$work"/backups/before-restore-*.sql.gz >/dev/null 2>&1 || fail "the database was not saved before the restore"
-pass "previous database saved before the restore"
+pass "categories and other files unchanged ($categories_before categories, $base files)"
+ls "$work"/backups/before-restore-*.sql.gz "$work"/backups/before-restore-uploads-*.tar.gz >/dev/null 2>&1 ||
+  fail "the database or files were not saved before the restore"
+pass "current database and files saved before the restore"
 
-(cd "$work" && ./restore.sh uploads --yes) > "$work/restore.log" 2>&1 || { cat "$work/restore.log"; fail "restore.sh uploads failed"; }
-[[ "$(on_uploads 'cat /u/backup-probe.txt')" == probe ]] || fail "uploaded file was not restored"
-pass "uploaded file restored"
+# the newer backup, files only
+restore uploads "$second"
+state="$(uploads_state)"
+[[ "$state" == *"a.txt=v2 "* && "$state" == *"d.txt=d "* && "$state" != *"b.txt"* && "$state" != *"e.txt"* ]] ||
+  fail "backup 2: uploads are $state"
+pass "backup 2: files restored (a=v2, d, no b, no e)"
+
+restore db latest
+[[ "$(probe)" == "one,two" ]] || fail "latest database is '$(probe)', expected one,two"
+pass "latest database restored (one,two)"
 serves shop.example.com api.example.com
 image_is api v2
+
+# a damaged older version in the bucket: the restore refuses and changes nothing
+s3 deletefile "t:furnitureshop-test-backups/uploads/history/$second/a.txt"
+before="$(uploads_state)"
+code=0
+(cd "$work" && ./restore.sh uploads "$first" --yes) > "$work/restore.log" 2>&1 < /dev/null || code=$?
+[[ $code -ne 0 ]] && grep -q "do not match its manifest" "$work/restore.log" ||
+  { cat "$work/restore.log"; fail "a damaged backup was restored"; }
+[[ "$(uploads_state)" == "$before" ]] || fail "files changed although the restore was refused"
+pass "damaged backup refused, files unchanged"
+
+# no uploads volume: the backup fails
+code=0
+(cd "$work" && BACKUP_UPLOADS_VOLUME=furnitureshop_no_such_volume ./backup.sh) > "$work/backup.log" 2>&1 || code=$?
+[[ $code -eq 1 ]] && grep -q "uploads volume furnitureshop_no_such_volume not found" "$work/backup.log" ||
+  { cat "$work/backup.log"; fail "backup.sh without the uploads volume: exit $code, expected 1"; }
+pass "backup.sh without the uploads volume: exit 1"
 
 # a wrong key: the backup fails and says where
 sed -i 's/^BACKUP_S3_SECRET=.*/BACKUP_S3_SECRET=wrong-secret/' "$work/.env"

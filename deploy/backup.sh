@@ -7,8 +7,13 @@
 # 1. pg_dump -> backups/daily/<db>_<time>.sql.gz, checked to be complete;
 #    the last BACKUP_DAILY_KEEP (7) dumps stay on the server;
 # 2. the dump is uploaded to <bucket>/db/ and its size checked in the bucket;
-# 3. the uploads volume is synced to <bucket>/uploads/ (only changed files).
-# How long copies are kept in the bucket is set by its lifecycle rules.
+# 3. the uploads volume is synced to <bucket>/uploads/current/ (only changed
+#    files). Files that this sync replaces or deletes are moved to
+#    uploads/history/<time>/, and uploads/manifests/<time>.tsv lists every file
+#    (MD5, size, path) as backed up now. restore.sh rebuilds the uploads of any
+#    backup from these three, so a database dump always gets its own images.
+# All parts of one backup share <time>. How long copies are kept in the bucket
+# is set by its lifecycle rules (README).
 #
 # rclone runs in Docker, nothing is installed on the server. On failure the
 # script exits 1 and, if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set in
@@ -73,7 +78,7 @@ rclone() { # [docker args...] -- rclone args...
     "${docker_args[@]}" "${RCLONE_IMAGE:-rclone/rclone:latest}" "$@"
 }
 remote="backup:$BACKUP_S3_BUCKET"
-uploads_volume="${COMPOSE_PROJECT_NAME:-furnitureshop}_uploads"
+uploads_volume="${BACKUP_UPLOADS_VOLUME:-${COMPOSE_PROJECT_NAME:-furnitureshop}_uploads}"
 
 mkdir -p backups/daily
 exec 9>backups/.backup.lock
@@ -84,7 +89,8 @@ fi
 
 # ---- 1. database dump ----------------------------------------------------------
 step="database dump"
-name="${POSTGRES_DB}_$(date -u +%Y%m%d_%H%M%S).sql.gz"
+stamp="$(date -u +%Y%m%d_%H%M%S)"
+name="${POSTGRES_DB}_${stamp}.sql.gz"
 log "Dump $POSTGRES_DB -> backups/daily/$name"
 ./dc exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner | gzip > "backups/daily/$name.tmp"
 gzip -t "backups/daily/$name.tmp"
@@ -92,6 +98,7 @@ gzip -t "backups/daily/$name.tmp"
 gunzip -c "backups/daily/$name.tmp" | tail -n 5 | grep -q 'PostgreSQL database dump complete'
 mv "backups/daily/$name.tmp" "backups/daily/$name"
 ls -1t backups/daily/*.sql.gz | tail -n +"$(( ${BACKUP_DAILY_KEEP:-7} + 1 ))" | xargs -r rm -f
+{ ls -1t backups/daily/uploads_*.tsv 2>/dev/null || true; } | tail -n +"$(( ${BACKUP_DAILY_KEEP:-7} + 1 ))" | xargs -r rm -f
 size="$(wc -c < "backups/daily/$name" | tr -d ' ')"
 log "Dump is complete, $size bytes"
 
@@ -106,13 +113,35 @@ if [[ "$remote_size" != "$size" ]]; then
 fi
 
 # ---- 3. uploaded files ----------------------------------------------------------
+step="uploads volume $uploads_volume"
+if ! docker volume inspect "$uploads_volume" >/dev/null 2>&1; then
+  step="uploads volume $uploads_volume not found, uploaded files are not backed up"
+  exit 1
+fi
+
 step="sync of uploaded files"
-if docker volume inspect "$uploads_volume" >/dev/null 2>&1; then
-  log "Sync volume $uploads_volume -> $BACKUP_S3_BUCKET/uploads/"
-  rclone -v "$uploads_volume:/uploads:ro" -- sync /uploads "$remote/uploads" --stats-one-line --stats-log-level NOTICE
-else
-  log "WARNING: volume $uploads_volume not found, uploaded files are not backed up"
+log "Sync volume $uploads_volume -> $BACKUP_S3_BUCKET/uploads/current/ (replaced files -> uploads/history/$stamp/)"
+rclone -v "$uploads_volume:/uploads:ro" -- sync /uploads "$remote/uploads/current" \
+  --backup-dir "$remote/uploads/history/$stamp" --stats-one-line --stats-log-level NOTICE
+
+step="uploads manifest"
+manifest="backups/daily/uploads_$stamp.tsv"
+# md5<TAB>size<TAB>path of every file, hashed from the volume itself
+rclone -v "$uploads_volume:/uploads:ro" -- lsf -R --files-only --hash MD5 --format hsp --separator $'\t' /uploads |
+  LC_ALL=C sort -t $'\t' -k3 > "$manifest.tmp"
+# the bucket must hold exactly these files; a file changed during the sync fails the backup
+if ! diff -q <(cut -f2- "$manifest.tmp" | LC_ALL=C sort) \
+    <(rclone -- lsf -R --files-only --format sp --separator $'\t' "$remote/uploads/current" | LC_ALL=C sort) >/dev/null; then
+  step="uploads check (files changed during the backup or the sync is incomplete; run it again)"
+  exit 1
+fi
+mv "$manifest.tmp" "$manifest"
+rclone -v "$(pwd)/backups/daily:/dump:ro" -- copyto "/dump/uploads_$stamp.tsv" "$remote/uploads/manifests/$stamp.tsv"
+remote_size="$(rclone -- lsf --format s "$remote/uploads/manifests/$stamp.tsv" | tr -d '[:space:]')"
+if [[ "$remote_size" != "$(wc -c < "$manifest" | tr -d ' ')" ]]; then
+  step="upload check of the uploads manifest $stamp.tsv"
+  exit 1
 fi
 
 step="done"
-log "Backup finished: db/$name and uploads/"
+log "Backup $stamp finished: db/$name and uploads ($(wc -l < "$manifest" | tr -d ' ') files)"
