@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
@@ -14,8 +15,25 @@ import {
   prepareBannerImage,
 } from '@/lib/imageRemotePatterns';
 import Image from 'next/image';
+import { buildPageMetadata, pageLocale } from '@/lib/seo/metadata';
 
 const imageRemotePatterns = getImageRemotePatterns();
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const locale = await pageLocale(params);
+  const seo = await getTranslations({ locale, namespace: 'Seo.home' });
+  return buildPageMetadata({
+    locale,
+    path: '/',
+    title: seo('title'),
+    absoluteTitle: true,
+    description: seo('description'),
+  });
+}
 
 export default async function Home() {
   const [t, requestedLocale] = await Promise.all([
