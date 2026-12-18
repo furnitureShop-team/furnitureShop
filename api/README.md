@@ -580,122 +580,231 @@ Slug подчиняется тому же формату, что у товара
 
 ### Склад
 
-Все маршруты требуют Bearer. `WAREHOUSE` и `ADMIN` выполняют складские
-операции. Создавать и изменять склады может только `ADMIN`.
+Все маршруты требуют Bearer-токен. Роли `WAREHOUSE` и `ADMIN` могут
+выполнять складские операции. Создавать и изменять склады может только
+`ADMIN`.
 
-| Метод и путь                          | Роли                 | Ввод                                                       | Успешный ответ                                                                                          | Ошибки операции                                                                                                                                                          |
-| ------------------------------------- | -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /inventory/products`             | `WAREHOUSE`, `ADMIN` | Без параметров                                             | `200`, массив активных товаров с `id`, `name`, `isActive`.                                              | —                                                                                                                                                                        |
-| `GET /inventory/warehouses`           | `WAREHOUSE`, `ADMIN` | Без параметров                                             | `200`, массив активных складов.                                                                         | —                                                                                                                                                                        |
-| `POST /inventory/warehouses`          | `ADMIN`              | `{code, name, address?}`                                   | `201`, объект склада.                                                                                   | `400` при неверном DTO, `409` при занятом `code`.                                                                                                                        |
-| `PATCH /inventory/warehouses/:id`     | `ADMIN`              | ID склада и `{name?, address?, isActive?}`                 | `200`, обновлённый склад.                                                                               | `400`, если DTO отклонил запрос или сервис отклонил деактивацию основного склада. `404` при неизвестном складе. |
-| `GET /inventory/units`                | `WAREHOUSE`, `ADMIN` | Фильтры единиц и пагинация                                 | `200`, страница единиц с вложенными `product` и `warehouse`.                                            | `400` при неверных фильтрах.                                                                                                                                             |
-| `GET /inventory/scan/:barcode`        | `WAREHOUSE`, `ADMIN` | Штрихкод в пути                                            | `200`, единица с `product`, `warehouse` и до 10 последних `movements`.                                  | `404` при неизвестном штрихкоде.                                                                                                                                         |
-| `GET /inventory/units/:barcode/label` | `WAREHOUSE`, `ADMIN` | Штрихкод в пути                                            | `200`, `{format: "CODE128", value, productName, warehouseName}`.                                        | `404` при неизвестном штрихкоде.                                                                                                                                         |
-| `POST /inventory/receive`             | `WAREHOUSE`, `ADMIN` | `{productId, warehouseId, quantity, note?, barcodes?}`     | `201`, `{received, units}`. В `units` у каждой новой единицы есть `id` и `barcode`.                     | `400` при неверных, повторных или уже зарегистрированных штрихкодах либо несовпадении количества, `404` при отсутствии активного товара или склада.                      |
-| `POST /inventory/transfers`           | `WAREHOUSE`, `ADMIN` | `{barcodes, destinationWarehouseId, note?}`                | `201`, `{transferred, destinationWarehouse}`.                                                           | `400` при дубликатах, статусе отличном от `IN_STOCK`, переводе на тот же склад или конкурентном изменении. `404` при отсутствии единицы или активного склада назначения. |
-| `PATCH /inventory/units/:id/status`   | `WAREHOUSE`, `ADMIN` | ID единицы и `{status, note?}`, `status` равен `WRITTEN_OFF` или `LOST` | `200`, обновлённая единица с `product` и `warehouse`.                                           | `400` при неверном DTO, если единица не `IN_STOCK`, остаток несогласован или запись изменилась конкурентно. `404` при отсутствии единицы.                                 |
-| `GET /inventory/movements`            | `WAREHOUSE`, `ADMIN` | Фильтры движений и пагинация                               | `200`, страница движений с `productUnit` и связанными `actor`, `order`, `fromWarehouse`, `toWarehouse`. | `400` при неверных фильтрах.                                                                                                                                             |
+| Метод и путь | Роли | Ввод | Успешный ответ | Ошибки операции |
+| --- | --- | --- | --- | --- |
+| `GET /inventory/products` | `WAREHOUSE`, `ADMIN` | Без параметров | `200`, массив товаров с `id`, `name`, `isActive`. | — |
+| `GET /inventory/warehouses` | `WAREHOUSE`, `ADMIN` | Без параметров | `200`, массив активных складов. | — |
+| `POST /inventory/warehouses` | `ADMIN` | `{code, name, address?}` | `201`, созданный склад. | `400` при неверном DTO, `409` при занятом `code`. |
+| `PATCH /inventory/warehouses/:id` | `ADMIN` | ID склада и `{name?, address?, isActive?}` | `200`, обновлённый склад. | `400` при неверном DTO или попытке деактивировать основной склад. `404` при неизвестном складе. |
+| `GET /inventory/units` | `WAREHOUSE`, `ADMIN` | Фильтры и пагинация | `200`, страница складских единиц с вложенными `product` и `warehouse`. | `400` при неверных фильтрах. |
+| `POST /inventory/receive` | `WAREHOUSE`, `ADMIN` | `{productId, warehouseId, quantity, note?}` | `201`, `{received, units}`. `units` содержит ID созданных единиц. | `400` при неверном DTO, `404` при отсутствии активного товара или склада. |
+| `POST /inventory/transfers/by-quantity` | `WAREHOUSE`, `ADMIN` | `{productId, sourceWarehouseId, destinationWarehouseId, quantity, note?}` | `201`, `{transferred, destinationWarehouse}`. | `400` при недостаточном остатке, одинаковых складах или конкурентном изменении. `404` при отсутствии товара или активного склада. |
+| `PATCH /inventory/units/:id/status` | `WAREHOUSE`, `ADMIN` | ID единицы и `{status, note?}`. Допустимы `WRITTEN_OFF` и `LOST`. | `200`, обновлённая единица с `product` и `warehouse`. | `400`, если единица не `IN_STOCK`, остаток товара несогласован или запись изменилась конкурентно. `404` при отсутствии единицы. |
+| `GET /inventory/movements` | `WAREHOUSE`, `ADMIN` | Фильтры движений и пагинация | `200`, страница движений с `productUnit` и связанными `actor`, `order`, `fromWarehouse`, `toWarehouse`. | `400` при неверных фильтрах. |
 
-Оба маршрута по штрихкоду остаются поддерживаемыми для `WAREHOUSE` и `ADMIN`.
-`GET /inventory/scan/:barcode` ищет единицу по точному штрихкоду и возвращает
-товар, склад и до 10 последних складских движений.
-`GET /inventory/units/:barcode/label` возвращает JSON для печати этикетки с
-полями `format: "CODE128"`, `value`, `productName` и `warehouseName`.
+#### Складские данные
 
-После Task-165 фронтенд не вызывает эти маршруты. Поддержка сохраняется до
-подтверждения отсутствия внешних клиентов. Перед объявлением устаревания нужно
-сверить журналы запросов за обычный период работы склада и уточнить у
-владельцев складских терминалов, принтеров и других интеграций, используют ли
-они эти маршруты. Отключение допустимо после проверки совместимости и согласования
-срока перехода с потребителями.
+Склад содержит поля:
 
-Склад содержит `id`, `code`, `name`, `address`, `isActive`, `isPrimary`,
-`createdAt`, `updatedAt`. Для нового склада `isActive` равен `true`,
-`isPrimary` равен `false`, `address` может быть `null`. Единица содержит
-`id`, `barcode`, `productId`, `warehouseId`, `status`, `reservedOrderId`
-(может быть `null`), `createdAt`, `updatedAt`. Вложенный `product` содержит
-`id`, `name`, `slug`, а `warehouse` — `id`, `code`, `name`.
+`id`, `code`, `name`, `address`, `isActive`, `isPrimary`,
+`createdAt`, `updatedAt`.
 
-Движение содержит `id`, `productUnitId`, `type`, `createdAt` и nullable-поля
-`actorId`, `orderId`, `fromWarehouseId`, `toWarehouseId`, `note`. В списке
-движений `productUnit` включает `product`, `actor` содержит `id`, `username`,
-`displayName`, `order` — `id`, `status`, а `fromWarehouse` и `toWarehouse`
-имеют сокращённые поля склада. Отсутствующие связи возвращаются как `null`.
+У нового склада `isActive` равен `true`, `isPrimary` — `false`.
+Адрес необязательный.
 
-Список товаров и страница единиц упорядочены по `createdAt` по убыванию,
-затем по `id` по возрастанию. Список складов ставит основной склад первым,
-затем сортирует по `name` по возрастанию. Страница движений сортируется
-по `createdAt` и `id` по убыванию. У сканирования последние движения
-отсортированы по `createdAt` по убыванию.
+Складская единица содержит:
 
-- `GET /inventory/units` принимает `productId`, `warehouseId`, `status`,
-  `barcode`, `search`, `dateFrom`, `dateTo`. Для `status` допустимы `IN_STOCK`,
-  `RESERVED`, `SOLD`, `WRITTEN_OFF`, `LOST`.
-- `GET /inventory/movements` принимает `productId`, `warehouseId`, `type`,
-  `barcode`, `search`, `dateFrom`, `dateTo`. Для `type` допустимы `OPENING_BALANCE`,
-  `RECEIVED`, `TRANSFERRED`, `RESERVED`, `RELEASED`, `SOLD`, `WRITTEN_OFF`,
-  `LOST`. Фильтр `warehouseId` учитывает склад отправления и назначения.
-- В обоих списках ID в фильтрах — UUID. `barcode` ищет совпадение по части
-  штрихкода, `search` ищет по части штрихкода или имени товара и ограничен 100
-  символами. Оба фильтра регистронезависимы. Даты передаются в ISO 8601
-  и фильтруют `createdAt`. Если `dateTo` передан как `YYYY-MM-DD`,
-  учитывается весь этот день UTC.
-  `dateFrom` позже `dateTo` даёт `400`.
+`id`, `productId`, `warehouseId`, `status`, `reservedOrderId`,
+`createdAt`, `updatedAt`.
 
-Ограничения тел запросов.
+`reservedOrderId` может быть `null`.
 
-- При создании склада `code` и `name` обязательны и не могут быть пустыми.
-  `code` содержит до 32 символов из `A–Z`, `a–z`, `0–9`, `_`, `-`.
-  `name` ограничен 120 символами, `address` — 255. При изменении склада
-  действуют те же максимальные длины, `isActive` — boolean, `address: null`
-  очищает адрес. JSON `null` в `name` или `isActive` проходит текущую
-  валидацию DTO и передаётся в обязательное поле Prisma. Такая ошибка записи
-  может дать `500`.
-- При приёмке `productId` и `warehouseId` — UUID, `quantity` — целое от 1 до
-  5000. Если `barcodes` передан, его длина равна `quantity`, значения уникальны
-  без учёта регистра и имеют вид `FS-` плюс 32 шестнадцатеричных символа.
-  API сохраняет переданные коды в верхнем регистре. Если массив опущен,
-  штрихкоды генерирует API.
-- При перемещении `destinationWarehouseId` — UUID, `barcodes` — массив
-  от 1 до 500 уникальных непустых строк. Перемещение, сканирование и чтение
-  этикетки ищут точный сохранённый штрихкод. Для приёмки, перемещения и
-  списания `note` необязателен и ограничен 500 символами.
+Вложенный `product` содержит `id`, `name`, `slug`,
+а `warehouse` — `id`, `code`, `name`.
 
-Первая приёмка включает поштучный учёт товара. Если у него уже был остаток,
-он фиксируется отдельными единицами и движениями `OPENING_BALANCE` на складе
-приёмки. Движения `RECEIVED` и `units` в ответе относятся к новой партии.
-Перемещение меняет склад единиц и сохраняет `TRANSFERRED`. Списание или
-потеря уменьшает остаток товара на единицу и сохраняет `WRITTEN_OFF` или `LOST`.
+Движение содержит:
 
-Пример запроса списка и тела для приёмки одной единицы. В команде подставьте
-access-токен, а в теле — существующие ID товара и активного склада.
+`id`, `productUnitId`, `type`, `createdAt`,
+`actorId`, `orderId`, `fromWarehouseId`, `toWarehouseId`, `note`.
+
+В списке движений `productUnit` включает товар `product`,
+`actor` содержит `id`, `username`, `displayName`,
+`order` — `id`, `status`, а `fromWarehouse` и `toWarehouse`
+содержат сокращённую информацию о складах.
+Отсутствующие связи возвращаются как `null`.
+
+#### Фильтры и пагинация
+
+`GET /inventory/units` принимает:
+
+- `productId` — UUID товара;
+- `warehouseId` — UUID склада;
+- `status` — статус складской единицы;
+- `search` — поиск по части имени товара;
+- `dateFrom` и `dateTo` — период создания единиц;
+- `page` и `limit` — параметры пагинации.
+
+Для `status` допустимы:
+
+`IN_STOCK`, `RESERVED`, `SOLD`, `WRITTEN_OFF`, `LOST`.
+
+`GET /inventory/movements` принимает:
+
+- `productId` — UUID товара;
+- `warehouseId` — UUID склада;
+- `type` — тип движения;
+- `search` — поиск по части имени товара;
+- `dateFrom` и `dateTo` — период создания движений;
+- `page` и `limit` — параметры пагинации.
+
+Для `type` допустимы:
+
+`OPENING_BALANCE`, `RECEIVED`, `TRANSFERRED`, `RESERVED`,
+`RELEASED`, `SOLD`, `WRITTEN_OFF`, `LOST`.
+
+Фильтр `warehouseId` для движений учитывает как склад отправления,
+так и склад назначения.
+
+Поиск по имени товара регистронезависимый. Максимальная длина `search`
+— 100 символов.
+
+Даты передаются в формате ISO 8601 и фильтруют поле `createdAt`.
+Если `dateTo` передан как `YYYY-MM-DD`, учитывается весь этот день UTC.
+Если `dateFrom` позже `dateTo`, API возвращает `400`.
+
+Параметры пагинации:
+
+- `page` — номер страницы, по умолчанию `1`, минимум `1`;
+- `limit` — размер страницы, по умолчанию `25`, максимум `100`.
+
+Формат ответа:
+
+```json
+{
+  "data": [],
+  "total": 0,
+  "page": 1,
+  "limit": 25,
+  "totalPages": 0
+}
+```
+
+Товары сортируются по `createdAt` по убыванию, затем по `id`
+по возрастанию. Список складов ставит основной склад первым,
+затем сортирует по `name` по возрастанию.
+
+Складские единицы сортируются по `createdAt` по убыванию,
+затем по `id` по возрастанию. Движения сортируются по `createdAt`
+и `id` по убыванию.
+
+#### Ограничения запросов
+
+**Создание склада**
+
+- `code` — обязательная непустая строка до 32 символов;
+  разрешены латинские буквы, цифры, `_` и `-`.
+- `name` — обязательная непустая строка до 120 символов.
+- `address` — необязательная строка до 255 символов.
+
+**Изменение склада**
+
+- `name` — необязательная строка до 120 символов.
+- `address` — необязательная строка до 255 символов.
+- `isActive` — необязательное булево значение.
+- Основной склад нельзя деактивировать.
+- Для очистки адреса можно передать `address: null`.
+
+**Приёмка товара**
+
+`POST /inventory/receive` принимает:
+
+- `productId` — UUID товара;
+- `warehouseId` — UUID активного склада;
+- `quantity` — целое число от 1 до 5000;
+- `note` — необязательная строка до 500 символов.
+
+При первой приёмке товара включается поштучный учёт.
+Если у товара уже был остаток, он преобразуется в складские единицы
+с движениями `OPENING_BALANCE` на складе приёмки.
+
+Новая партия создаётся с движениями `RECEIVED`.
+Поле `received` в ответе содержит количество созданных единиц,
+а `units` — массив объектов с их `id`.
+
+**Перемещение товара**
+
+`POST /inventory/transfers/by-quantity` принимает:
+
+- `productId` — UUID товара;
+- `sourceWarehouseId` — UUID активного склада отправления;
+- `destinationWarehouseId` — UUID активного склада назначения;
+- `quantity` — целое число от 1 до 500;
+- `note` — необязательная строка до 500 символов.
+
+Склад отправления и склад назначения должны отличаться.
+Перемещаются только единицы со статусом `IN_STOCK`.
+
+Если доступного количества недостаточно, API возвращает `400`
+с ошибкой `INSUFFICIENT_STOCK`.
+
+После перемещения создаются движения `TRANSFERRED`
+с указанием склада отправления и склада назначения.
+
+**Списание и потеря**
+
+`PATCH /inventory/units/:id/status` принимает:
+
+- `status` — `WRITTEN_OFF` или `LOST`;
+- `note` — необязательная строка до 500 символов.
+
+Изменять статус можно только у единиц `IN_STOCK`.
+При успешной операции остаток товара уменьшается на одну единицу,
+а в истории создаётся соответствующее движение `WRITTEN_OFF` или `LOST`.
+
+#### Примеры запросов
+
+Пример получения складских единиц:
 
 ```bash
 curl -H 'Authorization: Bearer <accessToken>' \
   'http://localhost:3001/inventory/units?status=IN_STOCK&page=1&limit=25'
 ```
 
+Пример приёмки товара:
+
+```bash
+curl -X POST \
+  -H 'Authorization: Bearer <accessToken>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "productId": "<productId>",
+    "warehouseId": "<warehouseId>",
+    "quantity": 2,
+    "note": "Новая поставка"
+  }' \
+  http://localhost:3001/inventory/receive
+```
+
+Пример ответа `201` на приёмку:
+
 ```json
 {
-  "productId": "e4bab38e-bd74-477c-94d2-b4b9815a7981",
-  "warehouseId": "06b41346-ad10-4aad-a5ca-757557fbbd11",
-  "quantity": 1
+  "received": 2,
+  "units": [
+    { "id": "<unitId1>" },
+    { "id": "<unitId2>" }
+  ]
 }
 ```
 
-Пример ответа `201` на приёмку одной единицы.
+Пример перемещения товара:
 
-```json
-{
-  "received": 1,
-  "units": [
-    {
-      "id": "0d417add-7e26-4b21-9e19-6245bd174ee7",
-      "barcode": "FS-6E54AF6FB2064B749F92D4DA087B0780"
-    }
-  ]
-}
+```bash
+curl -X POST \
+  -H 'Authorization: Bearer <accessToken>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "productId": "<productId>",
+    "sourceWarehouseId": "<sourceWarehouseId>",
+    "destinationWarehouseId": "<destinationWarehouseId>",
+    "quantity": 5,
+    "note": "Перемещение между складами"
+  }' \
+  http://localhost:3001/inventory/transfers/by-quantity
 ```
 
 ### Заказы
