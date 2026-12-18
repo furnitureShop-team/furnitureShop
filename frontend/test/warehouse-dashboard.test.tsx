@@ -54,7 +54,6 @@ const overflowWarehouse = {
 };
 const unit: InventoryUnit = {
   id: 'unit-1',
-  barcode: '10000001',
   status: 'IN_STOCK',
   createdAt: '2026-11-04T12:00:00.000Z',
   product: { id: 'chair', name: 'Chair A', slug: 'chair-a' },
@@ -90,13 +89,13 @@ async function confirmWriteOff(user: ReturnType<typeof userEvent.setup>) {
 
 function refreshWarningForUnit(unit: InventoryUnit) {
   return (
-    `${unit.product.name} (barcode ${unit.barcode}) was written off, ` +
+    `${unit.product.name} was written off, ` +
     'but the list could not be refreshed. Reload the page in your browser.'
   );
 }
 
 function writeOffErrorForUnit(unit: InventoryUnit) {
-  return `Could not write off ${unit.product.name} (barcode ${unit.barcode}).`;
+  return `Could not write off ${unit.product.name}.`;
 }
 
 afterEach(cleanup);
@@ -306,8 +305,8 @@ describe('warehouse dashboard', () => {
     expect(getInventoryUnits).toHaveBeenCalledTimes(1);
   });
 
-  it('identifies the affected unit in each write-off message', async () => {
-    const secondUnit = { ...unit, id: 'unit-2', barcode: '10000002' };
+  it('keeps the refresh warning visible after a subsequent write-off failure', async () => {
+    const secondUnit = { ...unit, id: 'unit-2' };
 
     vi.mocked(getInventoryUnits)
       .mockResolvedValueOnce({
@@ -326,6 +325,11 @@ describe('warehouse dashboard', () => {
 
     await confirmWriteOff(user);
     await screen.findByText(refreshWarningForUnit(unit));
+
+    expect(updateInventoryUnitStatus).toHaveBeenNthCalledWith(1, unit.id, {
+      status: 'WRITTEN_OFF',
+      note: labels.writeOffNote,
+    });
 
     await confirmWriteOff(user);
     await screen.findByText(writeOffErrorForUnit(secondUnit));

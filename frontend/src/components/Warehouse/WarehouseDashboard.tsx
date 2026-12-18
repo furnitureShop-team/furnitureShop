@@ -93,7 +93,6 @@ export default function WarehouseDashboard({
   const [isUpdatingUnits, setIsUpdatingUnits] = useState(false);
   const [writeOffRefreshWarning, setWriteOffRefreshWarning] = useState<{
     product: string;
-    barcode: string;
   } | null>(null);
   const [writtenOffUnitIds, setWrittenOffUnitIds] = useState<string[]>([]);
 
@@ -173,7 +172,6 @@ export default function WarehouseDashboard({
 
       setWarehouses(data.warehouses);
       setProducts(data.products);
-
       setProductId((current) =>
         receivableProducts.some((product) => product.id === current)
           ? current
@@ -260,7 +258,6 @@ export default function WarehouseDashboard({
     } catch {
       setWriteOffRefreshWarning({
         product: unit.product.name,
-        barcode: unit.barcode,
       });
     }
   };
@@ -417,7 +414,6 @@ export default function WarehouseDashboard({
         setError(
           t('writeOffError', {
             product: unit.product.name,
-            barcode: unit.barcode,
           }),
         );
         return;

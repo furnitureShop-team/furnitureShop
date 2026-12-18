@@ -1,7 +1,6 @@
 import { Role } from '@prisma/client';
 import { InventoryService } from './inventory.service.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
-import { TransferUnitsDto } from './dto/transfer-units.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
@@ -59,16 +58,6 @@ export class InventoryController {
     return this.inventoryService.findUnits(query);
   }
 
-  @Get('scan/:barcode')
-  scan(@Param('barcode') barcode: string) {
-    return this.inventoryService.scan(barcode);
-  }
-
-  @Get('units/:barcode/label')
-  getLabel(@Param('barcode') barcode: string) {
-    return this.inventoryService.getLabel(barcode);
-  }
-
   @Post('receive')
   receive(@Body() dto: ReceiveInventoryDto, @Req() req: AuthRequest) {
     return this.inventoryService.receive(dto, req.user!.id);
@@ -80,11 +69,6 @@ export class InventoryController {
     @Req() req: AuthRequest,
   ) {
     return this.inventoryService.transferByQuantity(dto, req.user!.id);
-  }
-
-  @Post('transfers')
-  transfer(@Body() dto: TransferUnitsDto, @Req() req: AuthRequest) {
-    return this.inventoryService.transfer(dto, req.user!.id);
   }
 
   @Patch('units/:id/status')
