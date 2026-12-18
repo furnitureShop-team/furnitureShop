@@ -1,4 +1,40 @@
 {
+  "StorefrontSearch": {
+    "title": "Search furniture",
+    "resultsTitle": "Search results",
+    "inputLabel": "Product search",
+    "placeholder": "Product name or slug",
+    "find": "Find",
+    "clear": "Clear search",
+    "close": "Close",
+    "tooShort": "Enter at least 2 characters",
+    "tooLong": "Enter no more than 100 characters",
+    "invalid": "Check the search query and filters",
+    "initial": "Enter a product name to start searching",
+    "loading": "Searching for products…",
+    "emptyTitle": "No products found",
+    "emptyDescription": "Try a different name or clear the filters.",
+    "validation": "The search query could not be accepted. Check the text and filters.",
+    "rateLimit": "Too many requests. Please wait before trying again.",
+    "server": "Search is temporarily unavailable. Please try again.",
+    "network": "Could not connect. Check your connection and try again.",
+    "retry": "Try again",
+    "wait": "Try again in {seconds}s",
+    "matches": "Matching products",
+    "found": "Found: {count}",
+    "query": "Results for “{query}”",
+    "allResults": "Show all results",
+    "enterHint": "All results",
+    "pagination": "Search result pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}",
+    "outOfRange": "There are no products on this page.",
+    "firstPage": "Go to the first page",
+    "breadcrumb": "Breadcrumbs",
+    "home": "Home",
+    "catalog": "Browse the catalogue"
+  },
   "CatalogAccess": {
     "unauthorized": "Your session has expired or is invalid. Please sign in again.",
     "forbidden": "Access denied. Administrator permissions are required to modify the catalog."
@@ -177,6 +213,7 @@
     "message": "Failed to load data. Please try refreshing the page later."
   },
   "Nav": {
+    "search": "Search",
     "brandName": "Baha",
     "language": "Language",
     "catalog": "Catalog",
@@ -508,8 +545,7 @@
     "login": "Login",
     "register": "Register",
     "logout": "Logout",
-    "admin": "Admin",
-    "warehouse": "Warehouse"
+    "admin": "Admin panel"
   },
   "Errors": {
     "title": "Oops, something went wrong",
@@ -543,6 +579,18 @@
       "noAccount": "Don't have an account?",
       "registerLink": "Register",
       "forgotPasswordLink": "Forgot password?"
+    },
+    "google": {
+      "passwordRequired": "Enter your existing account password to link Google.",
+      "password": "Account password",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "loading": "Signing in...",
+      "staff": "Staff members must sign in with a password.",
+      "unauthorized": "Unable to verify your account. Check your password or try signing in again.",
+      "rateLimit": "Too many attempts. Please try again later.",
+      "network": "Unable to connect to Google or the server. Please try again.",
+      "error": "Unable to sign in with Google."
     },
     "validation": {
       "email": "Enter a valid email",
@@ -597,6 +645,7 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "logout": "Logout",
+    "goToStore": "Go to store",
     "items": {
       "dashboard": "Dashboard",
       "warehouse": "Warehouse",

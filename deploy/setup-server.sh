@@ -45,6 +45,12 @@ ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
 
+echo "==> Nightly backup (03:15 Asia/Bishkek = 21:15 UTC; the server clock is UTC)"
+cat > /etc/cron.d/furnitureshop-backup <<CRON
+15 21 * * * deploy $APP_DIR/backup.sh >> $APP_DIR/backups/backup.log 2>&1
+CRON
+chmod 644 /etc/cron.d/furnitureshop-backup
+
 echo "==> Automatic security updates"
 apt-get install -y unattended-upgrades
 dpkg-reconfigure -f noninteractive unattended-upgrades
@@ -54,6 +60,7 @@ cat <<EOF
 Done. Next steps:
   1. Create $APP_DIR/.env from .env.production.example (as root, then: chown deploy:deploy $APP_DIR/.env; chmod 600 $APP_DIR/.env)
   2. Check that 'ssh deploy@<server-ip>' works with the deploy key.
+     Fill in BACKUP_S3_* in .env; after the first deploy check: sudo -u deploy $APP_DIR/backup.sh
   3. Disable password logins: set 'PasswordAuthentication no' in /etc/ssh/sshd_config
      (only after you have your own SSH key on the server!), then: systemctl restart ssh
 EOF
