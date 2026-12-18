@@ -6,6 +6,7 @@ import { configureApp } from '../src/configure-app.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { CategoriesService } from '../src/categories/categories.service.js';
+import { GoogleIdentityService } from '../src/auth/google-identity.service.js';
 
 const routes = [
   {
@@ -20,6 +21,12 @@ const routes = [
     ttl: 2_000,
     allowedStatus: 201,
   },
+  {
+    path: '/auth/google',
+    limit: 2,
+    ttl: 1_000,
+    allowedStatus: 200,
+  },
 ] as const;
 
 function createAuthServiceMock() {
@@ -30,6 +37,12 @@ function createAuthServiceMock() {
         new UnauthorizedException('Invalid email/username or password'),
       ),
     register: vi.fn().mockResolvedValue({
+      accessToken: 'test-access-token',
+      refreshToken: 'test-refresh-token',
+      tokenType: 'Bearer',
+      user: { id: 'test-user' },
+    }),
+    loginWithGoogle: vi.fn().mockResolvedValue({
       accessToken: 'test-access-token',
       refreshToken: 'test-refresh-token',
       tokenType: 'Bearer',
@@ -54,11 +67,21 @@ describe('Auth rate limits (e2e)', () => {
 
     authService = createAuthServiceMock();
 
+    const googleIdentityService = {
+      verifyIdToken: vi.fn().mockResolvedValue({
+        googleId: 'google-sub-123',
+        email: 'shopper@example.com',
+        displayName: 'Shopper',
+      }),
+    };
+
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(AuthService)
       .useValue(authService)
+      .overrideProvider(GoogleIdentityService)
+      .useValue(googleIdentityService)
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(CategoriesService)
@@ -87,6 +110,12 @@ describe('Auth rate limits (e2e)', () => {
     email = 'shopper@example.com',
     password = 'strong-password',
   ) {
+    if (path === '/auth/google') {
+      return request(app!.getHttpServer())
+        .post(path)
+        .send({ idToken: 'test-google-id-token' });
+    }
+
     const payload =
       path === '/auth/register'
         ? { email, username: 'shopper', password }
@@ -120,7 +149,11 @@ describe('Auth rate limits (e2e)', () => {
       );
 
       const handler =
-        path === '/auth/login' ? authService.login : authService.register;
+        path === '/auth/login'
+          ? authService.login
+          : path === '/auth/google'
+            ? authService.loginWithGoogle
+            : authService.register;
 
       expect(handler).toHaveBeenCalledTimes(limit);
 

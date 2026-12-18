@@ -8,20 +8,22 @@ import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../src/common/guards/roles.guard.js';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ConfigModule } from '@nestjs/config';
 
 describe('Banner scheduling in PostgreSQL', () => {
   let app: INestApplication;
   let prisma: PrismaService;
 
   const titlePrefix = `Task 146 ${randomUUID()} `;
-  const image = 'https://example.com/banner.webp';
+  const image = 'http://localhost:3001/static/demo/banner.webp';
   const start = '2026-11-01T05:45:00.123Z';
   const end = '2026-11-01T06:15:00.456Z';
 
   beforeAll(async () => {
+    vi.stubEnv('PUBLIC_API_URL', 'http://localhost:3001');
     const guard = { canActivate: () => true };
     const moduleFixture = await Test.createTestingModule({
-      imports: [BannersModule],
+      imports: [ConfigModule.forRoot({ isGlobal: true }), BannersModule],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue(guard)
@@ -42,6 +44,7 @@ describe('Banner scheduling in PostgreSQL', () => {
       });
     } finally {
       await app?.close();
+      vi.unstubAllEnvs();
     }
   });
 

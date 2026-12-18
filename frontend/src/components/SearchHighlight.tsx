@@ -24,7 +24,7 @@ export function SearchHighlight({
         part.toLocaleLowerCase() === normalizedQuery.toLocaleLowerCase() ? (
           <mark
             key={`${part}-${index}`}
-            className="rounded-sm bg-yellow-200 px-0.5 text-inherit"
+            className="search-highlight rounded-sm bg-yellow-200 px-0.5 text-inherit"
           >
             {part}
           </mark>

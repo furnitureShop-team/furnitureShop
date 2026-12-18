@@ -121,7 +121,24 @@ node --version
 - `npm run lint` — проверка кода линтером.
 - `npm run build` — сборка для production.
 - `npm test` — запуск тестов.
-- `npm run format` — форматирование Prettier.
+- `npm run format` — применяет форматирование Prettier.
+- `npm run format:check` — проверяет форматирование без изменения файлов.
+
+Общая конфигурация Prettier находится в корневом [`.prettierrc`](.prettierrc).
+Стиль использует отступ в два пробела, одинарные кавычки в JS и TS, двойные
+кавычки в JSX-атрибутах, точки с запятой, завершающие запятые в многострочных
+конструкциях, целевую ширину строки 80 символов и окончания строк LF.
+
+После `npm ci` запускайте обе команды из `api/` или `frontend/`. В каждом
+каталоге команды работают с одним и тем же набором файлов.
+
+| Каталог | Охват |
+| --- | --- |
+| `api/` | `src/**/*.ts`, `test/**/*.ts`, `prisma/**/*.ts` |
+| `frontend/` | `src/**/*.{ts,tsx,js,jsx,css,json}`, `test/**/*.{js,mjs,ts,tsx}` |
+
+CI запускает `npm run format:check` в обоих приложениях. Перед коммитом
+выполните эту проверку в каждом затронутом приложении.
 
 ## Безопасность и управление аккаунтами
 
@@ -147,3 +164,37 @@ npm run admin:create
 - Каждая задача — в отдельной ветке от `dev`.
 - `git switch -c feature/task-name`
 - После завершения — Pull Request `feature/...` → `dev`.
+
+
+### PUBLIC_API_URL
+
+`PUBLIC_API_URL` определяет публичный адрес API, используемый
+при формировании ссылок на загруженные изображения товаров и баннеров.
+
+Development:
+
+```env
+PUBLIC_API_URL=http://localhost:3001
+```
+
+Production:
+
+```env
+PUBLIC_API_URL=https://api.example.com
+```
+
+Требования:
+
+- Допускаются только протоколы HTTP и HTTPS.
+- URL не должен содержать путь, query, fragment или credentials.
+- При отсутствии или некорректном значении приложение не запускается.
+- Для production указывается фактический внешний адрес API.
+- Если API работает за reverse proxy, указывается внешний адрес,
+  доступный клиентам, а не внутренний адрес контейнера.
+
+Примеры URL статических файлов:
+
+- Development: http://localhost:3001/static/uploads/products/image.webp
+- Production: https://api.example.com/static/uploads/products/image.webp
+
+После изменения PUBLIC_API_URL необходимо перезапустить API.

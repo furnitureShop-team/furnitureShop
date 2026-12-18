@@ -1,5 +1,68 @@
 # Баха — фронтенд мебельного магазина
 
+## Поиск товаров (Task-210)
+
+Лупа в шапке открывает окно поиска на компьютере и нижнюю панель на телефоне.
+Поле получает фокус автоматически. Окно закрывается кнопкой, нажатием на фон
+или Escape; фокус возвращается на лупу. Анимация окна и фона выполнена средствами
+Tailwind: появление — 50 мс, закрытие — 80 мс. При уменьшенной анимации эффекты
+отключаются. Поддерживаются русский, кыргызский и английский языки и обе темы.
+
+В окне отображается до пяти товаров с изображением, названием, категорией и
+ценой. Совпадения в названии подсвечиваются. Запрос выполняется после паузы
+300 мс при вводе (debounce); предыдущий запрос отменяется, устаревший ответ
+не заменяет новые результаты. Кнопка «Показать все результаты» отображается
+только при найденных товарах. Enter открывает страницу результатов.
+
+Страница `/[locale]/search?q=...`, например `/ru/search?q=диван`, показывает
+количество совпадений, карточки товаров и пагинацию. На ней поиск отправляется
+кнопкой «Найти» или Enter. Запрос, категория, флаги и размер страницы сохраняются
+в URL при переходах по страницам, перезагрузке и смене языка. Новый запрос
+сбрасывает номер страницы на первый. Очистка возвращает обычный каталог
+с сохранёнными фильтрами. Старые ссылки `/catalog?search=...` перенаправляются
+на страницу поиска.
+
+Поисковый текст после удаления пробелов по краям должен содержать от 2 до 100
+символов Unicode. Один символ показывает подсказку под полем и не отправляется
+в API. Начальное состояние, загрузка, отсутствие результатов и ошибки различаются.
+HTTP 400, HTTP 429, сетевые и серверные ошибки имеют отдельные сообщения и
+повтор запроса; при HTTP 429 учитывается `Retry-After` без автоматических повторов.
+
+Параметр интерфейса `q` передаётся в публичный API как `search`. Браузер использует
+`/api/products`, серверный helper — настроенный backend origin. Поисковые запросы
+выполняются с `no-store`; обычный каталог сохраняет ревалидацию раз в 60 секунд.
+Данные открытой страницы поиска автоматически не опрашиваются повторно.
+
+Проверки выполняются из папки `frontend`:
+
+```sh
+npm run format:check
+npm run lint
+npx tsc --noEmit --incremental false
+npm test
+npm run build
+npm run test:e2e
+```
+
+Node-тест API-прокси в `npm test` по умолчанию запускает отдельный dev-сервер.
+Если dev-сервер проекта уже работает, используйте production-режим этого теста
+в PowerShell:
+
+```powershell
+$env:TASK_171_PRODUCTION_IMAGE_TEST = '1'
+try { npm test } finally { Remove-Item Env:TASK_171_PRODUCTION_IMAGE_TEST }
+npm run build
+$env:PLAYWRIGHT_CHROMIUM_CHANNEL = 'chrome'
+npm run test:e2e
+```
+
+Повторная обычная сборка восстанавливает конфигурацию после сборки с тестовыми
+адресами API. Для Playwright нужен установленный Chromium (`npx playwright install
+chromium`) либо Chrome с указанной переменной. Браузерные тесты используют
+изолированный API без изменения рабочей БД. Поиск покрыт Node-тестами URL и API,
+тестами компонентов `test/storefront-search.test.tsx` и браузерными сценариями
+`test/e2e/storefront-search.spec.ts`.
+
 - Каталог, карточки товаров, корзина.
 - Языки: русский, кыргызский, английский.
 
@@ -31,10 +94,14 @@
 - `API_URL_SERVER` — серверный HTTP(S) origin backend. Если переменная пуста
   или отсутствует, используется `http://localhost:3001`. Укажите origin без
   пути и завершающего `/`.
-- `src/lib/serverApi.ts` обращается к backend напрямую. Браузерный клиент
+- `src/lib/serverApi.ts` обращается к origin `API_URL_SERVER`. Браузерный клиент
   использует относительный `/api`, а rewrite Next.js передаёт запрос на
-  `API_URL_SERVER`, снимая префикс. `remotePatterns` для Next Image разрешает
-  `/static/**` на том же протоколе, хосте и порту, а также `https://images.unsplash.com`.
+  `API_URL_SERVER`, снимая префикс.
+- `PUBLIC_API_URL` — публичный HTTP(S) origin изображений, совпадающий со значением
+  в API. Если переменная пуста или отсутствует, используется `API_URL_SERVER`.
+  `remotePatterns` разрешает `/static/**` на публичном origin и
+  `https://images.unsplash.com`. Внутренний адрес API отдельно не разрешается,
+  если публичный origin отличается.
 - `INGRESS_SHARED_SECRET` — приватное значение для проверки входящих `/api`
   запросов. В development его можно оставить пустым. При заданном значении
   dev-прокси требует совпадающий заголовок, иначе возвращает `404`.
@@ -61,35 +128,74 @@
 
 ## Production-запуск
 
-1. Выполните `npm ci`. Задайте `API_URL_SERVER` и выполните `npm run build`.
-   API должен быть доступен сборщику для запросов при предрендеринге. Сборке
-   также нужен доступ к Google Fonts для получения Inter.
-2. Запустите `npm run start` с тем же `API_URL_SERVER` и заданным
-   `INGRESS_SHARED_SECRET`. Серверные запросы читают адрес при загрузке модуля
-   в запущенном процессе. Rewrite записывается при сборке, настройки изображений
-   используются при сборке и при работе оптимизатора. При смене `API_URL_SERVER`
-   выполните повторную production-сборку и запустите её с новым значением.
-3. Пропускайте браузерные запросы через доверенный HTTPS ingress. На входе
-   обязательно удаляйте клиентские `X-Forwarded-*` (включая `X-Forwarded-Host`,
-   `X-Forwarded-Proto`, `X-Forwarded-For`), `X-Real-IP`, `Forwarded` и
-   `X-Ingress-Proxy-Secret`. Затем ingress сам устанавливает нужные заголовки
-   из проверенной конфигурации и наблюдаемого IP клиента. `X-Forwarded-Host`
-   задаёт доверенный публичный хост сайта, `X-Forwarded-Proto` — фактическую
-   схему внешнего запроса на доверенной точке завершения TLS, `X-Real-IP` —
-   наблюдаемый IP клиента. `X-Ingress-Proxy-Secret` должен совпадать со значением
-   `INGRESS_SHARED_SECRET` у Next.js.
+В [production Compose](../deploy/docker-compose.prod.yml) Caddy публикует
+HTTP(S) на портах 80 и 443. Next.js, NestJS и PostgreSQL доступны внутри
+Docker-сети. Порты сервисов 3000, 3001 и 5432 на хосте не публикуются.
 
-Ограничьте прямой сетевой доступ к origin Next.js доверенным ingress, а к
-backend — необходимыми сервисами и доверенными прокси. Next.js формирует
-`X-Forwarded-For` только из валидного `X-Real-IP`, удаляет недоверенное значение
-и снимает оба служебных заголовка перед обращением к backend. Без правильного
-секрета браузерный `/api` получает `503`. При смене секрета обновите ingress и
-перезапустите Next.js с новым значением. Пересборка для смены секрета не нужна.
-В `TRUST_PROXY` backend укажите только доверенные адреса или CIDR на пути к API.
+- Витрина на `SITE_DOMAIN`: клиент → Caddy на домене витрины → Next.js →
+  Caddy на API-домене → NestJS. Next.js снимает префикс `/api` при rewrite.
+- Публичный API на `API_DOMAIN`: клиент → Caddy на API-домене → NestJS.
+  Этот маршрут обслуживает REST и файлы под `/static/**`.
+
+В Compose `API_URL_SERVER` задаётся как `https://${API_DOMAIN}` для серверных
+запросов и rewrite Next.js. API использует тот же origin в `PUBLIC_API_URL`
+для ссылок на загруженные файлы. Настройки Next Image в этом развёртывании
+используют `API_URL_SERVER` как значение по умолчанию для `PUBLIC_API_URL`.
+Для production-сборки frontend Deploy использует `API_DOMAIN` из GitHub
+Actions. Согласуйте его со значением на сервере.
+
+При ручном запуске выполните `npm ci`, задайте `API_URL_SERVER` и
+`PUBLIC_API_URL`, затем выполните `npm run build`. Сборщику нужен доступ к
+API для предрендеринга и к Google Fonts для получения Inter. Запустите
+`npm run start` с теми же origin и заданным `INGRESS_SHARED_SECRET`. При
+смене любого из origin повторите сборку и запустите её с новыми значениями.
+Rewrite и правила оптимизации изображений записываются при сборке.
+
+### Доверенный ingress
+
+Следуйте [Caddyfile](../deploy/Caddyfile) из того же deployment. На входе
+витрины Caddy удаляет клиентские `Forwarded` и `X-Forwarded-For`,
+перезаписывает `X-Forwarded-Host` и `X-Forwarded-Proto` и задаёт
+`X-Real-IP` из адреса непосредственного TCP-соединения. Caddy сам
+устанавливает `X-Ingress-Proxy-Secret` из своего `INGRESS_SHARED_SECRET`.
+Next.js принимает для `/api` запрос с совпадающим секретом, переносит
+единственный валидный `X-Real-IP` в `X-Forwarded-For` и удаляет
+`X-Real-IP` и `X-Ingress-Proxy-Secret` перед rewrite. Отсутствие или
+несовпадение секрета даёт HTTP 503 в production.
+
+На API-домене Caddy удаляет `Forwarded`, `X-Real-IP` и
+`X-Ingress-Proxy-Secret`. Для внешнего недоверенного соединения Caddy
+сам формирует `X-Forwarded-*`. Для запроса от доверенного hop, например
+от Next.js на пути через API-домен, Caddy сохраняет и дополняет
+forwarded-цепочку.
+
+Разрешайте сетевой доступ к origin Next.js только от ingress. Ограничьте
+доступ к NestJS необходимыми сервисами и доверенными прокси. Для Express
+укажите в `TRUST_PROXY` адреса фактических доверенных hops или выделенные
+CIDR. Caddy использует свой список `trusted_proxies`. Текущий Caddyfile
+доверяет `private_ranges`, а Compose задаёт Express доверие ко всей
+Docker-подсети. Эти настройки предполагают изолированную сеть с доверенными
+участниками. После изменения DNS, NAT, сети или добавления CDN проверьте,
+какой TCP-адрес видит Caddy при входе снаружи и при повторном вызове из
+Next.js. По возможности ограничивайте доверие адресами реальных прокси.
+На витрине `X-Real-IP` сейчас берётся у непосредственного peer, поэтому
+добавление прокси перед Caddy требует заново проверить определение IP.
+
+Задайте один случайный `INGRESS_SHARED_SECRET` для Caddy и Next.js через
+закрытый серверный `.env` или хранилище секретов. Держите его вне Git,
+`NEXT_PUBLIC_*`, клиентского кода, аргументов сборки и логов. При ротации
+согласованно обновите значения и перезапустите оба сервиса. Ротация секрета
+сама по себе не требует пересборки frontend.
+
+В тестовом развёртывании проверьте оба публичных маршрута. После исчерпания
+квоты запросов входа с одного наблюдаемого адреса ожидается HTTP 429, а со
+второго адреса доступна независимая квота. Локальный integration test
+в Backend CI проверяет путь через Next.js с тестовым ingress. Поведение
+Caddy и сетевой доступ к приватным портам проверяйте отдельно.
 
 В production Next Image блокирует загрузку с локальных и приватных IP, даже
 если URL совпадает с `remotePatterns`. Чтобы оптимизировать изображения backend,
-Next.js должен видеть у origin `API_URL_SERVER` публичные IP-адреса и иметь
+Next.js должен видеть у origin `PUBLIC_API_URL` публичные IP-адреса и иметь
 доступ к `/static/**` на этом origin. URL медиа, в том числе из
 `PUBLIC_API_URL` и `DEMO_ASSET_BASE_URL`, должны совпадать с этим протоколом,
 хостом и портом. Доверенный ingress должен обеспечить доступность API и статики
@@ -99,10 +205,10 @@ Next.js должен видеть у origin `API_URL_SERVER` публичные 
 Главная страница приводит абсолютные HTTP(S) URL баннеров к каноническому виду
 с сохранением query-параметров. Локальные пути и URL, совпадающие с
 `images.remotePatterns`, используют оптимизацию Next.js. Остальные допустимые
-URL браузер загружает напрямую. Если origin загруженного баннера из `PUBLIC_API_URL`
-отличается от `API_URL_SERVER` и URL не совпадает с другим разрешённым шаблоном,
-баннер также загружается напрямую. Такая загрузка зависит от доступности
-источника, политики CSP и hotlink-защиты. HTTP-изображения на HTTPS-странице
+URL браузер загружает напрямую. Изображения баннеров из `PUBLIC_API_URL`
+с путём `/static/**` используют оптимизатор. Старые внешние изображения, которые
+не совпадают с разрешёнными шаблонами, продолжают загружаться напрямую.
+Такая загрузка зависит от доступности источника, политики CSP и hotlink-защиты. HTTP-изображения на HTTPS-странице
 могут быть заблокированы или запрошены по HTTPS браузером.
 
 Для сопоставления с `images.remotePatterns` используется внутренний
@@ -159,3 +265,113 @@ URL браузер загружает напрямую. Если origin загр
 **Корзина:**
 - `useCartStore.ts` — Zustand + `localStorage`.
 - `useCartHydrated` из `@/store/useCartStore` — общий хук состояния гидратации для Header и страницы корзины. При серверном рендеринге возвращает `false`, на клиенте отслеживает начало и завершение гидратации.
+
+## Public image origin (Task-171)
+
+`API_URL_SERVER` is the internal backend origin for server requests and `/api`
+rewrites. `PUBLIC_API_URL` is the public asset origin and must match the backend
+value. When omitted, it falls back to `API_URL_SERVER`.
+
+```dotenv
+API_URL_SERVER=http://api:3001
+PUBLIC_API_URL=https://api.shop.example
+```
+
+Configure both values before building and retain the same values when starting
+the production server. Changing either origin requires a new build. The public
+origin must serve `/static/` and be reachable from the browser and Next.js.
+Private IP optimization remains enabled only in development; do not disable
+that production protection to use an internal API address for public images.
+
+Product images in the catalogue, cart, details and admin previews are loaded
+directly from their stored URLs (`unoptimized`). This preserves existing image
+URLs when the API and public asset origins differ, without adding old or internal
+hosts to the Image Optimizer allowlist. The original URL must remain reachable
+from the browser; moving the asset server still requires keeping old URLs
+reachable or a separate data migration. Product previews trade Next.js resizing
+and caching for compatibility. Banner optimization and its legacy fallback are
+unchanged.
+
+Docker builds accept an optional `PUBLIC_API_URL` build argument in addition to
+`API_URL_SERVER`; keep the same values at runtime. Production image compatibility
+is covered by the frontend CI regression using
+`TASK_171_PRODUCTION_IMAGE_TEST=1` with `test/api-proxy.integration.test.mjs`.
+
+## Authentication recovery (Task-151)
+
+Failed access-token refresh expires the session and redirects to the login
+route for the active locale.
+
+AuthProvider connects recovery to Next.js router.replace, avoiding a full
+document reload while the application is mounted. Before the router is
+available, recovery retains a browser-navigation fallback.
+
+The validated returnTo parameter includes the current pathname, query and
+fragment. The location is read when refresh fails, so navigation during a
+pending request does not restore an outdated destination.
+
+Successful refresh retries the protected request. Concurrent 401 responses
+continue to share one refresh attempt.
+
+Existing locale-switch query preservation and Task-131 cart recovery remain
+covered by their regression tests.
+
+After the client returns from login, AuthProvider restores the exact validated
+fragment for that recovery destination. This avoids a Next.js 16 route-cache
+case that appends the initial page fragment twice, without reloading the document
+or changing unrelated navigation.
+
+Browser regression tests use the production build and an isolated API fixture:
+
+```sh
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+The tests cover Russian, Kyrgyz and English URLs and assert that the complete
+return URL is unchanged after successful login and no document reload occurs.
+To use an installed Chrome instead of bundled Chromium, set
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`. The test server uses port 3100 by default;
+set `AUTH_RECOVERY_TEST_PORT` to use a different port.
+
+## Тема витрины и layout (Task-179)
+
+Синхронный скрипт в `<head>` применяет сохранённую тему до первого
+отображения страницы. Если выбор отсутствует или хранилище недоступно,
+используется системная настройка.
+
+Иконка переключателя выбирается через CSS по `data-storefront-theme`
+на `<html>`. Серверная и первоначальная клиентская разметка содержат обе
+иконки, поэтому отображение не зависит от задержки гидратации React.
+Провайдер отвечает за переключение, сохранение выбора и синхронизацию.
+
+Страницы витрины используют общий storefront layout. Административные
+страницы, включая склад, используют собственный layout.
+
+Старые адреса /ru/warehouse, /ky/warehouse и /en/warehouse перенаправляются
+через proxy с кодом 308 на локализованный /admin/warehouse.
+Query-параметры сохраняются.
+
+`npm test` запускает проверки компонентов и layout.
+`npm run test:e2e` после production-сборки проверяет иконки до гидратации,
+переключение темы, сохранение выбора и отсутствие ошибок гидратации.
+
+## Навигация сотрудников (Task-208)
+
+На витрине ADMIN, MANAGER и WAREHOUSE используют одну ссылку на панель
+управления. Для ADMIN и MANAGER она открывает /admin, а для WAREHOUSE
+ведёт сразу на /admin/warehouse. Оба адреса сохраняют текущий язык.
+
+В нижней части административного меню находится ссылка «В магазин».
+Она открывает главную страницу текущего языка и сохраняет сессию.
+В мобильном меню переход также закрывает боковую панель.
+
+Отдельный пункт склада остаётся внутри административного меню
+для ролей, которым он доступен.
+
+`test/staff-navigation.test.tsx` проверяет роли, переводы, гостевой режим
+и действия компонентов. Production-сценарии
+`test/e2e/staff-navigation.spec.ts` проверяют переходы между витриной и панелью
+для трёх ролей и языков на компьютере и телефоне, сохранение сессии
+и отсутствие выхода или полной перезагрузки страницы.

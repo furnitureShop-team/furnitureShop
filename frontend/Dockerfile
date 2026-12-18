@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7
 # ---------------------------------------------------------------------------
 # Frontend (Next.js). API_URL_SERVER is baked into rewrites and image
-# remotePatterns at build time, so it is passed as a build argument.
-# It must be the PUBLIC HTTPS origin of the API (see frontend/README.md).
+# remotePatterns at build time. PUBLIC_API_URL may select a separate public
+# image origin; when omitted it falls back to API_URL_SERVER.
 # ---------------------------------------------------------------------------
 
 ARG NODE_VERSION=24.22.2
@@ -12,7 +12,11 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 ARG API_URL_SERVER
+ARG PUBLIC_API_URL
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID
 ENV API_URL_SERVER=${API_URL_SERVER} \
+    PUBLIC_API_URL=${PUBLIC_API_URL} \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID} \
     NEXT_TELEMETRY_DISABLED=1
 COPY . .
 RUN test -n "$API_URL_SERVER" || (echo "API_URL_SERVER build arg is required" && exit 1)
@@ -21,11 +25,13 @@ RUN npm run build
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 WORKDIR /app
 ARG API_URL_SERVER
+ARG PUBLIC_API_URL
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    API_URL_SERVER=${API_URL_SERVER}
+    API_URL_SERVER=${API_URL_SERVER} \
+    PUBLIC_API_URL=${PUBLIC_API_URL}
 # next.config.ts imports from src/, so the whole built project is kept.
 COPY --from=build --chown=node:node /app ./
 USER node

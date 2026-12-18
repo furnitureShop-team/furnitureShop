@@ -24,6 +24,22 @@ export class CreateProductDto {
   @MaxLength(255, { message: 'Product name must not exceed 255 characters' })
   name: string;
 
+  @IsOptional()
+  @Transform(trimString)
+  @IsString({ message: 'Kyrgyz product name must be a string' })
+  @MaxLength(255, {
+    message: 'Kyrgyz product name must not exceed 255 characters',
+  })
+  nameKy?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString({ message: 'English product name must be a string' })
+  @MaxLength(255, {
+    message: 'English product name must not exceed 255 characters',
+  })
+  nameEn?: string;
+
   @Transform(trimString)
   @IsString({ message: 'Product slug must be a string' })
   @IsNotEmpty({ message: 'Product slug is required' })
@@ -41,6 +57,22 @@ export class CreateProductDto {
     message: 'Product description must not exceed 5000 characters',
   })
   description?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString({ message: 'Kyrgyz product description must be a string' })
+  @MaxLength(5000, {
+    message: 'Kyrgyz product description must not exceed 5000 characters',
+  })
+  descriptionKy?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString({ message: 'English product description must be a string' })
+  @MaxLength(5000, {
+    message: 'English product description must not exceed 5000 characters',
+  })
+  descriptionEn?: string;
 
   @IsNumber(
     { maxDecimalPlaces: 2 },

@@ -122,6 +122,69 @@ beforeEach(() => {
 });
 
 describe('warehouse dashboard', () => {
+  it('shows hidden products only in the transfer selector', async () => {
+    const hiddenProduct = {
+      id: 'hidden-chair',
+      name: 'Hidden chair',
+      isActive: false,
+    };
+    const activeProduct = {
+      id: 'active-table',
+      name: 'Active table',
+      isActive: true,
+    };
+
+    vi.mocked(getWarehouseProducts).mockResolvedValue([
+      hiddenProduct,
+      activeProduct,
+    ]);
+
+    const user = userEvent.setup();
+    renderSection('receive');
+
+    const [receiveProductSelect, transferProductSelect] =
+      await screen.findAllByRole('combobox', { name: labels.product });
+
+    expect(receiveProductSelect.textContent).toBe(activeProduct.name);
+
+    expect(transferProductSelect.textContent).toBe(
+      `${hiddenProduct.name} (${labels.hiddenProduct})`,
+    );
+
+    await user.click(receiveProductSelect);
+
+    const receiveOptions = await screen.findByRole('listbox', {
+      name: labels.product,
+    });
+
+    expect(
+      within(receiveOptions).queryByRole('option', {
+        name: hiddenProduct.name,
+      }),
+    ).toBeNull();
+    expect(
+      within(receiveOptions).queryByRole('option', {
+        name: activeProduct.name,
+      }),
+    ).not.toBeNull();
+
+    await user.click(transferProductSelect);
+
+    const transferOptions = await screen.findByRole('listbox', {
+      name: labels.product,
+    });
+
+    expect(
+      within(transferOptions).queryByRole('option', {
+        name: `${hiddenProduct.name} (${labels.hiddenProduct})`,
+      }),
+    ).not.toBeNull();
+    expect(
+      within(transferOptions).queryByRole('option', {
+        name: activeProduct.name,
+      }),
+    ).not.toBeNull();
+  });
   it.each([
     {
       section: 'receive',

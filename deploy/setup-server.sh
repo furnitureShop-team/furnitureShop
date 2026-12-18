@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# One-time preparation of a fresh Ubuntu droplet. Run as root:
-#   bash setup-server.sh "ssh-ed25519 AAAA... github-actions-deploy"
-# Installs Docker, creates the `deploy` user that GitHub Actions logs in as,
-# opens only ports 22/80/443 and creates /opt/furnitureshop.
+# Server bootstrap (Ubuntu), run once as root:
+#   bash setup-server.sh "<deploy public key>"
 set -Eeuo pipefail
 
 DEPLOY_PUBKEY="${1:?Pass the public key of the GitHub Actions deploy key as the first argument}"
@@ -22,7 +20,7 @@ if ! command -v docker >/dev/null; then
 fi
 systemctl enable --now docker
 
-echo "==> Swap (Next.js and Postgres on a small droplet need it)"
+echo "==> Swap"
 if ! swapon --show | grep -q .; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -45,8 +43,13 @@ apt-get install -y ufw
 ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
-ufw allow 443/udp
 ufw --force enable
+
+echo "==> Nightly backup (03:15 Asia/Bishkek = 21:15 UTC; the server clock is UTC)"
+cat > /etc/cron.d/furnitureshop-backup <<CRON
+15 21 * * * deploy $APP_DIR/backup.sh >> $APP_DIR/backups/backup.log 2>&1
+CRON
+chmod 644 /etc/cron.d/furnitureshop-backup
 
 echo "==> Automatic security updates"
 apt-get install -y unattended-upgrades
@@ -57,6 +60,7 @@ cat <<EOF
 Done. Next steps:
   1. Create $APP_DIR/.env from .env.production.example (as root, then: chown deploy:deploy $APP_DIR/.env; chmod 600 $APP_DIR/.env)
   2. Check that 'ssh deploy@<server-ip>' works with the deploy key.
+     Fill in BACKUP_S3_* in .env; after the first deploy check: sudo -u deploy $APP_DIR/backup.sh
   3. Disable password logins: set 'PasswordAuthentication no' in /etc/ssh/sshd_config
      (only after you have your own SSH key on the server!), then: systemctl restart ssh
 EOF

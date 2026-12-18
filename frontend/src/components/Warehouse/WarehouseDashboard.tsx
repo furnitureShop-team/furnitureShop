@@ -64,6 +64,8 @@ export default function WarehouseDashboard({
 }: WarehouseDashboardProps) {
   const t = useTranslations('Warehouse');
   const locale = useLocale();
+  const productOptionLabel = (product: WarehouseProduct) =>
+    product.isActive ? product.name : `${product.name} (${t('hiddenProduct')})`;
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<WarehouseProduct[]>([]);
   const [units, setUnits] = useState<InventoryUnit[]>([]);
@@ -163,19 +165,25 @@ export default function WarehouseDashboard({
         data.warehouses.find((warehouse) => warehouse.isPrimary)?.id ??
         data.warehouses[0]?.id ??
         '';
-      const firstProductId = data.products[0]?.id ?? '';
+      const receivableProducts = data.products.filter(
+        (product) => product.isActive,
+      );
+      const firstReceivableProductId = receivableProducts[0]?.id ?? '';
+      const firstTransferProductId = data.products[0]?.id ?? '';
 
       setWarehouses(data.warehouses);
       setProducts(data.products);
+
       setProductId((current) =>
-        data.products.some((product) => product.id === current)
+        receivableProducts.some((product) => product.id === current)
           ? current
-          : firstProductId,
+          : firstReceivableProductId,
       );
+
       setTransferProductId((current) =>
         data.products.some((product) => product.id === current)
           ? current
-          : firstProductId,
+          : firstTransferProductId,
       );
       setWarehouseId((current) =>
         data.warehouses.some((warehouse) => warehouse.id === current)
@@ -583,10 +591,12 @@ export default function WarehouseDashboard({
                 <CustomSelect
                   value={selectedProductId}
                   ariaLabel={t('product')}
-                  options={products.map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  }))}
+                  options={products
+                    .filter((item) => item.isActive)
+                    .map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    }))}
                   onChange={setProductId}
                   buttonClassName={fieldClassName}
                 />
@@ -654,7 +664,7 @@ export default function WarehouseDashboard({
                   ariaLabel={t('product')}
                   options={products.map((item) => ({
                     value: item.id,
-                    label: item.name,
+                    label: productOptionLabel(item),
                   }))}
                   onChange={setTransferProductId}
                   buttonClassName={fieldClassName}

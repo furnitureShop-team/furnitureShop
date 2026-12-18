@@ -25,6 +25,7 @@ import { OrdersModule } from '../src/orders/orders.module.js';
 import { OrdersService } from '../src/orders/orders.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { ProductsModule } from '../src/products/products.module.js';
+import { ConfigModule } from '@nestjs/config';
 
 describe('Order and category business rules in PostgreSQL', () => {
   let app: INestApplication;
@@ -42,7 +43,13 @@ describe('Order and category business rules in PostgreSQL', () => {
   beforeAll(async () => {
     const adminGuard = { canActivate: () => true };
     const moduleFixture = await Test.createTestingModule({
-      imports: [OrdersModule, CategoriesModule, ProductsModule, BannersModule],
+      imports: [
+        OrdersModule,
+        CategoriesModule,
+        ProductsModule,
+        ConfigModule.forRoot({ isGlobal: true }),
+        BannersModule,
+      ],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue(adminGuard)

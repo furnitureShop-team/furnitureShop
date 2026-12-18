@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { ValidateBy, type ValidationOptions } from 'class-validator';
+import { isApprovedBannerImageUrl } from '../banner-image-policy.js';
 
 function isPublicHttpsUrl(value: unknown): boolean {
   if (
@@ -101,8 +102,10 @@ export const IsPublicBannerImageUrl = (validationOptions?: ValidationOptions) =>
     {
       name: 'isPublicBannerImageUrl',
       validator: {
-        validate: isPublicHttpsUrl,
-        defaultMessage: () => 'Banner image must be a public HTTPS URL',
+        validate: (value: unknown) =>
+          isPublicHttpsUrl(value) || isApprovedBannerImageUrl(value),
+        defaultMessage: () =>
+          'Banner image must be a public HTTPS URL or an approved public asset URL',
       },
     },
     validationOptions,
