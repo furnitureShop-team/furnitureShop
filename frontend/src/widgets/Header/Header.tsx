@@ -263,22 +263,23 @@ export const Header = () => {
           ))}
         </nav>
         <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 border-t border-gray-100 pt-3 min-[400px]:grid-cols-2">
-          <div className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700">
-            <span>{t('language')}:</span>
+          {isMobileMenuOpen && (
             <CustomSelect
               variant="storefront"
               menuMinWidth={120}
               value={locale}
+              triggerPrefix={`${t('language')}:`}
               options={routing.locales.map((availableLocale) => ({
                 value: availableLocale,
                 label: availableLocale.toUpperCase(),
               }))}
               onChange={handleLocaleChange}
               ariaLabel={t('language')}
-              className="min-w-0 flex-1"
-              buttonClassName={`min-w-0 cursor-pointer rounded bg-transparent py-1 ${focusClass}`}
+              className="min-w-0"
+              buttonClassName="min-h-[44px] min-w-0 cursor-pointer gap-2 px-3 py-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             />
-          </div>
+          )}
+
           <ThemeToggle showLabel />
         </div>
         <div className="mt-2">
