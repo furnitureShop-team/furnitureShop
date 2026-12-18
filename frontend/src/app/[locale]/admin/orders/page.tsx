@@ -169,15 +169,6 @@ function AdminOrdersListContent() {
               })}`}
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setRefreshVersion((version) => version + 1)}
-          disabled={isLoading}
-          className="self-start rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
-        >
-          {t('refresh')}
-        </button>
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -264,12 +255,13 @@ function AdminOrdersListContent() {
           className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           <p>{error}</p>
+
           <button
             type="button"
             onClick={() => setRefreshVersion((version) => version + 1)}
             className="mt-2 underline"
           >
-            {t('refresh')}
+            {t('retry')}
           </button>
         </div>
       )}
