@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -41,7 +42,16 @@ export class WishlistController {
   remove(
     @Req() request: AuthRequest,
     @Param('productId', ParseUUIDPipe) productId: string,
+    @Query('mergeDeadline', new ParseIntPipe({ optional: true }))
+    mergeDeadline?: number,
   ) {
+    if (mergeDeadline !== undefined) {
+      return this.wishlistService.remove(
+        request.user!.id,
+        productId,
+        mergeDeadline,
+      );
+    }
     return this.wishlistService.remove(request.user!.id, productId);
   }
 

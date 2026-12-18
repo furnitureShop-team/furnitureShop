@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import axios from 'axios';
 import type { AxiosResponse } from 'axios';
 import axiosApi from '@/axios';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -54,7 +55,7 @@ describe('auth survives cart initialization errors (F-12)', () => {
     vi.mocked(axiosApi.post).mockResolvedValueOnce({
       data: { accessToken: 'restored-token' } as RefreshResponse,
     } as AxiosResponse<RefreshResponse>);
-    vi.mocked(axiosApi.get).mockResolvedValueOnce({
+    const getIdentity = vi.spyOn(axios, 'get').mockResolvedValueOnce({
       data: user,
     } as AxiosResponse<AuthUser>);
     vi.spyOn(useCartStore.getState(), 'setMode').mockRejectedValueOnce(
@@ -67,5 +68,12 @@ describe('auth survives cart initialization errors (F-12)', () => {
     expect(useAuthStore.getState().user).toEqual(user);
     expect(useAuthStore.getState().accessToken).toBe('restored-token');
     expect(useAuthStore.getState().isInitialized).toBe(true);
+    expect(getIdentity).toHaveBeenCalledWith('/api/auth/me', {
+      headers: { Authorization: 'Bearer restored-token' },
+    });
+    expect(useAuthStore.getState().wishlistSession).toEqual({
+      user,
+      accessToken: 'restored-token',
+    });
   });
 });

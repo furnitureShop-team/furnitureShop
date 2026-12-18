@@ -18,6 +18,14 @@ import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WishlistModule } from '../src/wishlist/wishlist.module.js';
 
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 describe('Wishlist API in PostgreSQL', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -44,7 +52,7 @@ describe('Wishlist API in PostgreSQL', () => {
     request(app.getHttpServer())
       .delete(`/wishlist/${id}`)
       .set('Authorization', `Bearer ${tokens[user]}`);
-  const merge = (body: unknown, user = 0) =>
+  const merge = (body: Parameters<request.Test['send']>[0], user = 0) =>
     request(app.getHttpServer())
       .post('/wishlist/merge')
       .set('Authorization', `Bearer ${tokens[user]}`)
@@ -332,6 +340,34 @@ describe('Wishlist API in PostgreSQL', () => {
     expect((await get().expect(200)).body.total).toBe(2);
   });
 
+  it('rejects a deletion before a pending merge deadline and an expired merge after deletion', async () => {
+    const ids = [products[0]];
+    await merge({ productIds: ids, deadline: Date.now() + 10_000 }).expect(
+      200,
+      { added: 1 },
+    );
+    await remove(products[0])
+      .query({ mergeDeadline: Date.now() + 10_000 })
+      .expect(409);
+    expect((await get().expect(200)).body.total).toBe(1);
+    const expired = Date.now() - 1_000;
+    await remove(products[0]).query({ mergeDeadline: expired }).expect(200);
+    await merge({ productIds: ids, deadline: expired }).expect(409);
+    expect((await get().expect(200)).body.total).toBe(0);
+  });
+
+  it('rejects an explicit null deadline for empty and nonempty batches', async () => {
+    for (const productIds of [[], [products[0]]]) {
+      const response = await merge({ productIds, deadline: null }).expect(400);
+      expect(response.body.message).toEqual(
+        expect.arrayContaining(['deadline must be an integer number']),
+      );
+    }
+    expect((await get().expect(200)).body.total).toBe(0);
+    await merge({ productIds: [] }).expect(200, { added: 0 });
+    await merge({ productIds: [products[0]] }).expect(200, { added: 1 });
+  });
+
   it('accepts empty and all-invalid merges, and exactly 100 raw elements', async () => {
     await merge({ productIds: [] }).expect(200, { added: 0 });
     await merge({ productIds: ['bad', unknownId, products[2], null] }).expect(
@@ -389,8 +425,8 @@ describe('Wishlist API in PostgreSQL', () => {
           price: '100',
         },
       });
-      const reached = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
+      const reached = deferred<void>();
+      const release = deferred<void>();
       const original = prisma.$transaction.bind(prisma);
       const spy = vi.spyOn(prisma, '$transaction').mockImplementation((async (
         work: (tx: Prisma.TransactionClient) => Promise<unknown>,
@@ -433,7 +469,7 @@ describe('Wishlist API in PostgreSQL', () => {
           }),
         ]);
         spy.mockRestore();
-        const pidReady = Promise.withResolvers<number>();
+        const pidReady = deferred<number>();
         write = other.$transaction(
           async (tx) => {
             const [row] = await tx.$queryRaw<

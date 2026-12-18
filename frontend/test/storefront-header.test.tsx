@@ -12,6 +12,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AuthUser, UserRole } from '@/types/auth';
 import { Header } from '@/widgets/Header/Header';
+import { useFavoritesStore } from '@/store/useFavoritesStore';
 import en from '../src/messages/en.json';
 import ru from '../src/messages/ru.json';
 import ky from '../src/messages/ky.json';
@@ -42,21 +43,22 @@ vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ replace: state.replace }),
 }));
 vi.mock('@/store/useAuthStore', () => ({
-  useAuthStore: (
-    selector?: (auth: {
-      user: AuthUser | null;
-      isInitialized: boolean;
-      logout: typeof state.logout;
-    }) => unknown,
-  ) => {
-    const auth = {
-      user: state.user,
-      isInitialized: state.initialized,
-      logout: state.logout,
-    };
-    return selector ? selector(auth) : auth;
-  },
+  useAuthStore: Object.assign(
+    (selector?: (auth: ReturnType<typeof getAuth>) => unknown) => {
+      const auth = getAuth();
+      return selector ? selector(auth) : auth;
+    },
+    { getState: getAuth },
+  ),
 }));
+
+function getAuth() {
+  return {
+    user: state.user,
+    isInitialized: state.initialized,
+    logout: state.logout,
+  };
+}
 vi.mock('@/store/useCartStore', () => ({
   useCartStore: (
     selector: (cart: { getTotalCount: () => number }) => unknown,
@@ -78,6 +80,7 @@ beforeEach(() => {
   state.hydrated = true;
   state.path = '/catalog';
   state.theme = 'light';
+  useFavoritesStore.setState({ productIds: [] });
   state.logout.mockResolvedValue(undefined);
   window.history.replaceState(null, '', '/ru/catalog?new=true&page=2');
 });
@@ -320,20 +323,21 @@ it.each([
   { accountState: 'guest', signedIn: false },
   { accountState: 'authenticated', signedIn: true },
 ])(
-  'keeps search and omits inactive favorites from the $accountState header with the mobile menu closed and open',
+  'keeps search and one favorites link in the $accountState header with the mobile menu closed and open',
   async ({ signedIn }) => {
     state.user = signedIn ? account('USER') : null;
 
     const { menu, user } = setup();
     const header = screen.getByRole('banner');
-    const inactiveControls =
-      '[aria-label="Favorites"], [aria-label="Nav.favorites"]';
     const trigger = within(header).getByRole('button', {
       name: en.Nav.openMenu,
     });
     const desktopNav = within(header).getByRole('navigation', { name: '' });
 
-    expect(header.querySelector(inactiveControls)).toBeNull();
+    const favorites = within(header).getByRole('link', {
+      name: en.Nav.favorites,
+    });
+    expect(favorites.getAttribute('href')).toBe('/favorites');
     expect(
       within(header)
         .getByRole('button', { name: en.Nav.search })
@@ -353,7 +357,9 @@ it.each([
 
     await user.click(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(
+      within(header).getAllByRole('link', { name: en.Nav.favorites }),
+    ).toEqual([favorites]);
     expect(
       within(menu).getByRole('combobox', { name: en.Nav.language }),
     ).toBeTruthy();
@@ -372,8 +378,44 @@ it.each([
         within(menu).getByRole('link', { name: en.Auth.register }),
       ).toBeTruthy();
     }
+
+    await user.click(favorites);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   },
 );
+
+it('updates the favorites count and masks it when authentication is unresolved or signed in', () => {
+  state.initialized = false;
+  useFavoritesStore.setState({ productIds: ['chair'] });
+  const view = setup();
+  const rerenderHeader = () =>
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Header />
+      </NextIntlClientProvider>,
+    );
+
+  expect(screen.getByRole('link', { name: en.Nav.favorites }).textContent).toBe(
+    '',
+  );
+  state.initialized = true;
+  rerenderHeader();
+  expect(screen.getByRole('link', { name: 'Favorites: 1' }).textContent).toBe(
+    '1',
+  );
+
+  act(() => useFavoritesStore.getState().toggle('table'));
+  expect(screen.getByRole('link', { name: 'Favorites: 2' }).textContent).toBe(
+    '2',
+  );
+
+  state.user = account('USER');
+  rerenderHeader();
+  expect(screen.getByRole('link', { name: en.Nav.favorites }).textContent).toBe(
+    '',
+  );
+  expect(useFavoritesStore.getState().productIds).toEqual(['chair', 'table']);
+});
 
 it('renders a full-width loading placeholder while account initialization is pending', async () => {
   state.initialized = false;

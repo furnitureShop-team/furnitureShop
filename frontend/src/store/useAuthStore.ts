@@ -12,7 +12,13 @@ import type {
   GoogleLoginResult,
 } from '@/types/auth';
 
+export interface WishlistSession {
+  user: AuthUser;
+  accessToken: string;
+}
+
 interface AuthState {
+  wishlistSession: WishlistSession | null;
   user: AuthUser | null;
   accessToken: string | null;
   isLoading: boolean;
@@ -88,9 +94,23 @@ function getGoogleLoginError(error: unknown): GoogleLoginResult {
   return 'error';
 }
 
+let wishlistSessionVersion = 0;
+
+// Shared Axios refreshes cannot publish or replace a wishlist session.
+function wishlistSessionFor(
+  version: number,
+  user: AuthUser,
+  accessToken: string,
+) {
+  return version === wishlistSessionVersion
+    ? { wishlistSession: { user, accessToken } }
+    : {};
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   accessToken: null,
+  wishlistSession: null,
   isLoading: false,
   isInitialized: false,
   error: null,
@@ -98,7 +118,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   updateToken: (token) => set({ accessToken: token }),
 
   login: async (credentials) => {
-    set({ isLoading: true, error: null });
+    const wishlistVersion = ++wishlistSessionVersion;
+    set({ isLoading: true, error: null, wishlistSession: null });
 
     let data: LoginResponse;
     try {
@@ -121,6 +142,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       user: data.user,
       accessToken: data.accessToken,
+      ...wishlistSessionFor(wishlistVersion, data.user, data.accessToken),
       isLoading: false,
       isInitialized: true,
       error: null,
@@ -131,7 +153,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   loginWithGoogle: async (credentials) => {
-    set({ isLoading: true, error: null });
+    const wishlistVersion = ++wishlistSessionVersion;
+    set({ isLoading: true, error: null, wishlistSession: null });
 
     let data: LoginResponse;
 
@@ -154,6 +177,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       user: data.user,
       accessToken: data.accessToken,
+      ...wishlistSessionFor(wishlistVersion, data.user, data.accessToken),
       isLoading: false,
       isInitialized: true,
       error: null,
@@ -165,7 +189,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   register: async (credentials) => {
-    set({ isLoading: true, error: null });
+    const wishlistVersion = ++wishlistSessionVersion;
+    set({ isLoading: true, error: null, wishlistSession: null });
 
     let data: LoginResponse;
     try {
@@ -188,6 +213,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       user: data.user,
       accessToken: data.accessToken,
+      ...wishlistSessionFor(wishlistVersion, data.user, data.accessToken),
       isLoading: false,
       isInitialized: true,
       error: null,
@@ -200,16 +226,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   restoreSession: async () => {
     if (get().isInitialized || get().isLoading) return;
 
-    set({ isLoading: true, error: null });
+    const wishlistVersion = ++wishlistSessionVersion;
+    set({ isLoading: true, error: null, wishlistSession: null });
 
     let user: AuthUser;
+    let accessToken: string;
     try {
       const refreshResponse =
         await axiosApi.post<RefreshResponse>('/auth/refresh');
 
-      get().updateToken(refreshResponse.data.accessToken);
-
-      const userResponse = await axiosApi.get<AuthUser>('/auth/me');
+      accessToken = refreshResponse.data.accessToken;
+      get().updateToken(accessToken);
+      // The identity must come from this restore's bearer token.
+      const userResponse = await axios.get<AuthUser>('/api/auth/me', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
       user = userResponse.data;
     } catch {
       set({
@@ -225,6 +256,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({
       user,
+      ...wishlistSessionFor(wishlistVersion, user, accessToken),
       isLoading: false,
       isInitialized: true,
       error: null,
@@ -234,7 +266,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   expireSession: async () => {
+    ++wishlistSessionVersion;
     set({
+      wishlistSession: null,
       user: null,
       accessToken: null,
       isLoading: false,
@@ -245,6 +279,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    ++wishlistSessionVersion;
+    set({ wishlistSession: null });
     try {
       await axiosApi.post('/auth/logout');
     } finally {
