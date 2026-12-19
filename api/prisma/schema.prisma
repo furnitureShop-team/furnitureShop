@@ -12,7 +12,8 @@ model User {
   email                       String    @unique
   username                    String    @unique
   displayName                 String?
-  password                    String
+  password                    String?
+  googleId                    String?   @unique
   passwordResetTokenHash      String?   @unique
   passwordResetTokenExpiresAt DateTime?
   passwordResetCodeHash       String?

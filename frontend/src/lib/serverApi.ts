@@ -4,6 +4,8 @@ import type { Product, ProductPage } from '@/types/product';
 import type { Category } from '@/types/category';
 import type { Banner } from '@/types/banner';
 import type { AboutContent, AboutLocale } from '@/types/about';
+import { fetchPublicProductsPage } from './publicProductsApi.ts';
+import type { PublicProductFilters } from './storefrontSearchQuery.ts';
 
 const serverApiUrl = process.env.API_URL_SERVER || 'http://localhost:3001';
 
@@ -25,61 +27,13 @@ async function fetchApi<T>(
   }
 }
 
-type ProductFilters = {
-  sale?: boolean;
-  new?: boolean;
-  hit?: boolean;
-  categoryId?: string;
-  categorySlug?: string;
-  page?: number;
-  limit?: number;
-  locale?: 'ru' | 'ky' | 'en';
-};
-
 export const getProductsPage = cache(
-  async (filters?: ProductFilters): Promise<ProductPage> => {
-    const params = new URLSearchParams();
-
-    if (filters?.locale) params.set('locale', filters.locale);
-
-    if (filters?.sale !== undefined) {
-      params.set('sale', String(filters.sale));
-    }
-    if (filters?.new !== undefined) {
-      params.set('new', String(filters.new));
-    }
-    if (filters?.hit !== undefined) {
-      params.set('hit', String(filters.hit));
-    }
-
-    if (filters?.categoryId) {
-      params.set('categoryId', filters.categoryId);
-    }
-    if (filters?.categorySlug) {
-      params.set('categorySlug', filters.categorySlug);
-    }
-
-    if (filters?.page !== undefined) {
-      params.set('page', String(filters.page));
-    }
-    if (filters?.limit !== undefined) {
-      params.set('limit', String(filters.limit));
-    }
-
-    const queryString = params.toString();
-    const url = `${serverApiUrl}/products${queryString ? `?${queryString}` : ''}`;
-    const response = await fetchApi<ProductPage>(url);
-
-    if (!response || !Array.isArray(response.data)) {
-      throw new Error('GET /products returned an invalid paginated response');
-    }
-
-    return response;
-  },
+  (filters?: PublicProductFilters): Promise<ProductPage> =>
+    fetchPublicProductsPage(filters, { baseUrl: serverApiUrl }),
 );
 
 export const getProducts = cache(
-  async (filters?: ProductFilters): Promise<Product[]> => {
+  async (filters?: PublicProductFilters): Promise<Product[]> => {
     const response = await getProductsPage(filters);
     return response.data;
   },

@@ -113,7 +113,9 @@ test(
                 name: 'Task 171 legacy product',
                 slug: 'legacy',
                 price: '100',
+                currency: 'KGS',
                 stock: 5,
+                category: { id: 'chairs', name: 'Chairs', slug: 'chairs' },
                 images: [
                   {
                     id: 'image-1',
