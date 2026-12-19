@@ -217,6 +217,10 @@ test(
       nextLogs.join(''),
     );
 
+    // Ignore requests made while rendering the About page.
+    receivedForwardedFor.length = 0;
+    receivedPaths.length = 0;
+
     const publicImage = await fetch(
       `${nextUrl}/_next/image?${new URLSearchParams({
         url: `${assetOrigin}/static/demo/banner.png`,
@@ -320,5 +324,5 @@ test(
       imageTag,
     );
     assert.equal((await fetch(original)).status, 200);
-  },
+  }
 );
