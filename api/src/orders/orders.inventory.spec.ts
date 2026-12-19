@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import { OrdersService } from './orders.service.js';
 import {
   DeliveryFeeStatus,
@@ -116,8 +117,11 @@ describe('OrdersService warehouse inventory integration', () => {
     );
 
     expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.product.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['product-1'] }, isActive: true },
+    });
     expect(tx.product.updateMany).toHaveBeenCalledWith({
-      where: { id: 'product-1', stock: { gte: 2 } },
+      where: { id: 'product-1', isActive: true, stock: { gte: 2 } },
       data: { stock: { decrement: 2 } },
     });
     expect(inventory.reserveForOrder).toHaveBeenCalledWith(
@@ -155,7 +159,7 @@ describe('OrdersService warehouse inventory integration', () => {
     expect(tx.product.updateMany).toHaveBeenCalledOnce();
   });
 
-  it('rejects an order with an inactive product before any stock or inventory write', async () => {
+  it('rejects the entire order when one item is inactive, without any writes', async () => {
     const activeProduct = {
       id: 'product-1',
       name: 'Chair',
@@ -165,34 +169,111 @@ describe('OrdersService warehouse inventory integration', () => {
       inventoryManaged: true,
       stock: 2,
     };
-    tx.product.findMany.mockResolvedValue([
-      activeProduct,
-      {
-        ...activeProduct,
-        id: 'product-2',
-        name: 'Inactive table',
-        slug: 'inactive-table',
-        isActive: false,
-      },
-    ]);
+    const inactiveProduct = {
+      ...activeProduct,
+      id: 'product-2',
+      name: 'Inactive table',
+      slug: 'inactive-table',
+      isActive: false,
+    };
+    let productsReturnedByMock: (typeof activeProduct)[] = [];
 
-    await expect(
-      service.create({
-        customerName: 'Test customer',
-        customerPhone: '+996700123456',
-        paymentMethod: 'CASH_ON_DELIVERY',
-        deliveryMethod: 'PICKUP',
-        items: [
-          { productId: 'product-1', quantity: 1 },
-          { productId: 'product-2', quantity: 1 },
-        ],
-      }),
-    ).rejects.toMatchObject({
-      status: 400,
-      message:
-        'Product "Inactive table" is inactive or removed and cannot be ordered',
+    tx.product.findMany.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: { id: { in: string[] }; isActive?: boolean };
+      }) => {
+        productsReturnedByMock = [activeProduct, inactiveProduct].filter(
+          (product) =>
+            where.id.in.includes(product.id) &&
+            (where.isActive !== true || product.isActive),
+        );
+
+        return productsReturnedByMock;
+      },
+    );
+
+    const createOrder = service.create({
+      customerName: 'Test customer',
+      customerPhone: '+996700123456',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      deliveryMethod: 'PICKUP',
+      items: [
+        { productId: 'product-1', quantity: 1 },
+        { productId: 'product-2', quantity: 1 },
+      ],
     });
 
+    await expect(createOrder).rejects.toBeInstanceOf(ResourceNotFoundException);
+    await expect(createOrder).rejects.toMatchObject({ status: 404 });
+    expect(tx.product.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['product-1', 'product-2'] },
+        isActive: true,
+      },
+    });
+    expect(tx.order.create).not.toHaveBeenCalled();
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
+    expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+    expect(productsReturnedByMock).toEqual([activeProduct]);
+  });
+
+  it('rejects a soft-deleted product (isActive=false) before any writes', async () => {
+    const deletedProduct = {
+      id: 'product-3',
+      name: 'Deleted desk',
+      slug: 'deleted-desk',
+      price: new Prisma.Decimal(10),
+      isActive: false,
+      inventoryManaged: true,
+      stock: 2,
+    };
+    tx.product.findMany.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: { id: { in: string[] }; isActive?: boolean };
+      }) =>
+        where.id.in.includes(deletedProduct.id) && where.isActive !== true
+          ? [deletedProduct]
+          : [],
+    );
+
+    const createOrder = service.create({
+      customerName: 'Test customer',
+      customerPhone: '+996700123456',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      deliveryMethod: 'PICKUP',
+      items: [{ productId: 'product-3', quantity: 1 }],
+    });
+
+    await expect(createOrder).rejects.toBeInstanceOf(ResourceNotFoundException);
+    await expect(createOrder).rejects.toMatchObject({ status: 404 });
+    expect(tx.product.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['product-3'] }, isActive: true },
+    });
+    expect(tx.order.create).not.toHaveBeenCalled();
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
+    expect(inventory.reserveForOrder).not.toHaveBeenCalled();
+  });
+
+  it('rejects an order with a non-existent product before any writes', async () => {
+    tx.product.findMany.mockResolvedValue([]);
+
+    const createOrder = service.create({
+      customerName: 'Test customer',
+      customerPhone: '+996700123456',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      deliveryMethod: 'PICKUP',
+      items: [{ productId: 'missing-product', quantity: 1 }],
+    });
+
+    await expect(createOrder).rejects.toBeInstanceOf(ResourceNotFoundException);
+    await expect(createOrder).rejects.toMatchObject({ status: 404 });
+    expect(tx.product.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['missing-product'] }, isActive: true },
+    });
     expect(tx.order.create).not.toHaveBeenCalled();
     expect(tx.product.updateMany).not.toHaveBeenCalled();
     expect(inventory.reserveForOrder).not.toHaveBeenCalled();
@@ -397,7 +478,7 @@ describe('OrdersService warehouse inventory integration', () => {
     expect(createUnits).toHaveBeenCalledOnce();
     const [{ data: units }] = createUnits.mock.calls[0];
     expect(units).toHaveLength(2);
-    expect(new Set(units.map(({ barcode }) => barcode)).size).toBe(2);
+    expect(new Set(units.map(({ id }) => id)).size).toBe(2);
 
     expect(tx.stockMovement.createMany).toHaveBeenCalledExactlyOnceWith({
       data: units.map(({ id }) =>

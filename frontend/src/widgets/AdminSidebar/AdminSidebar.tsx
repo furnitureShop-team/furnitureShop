@@ -129,6 +129,14 @@ export default function AdminSidebar({
         </nav>
 
         <div className="border-t border-white/10 p-4">
+          <Link
+            href="/"
+            onClick={onClose}
+            className="mb-4 flex min-h-11 items-center rounded-xl border border-white/20 px-4 py-3 text-sm font-medium text-gray-200 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {t('goToStore')}
+          </Link>
+
           <p className="text-xs uppercase tracking-wider text-gray-500">
             {t('role')}
           </p>

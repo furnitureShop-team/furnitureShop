@@ -3,6 +3,11 @@ import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
 import { getProductsPage } from '@/lib/serverApi.ts';
 import type { ProductPage } from '@/types/product';
+import { redirect } from 'next/navigation';
+import {
+  buildStorefrontSearchHref,
+  readStorefrontSearchQuery,
+} from '@/lib/storefrontSearchQuery';
 
 interface CatalogPageProps {
   searchParams: Promise<{
@@ -13,6 +18,8 @@ interface CatalogPageProps {
     new?: string;
     hit?: string;
     page?: string;
+    search?: string | string[];
+    limit?: string;
   }>;
 }
 
@@ -22,6 +29,24 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     getTranslations('Catalog'),
     getLocale(),
   ]);
+
+  // Keep old /catalog?search= links working with the dedicated search page.
+  if (params.search !== undefined) {
+    const source = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      for (const item of Array.isArray(value)
+        ? value
+        : value === undefined
+          ? []
+          : [value])
+        source.append(key === 'search' ? 'q' : key, item);
+    }
+    const { query } = readStorefrontSearchQuery(source);
+    const target = query.q
+      ? `/search?${source.toString()}`
+      : buildStorefrontSearchHref(query);
+    redirect(`/${locale}${target}`);
+  }
 
   const activeCategorySlug = params.categorySlug || params.category;
   const categoryId = params.categoryId;
@@ -144,7 +169,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           {currentPage > 1 && (
             <Link
               href={buildPageHref(currentPage - 1)}
-              className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+              className="storefront-pagination-link rounded-lg border px-3 py-2"
             >
               {t('previousPage')}
             </Link>
@@ -163,7 +188,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <Link
                 key={pageNumber}
                 href={buildPageHref(pageNumber)}
-                className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+                className="storefront-pagination-link rounded-lg border px-3 py-2"
               >
                 {pageNumber}
               </Link>
@@ -173,7 +198,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           {currentPage < totalPages && (
             <Link
               href={buildPageHref(currentPage + 1)}
-              className="rounded-lg border px-3 py-2 hover:bg-gray-50"
+              className="storefront-pagination-link rounded-lg border px-3 py-2"
             >
               {t('nextPage')}
             </Link>

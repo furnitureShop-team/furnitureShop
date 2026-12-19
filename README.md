@@ -164,3 +164,37 @@ npm run admin:create
 - Каждая задача — в отдельной ветке от `dev`.
 - `git switch -c feature/task-name`
 - После завершения — Pull Request `feature/...` → `dev`.
+
+
+### PUBLIC_API_URL
+
+`PUBLIC_API_URL` определяет публичный адрес API, используемый
+при формировании ссылок на загруженные изображения товаров и баннеров.
+
+Development:
+
+```env
+PUBLIC_API_URL=http://localhost:3001
+```
+
+Production:
+
+```env
+PUBLIC_API_URL=https://api.example.com
+```
+
+Требования:
+
+- Допускаются только протоколы HTTP и HTTPS.
+- URL не должен содержать путь, query, fragment или credentials.
+- При отсутствии или некорректном значении приложение не запускается.
+- Для production указывается фактический внешний адрес API.
+- Если API работает за reverse proxy, указывается внешний адрес,
+  доступный клиентам, а не внутренний адрес контейнера.
+
+Примеры URL статических файлов:
+
+- Development: http://localhost:3001/static/uploads/products/image.webp
+- Production: https://api.example.com/static/uploads/products/image.webp
+
+После изменения PUBLIC_API_URL необходимо перезапустить API.

@@ -246,7 +246,8 @@ test(
       const { NestFactory } = await import('@nestjs/core');
       const { AppModule } = await import('../dist/app.module.js');
       const { configureApp } = await import('../dist/configure-app.js');
-      const { parseTrustProxy } = await import('../dist/main.js');
+      const { parseTrustProxy } =
+        await import('../dist/common/proxy/trust-proxy.js');
       api = await NestFactory.create(AppModule, {
         logger: false,
         abortOnError: false,

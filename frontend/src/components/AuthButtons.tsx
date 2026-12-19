@@ -24,6 +24,12 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
   const { user, isInitialized, logout } = useAuthStore();
   const mounted = useMounted();
 
+  const isStaff =
+    user?.role === 'ADMIN' ||
+    user?.role === 'MANAGER' ||
+    user?.role === 'WAREHOUSE';
+  const panelHref = user?.role === 'WAREHOUSE' ? '/admin/warehouse' : '/admin';
+
   const focusClass =
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2';
 
@@ -42,22 +48,13 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
       <div className="grid w-full min-w-0 grid-cols-2 gap-2">
         {user ? (
           <>
-            {(user.role === 'ADMIN' || user.role === 'MANAGER') && (
+            {isStaff && (
               <Link
-                href="/admin"
+                href={panelHref}
                 onClick={onNavigate}
-                className={`${actionClass} border-gray-200 bg-gray-100 text-charcoal hover:bg-gray-200`}
+                className={`${actionClass} border-gray-200 bg-gray-100 text-charcoal hover:border-brand hover:bg-gray-200`}
               >
                 {t('admin')}
-              </Link>
-            )}
-            {(user.role === 'WAREHOUSE' || user.role === 'ADMIN') && (
-              <Link
-                href="/admin/warehouse"
-                onClick={onNavigate}
-                className={`${actionClass} border-gray-200 bg-brand text-charcoal hover:bg-brand-hover`}
-              >
-                {t('warehouse')}
               </Link>
             )}
             <button
@@ -100,21 +97,12 @@ export function AuthButtons({ mobile = false, onNavigate }: AuthButtonsProps) {
           {user.displayName || user.username}
         </span>
 
-        {(user.role === 'ADMIN' || user.role === 'MANAGER') && (
+        {isStaff && (
           <Link
-            href="/admin"
-            className={`hidden shrink-0 md:inline-flex items-center justify-center px-4 py-2 text-sm font-bold text-charcoal bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 transition-all duration-200 ${focusClass}`}
+            href={panelHref}
+            className={`inline-flex shrink-0 items-center justify-center px-4 py-2 text-sm font-bold text-charcoal bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 transition-all duration-200 ${focusClass}`}
           >
             {t('admin')}
-          </Link>
-        )}
-
-        {(user.role === 'WAREHOUSE' || user.role === 'ADMIN') && (
-          <Link
-            href="/admin/warehouse"
-            className={`md:hidden px-3 py-2 text-sm font-bold text-charcoal bg-brand rounded-lg hover:bg-brand-hover transition-all duration-200 ${focusClass}`}
-          >
-            {t('warehouse')}
           </Link>
         )}
 
