@@ -177,6 +177,12 @@
     "addressRequired": "Enter a delivery address for courier delivery.",
     "submitError": "Failed to place order. Please try again or contact support.",
     "mergeError": "We couldn't merge your carts. Please try again.",
+    "expiredMerge": "The saved cart request has expired and may already have been applied. Confirm to apply your saved guest quantities again.",
+    "applySavedAgain": "Apply saved items again",
+    "legacySavedCart": "An older saved cart has an unknown owner. Its items are preserved separately.",
+    "legacySignIn": "Sign into the correct account to recover these items. They stay quarantined until you confirm.",
+    "legacyRestoreHint": "Confirm only if these items belong to you. They will be recovered into account {account}.",
+    "legacyRestore": "Restore to {account}",
     "nameRequired": "Enter your name.",
     "phoneRequired": "Enter your phone number."
   },
@@ -238,7 +244,9 @@
     "removeNamed": "Remove {name} from favorites",
     "addingToCart": "Adding to cart…",
     "addedToCart": "Added to cart.",
-    "addToCartError": "Could not add this product to the cart."
+    "addToCartError": "Could not add this product to the cart.",
+    "addToCartUncertain": "Could not confirm the cart update. Retry to check the same request safely.",
+    "addToCartExpired": "The saved request expired and may have succeeded. Check your cart before adding again."
   },
   "Nav": {
     "favorites": "Favorites",

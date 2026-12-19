@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Link } from '@/i18n/navigation';
 import { isLocale, routing, type Locale } from '@/i18n/routing';
+import { CartRequestError } from '@/lib/cartApi';
 import { getPublicProductById } from '@/lib/cartProductApi';
 import { usePriceFormatter } from '@/lib/format';
 import { getProductMainImage } from '@/lib/product';
@@ -18,7 +19,7 @@ import {
   FAVORITES_PAGE_SIZE,
   useAccountFavorites,
 } from '@/store/useAccountFavorites';
-import { useAuthStore } from '@/store/useAuthStore';
+import { selectWishlistSession, useAuthStore } from '@/store/useAuthStore';
 import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import {
   canUseGuestFavorites,
@@ -329,10 +330,155 @@ function FavoritesList({ locale }: { locale: Locale }) {
   );
 }
 
+function AccountFavoriteAdd({
+  product,
+  locale,
+}: {
+  product: NonNullable<
+    ReturnType<typeof useAccountFavorites>['products']
+  >[number];
+  locale: Locale;
+}) {
+  const t = useTranslations('Favorites');
+  const productT = useTranslations('Product');
+  const session = useAuthStore(selectWishlistSession);
+  const hydrated = useCartHydrated();
+  const ready = useCartStore(
+    (state) =>
+      state.mode === 'authed' &&
+      state.accountSession === session &&
+      state.isMergeCompleted &&
+      !state.isMergePending,
+  );
+  const pending = useCartStore(
+    (state) => state.favoriteAddPending || state.cartOperationPending,
+  );
+  const uncertain = useCartStore((state) => {
+    const mutation = session && state.pendingMutations[session.user.id];
+    return mutation?.command.kind === 'add' &&
+      mutation.command.productId === product.id &&
+      mutation.command.quantity === 1
+      ? mutation.key
+      : null;
+  });
+  const quantity = useCartStore(
+    (state) =>
+      state.items.find((item) => item.productId === product.id)?.quantity ?? 0,
+  );
+  const [stock, setStock] = useState(product.stock);
+  const [feedback, setFeedback] = useState<
+    | 'addedToCart'
+    | 'addToCartError'
+    | 'addToCartUncertain'
+    | 'addToCartExpired'
+    | null
+  >(null);
+  const [adding, setAdding] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const remaining = stock - quantity;
+  const canRetry = Boolean(
+    session && hydrated && ready && !pending && uncertain,
+  );
+  const canAdd =
+    session && hydrated && ready && !pending && !uncertain && remaining > 0;
+
+  async function add(retry = false) {
+    if (!(retry ? canRetry : canAdd) || !session || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      selectWishlistSession(useAuthStore.getState()) === session;
+    const unsubscribe = useAuthStore.subscribe(() => {
+      if (!isCurrent()) controller.abort();
+    });
+    setAdding(true);
+    setFeedback(null);
+    try {
+      const fresh = retry
+        ? product
+        : await getPublicProductById(product.id, locale, controller.signal);
+      if (!isCurrent()) return;
+      setStock(fresh?.stock ?? 0);
+      const result = fresh
+        ? await useCartStore
+            .getState()
+            .addAccountFavorite(
+              fresh,
+              session,
+              controller.signal,
+              retry ? (uncertain ?? undefined) : undefined,
+            )
+        : { added: false };
+      if (isCurrent()) {
+        if (result.stock !== undefined) setStock(result.stock);
+        setFeedback(result.added ? 'addedToCart' : 'addToCartError');
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        const pendingCommand =
+          useCartStore.getState().pendingMutations[session.user.id]?.command;
+        setFeedback(
+          error instanceof CartRequestError && error.status === 410
+            ? 'addToCartExpired'
+            : pendingCommand?.kind === 'add' &&
+                pendingCommand.productId === product.id
+              ? 'addToCartUncertain'
+              : 'addToCartError',
+        );
+      }
+    } finally {
+      unsubscribe();
+      if (request.current === controller) {
+        request.current = null;
+        if (!controller.signal.aborted) setAdding(false);
+      }
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={primaryClass}
+        disabled={!canAdd || adding}
+        onClick={() => void add()}
+      >
+        {adding
+          ? t('addingToCart')
+          : remaining <= 0
+            ? productT('outOfStock')
+            : productT('addToCart')}
+      </button>
+      {uncertain && (
+        <button
+          type="button"
+          className={secondaryClass}
+          disabled={!canRetry || adding}
+          onClick={() => void add(true)}
+        >
+          {t('retry')}
+        </button>
+      )}
+      {feedback && (
+        <p
+          className="w-full text-sm"
+          role={feedback === 'addedToCart' ? 'status' : 'alert'}
+        >
+          {t(feedback)}
+        </p>
+      )}
+    </>
+  );
+}
+
 function AccountFavorites({
   account,
+  locale,
 }: {
   account: ReturnType<typeof useAccountFavorites>;
+  locale: Locale;
 }) {
   const t = useTranslations('Favorites');
   const formatPrice = usePriceFormatter();
@@ -411,15 +557,18 @@ function AccountFavorites({
                     </p>
                   </div>
                 </Link>
-                <button
-                  type="button"
-                  className={secondaryClass}
-                  aria-label={t('removeNamed', { name: product.name })}
-                  disabled={!canRemove}
-                  onClick={() => account.change(product.id, 'DELETE')}
-                >
-                  {t('remove')}
-                </button>
+                <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    className={secondaryClass}
+                    aria-label={t('removeNamed', { name: product.name })}
+                    disabled={!canRemove}
+                    onClick={() => account.change(product.id, 'DELETE')}
+                  >
+                    {t('remove')}
+                  </button>
+                  <AccountFavoriteAdd product={product} locale={locale} />
+                </div>
               </li>
             ))}
         </ul>
@@ -474,6 +623,7 @@ export default function FavoritesPage() {
         <AccountFavorites
           key={`${account.userId}:${locale}`}
           account={account}
+          locale={locale}
         />
       ) : (
         <p

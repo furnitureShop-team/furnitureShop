@@ -12,6 +12,7 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import axiosApi from '@/axios';
+import axios from 'axios';
 import FavoritesPage from '@/app/[locale]/favorites/page';
 import { FavoriteToggle } from '@/components/FavoriteToggle';
 import { ProductCard } from '@/components/ProductCard';
@@ -137,6 +138,392 @@ function signInForWishlist(user: AuthUser, accessToken: string) {
     }),
   );
 }
+
+function accountCartFixture() {
+  signInForWishlist(account, 'account-a');
+  const session = useAuthStore.getState().wishlistSession!;
+  let serverItems: { productId: string; quantity: number; product: Product }[] =
+    [];
+  const add = vi.fn(async () =>
+    Response.json({
+      productId: chair.id,
+      quantity: 1,
+      addedQuantity: 1,
+      product: chair,
+    }),
+  );
+  const read = vi.fn(async () => Response.json({ items: serverItems }));
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    expect(new Headers(init.headers).get('authorization')).toBe(
+      'Bearer account-a',
+    );
+    expect(init.credentials).toBe('omit');
+    if (path === '/api/cart/v2/key')
+      return Response.json({
+        key: 'v2:' + Date.now() + ':' + crypto.randomUUID(),
+      });
+    if (path === '/api/cart/v2') return read();
+    if (path === '/api/cart/v2/merge') {
+      const response = await read();
+      if (response.ok) serverItems = (await response.clone().json()).items;
+      return response;
+    }
+    if (path === '/api/cart/v2/items') {
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({
+        productId: chair.id,
+        quantity: 1,
+      });
+      const response = await add();
+      if (response.ok) {
+        const item = await response.clone().json();
+        serverItems = [item];
+      }
+      return response;
+    }
+    return wishlistPage([chair], path);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { session, add, read, fetch };
+}
+
+it('retains a failed guest merge for its original account across session replacement', async () => {
+  const { session, fetch, read } = accountCartFixture();
+  const guestItems = [{ productId: chair.id, quantity: 1 }];
+  localStorage.setItem(
+    'furniture_guest_cart_v4',
+    JSON.stringify({ state: { items: guestItems }, version: 4 }),
+  );
+  useCartStore.setState({ items: guestItems });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  read.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+  await useCartStore.getState().setMode('authed', session);
+  expect(useCartStore.getState().pendingGuestItems).toEqual(guestItems);
+
+  // A different tab can overwrite the root cart snapshot. The account-owned
+  // merge record must survive the overwrite and a new store hydration.
+  await useCartStore.getState().setMode('guest');
+  useCartStore.setState(useCartStore.getInitialState(), true);
+  localStorage.setItem(
+    'furniture_guest_cart_v4',
+    JSON.stringify({ state: { items: [] }, version: 4 }),
+  );
+  await useCartStore.persist.rehydrate();
+
+  const other = { ...account, id: 'other' };
+  const requests: string[] = [];
+  let merged = false;
+  fetch.mockImplementation(async (path, init) => {
+    const bearer = new Headers(init.headers).get('authorization');
+    requests.push(`${bearer} ${path}`);
+    if (path.endsWith('/merge')) merged = true;
+    return Response.json({
+      items:
+        merged && bearer === 'Bearer account-a-new'
+          ? [{ ...guestItems[0], product: chair }]
+          : [],
+    });
+  });
+  signInForWishlist(other, 'account-b');
+  await useCartStore
+    .getState()
+    .setMode('authed', useAuthStore.getState().wishlistSession!);
+  expect(useCartStore.getState().items).toEqual([]);
+  signInForWishlist(account, 'account-a-new');
+  await useCartStore
+    .getState()
+    .setMode('authed', useAuthStore.getState().wishlistSession!);
+  expect(requests).toEqual([
+    'Bearer account-b /api/cart/v2',
+    'Bearer account-a-new /api/cart/v2/merge',
+    'Bearer account-a-new /api/cart/v2',
+  ]);
+  expect(useCartStore.getState().items).toEqual(guestItems);
+});
+
+it('does not apply a late ordinary cart addition to the replacement account', async () => {
+  const { session, fetch, add } = accountCartFixture();
+  await useCartStore.getState().setMode('authed', session);
+  const response = Promise.withResolvers<Response>();
+  add.mockReturnValueOnce(response.promise);
+  const adding = useCartStore.getState().addToCart(chair);
+  const settled = adding.catch(() => undefined);
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+  fetch.mockImplementation(async () => Response.json({ items: [] }));
+  signInForWishlist({ ...account, id: 'other' }, 'account-b');
+  await useCartStore
+    .getState()
+    .setMode('authed', useAuthStore.getState().wishlistSession!);
+  response.resolve(
+    Response.json({
+      productId: chair.id,
+      quantity: 1,
+      addedQuantity: 1,
+      product: chair,
+    }),
+  );
+  await settled;
+  expect(useCartStore.getState().items).toEqual([]);
+});
+
+it('adds to the initialized account cart once and keeps the favorite', async () => {
+  const { session, add } = accountCartFixture();
+  await useCartStore.getState().setMode('authed', session);
+  // A shared refresh can replace the global token while the captured login remains valid.
+  useAuthStore.getState().updateToken('unrelated-refresh-token');
+  let resolve!: (response: Response) => void;
+  add.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  );
+  render(localized(<FavoritesPage />));
+  const button = await addButton();
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+  fireEvent.click(button);
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+  expect(button.disabled).toBe(true);
+  await act(async () =>
+    resolve(
+      Response.json({
+        productId: chair.id,
+        quantity: 1,
+        addedQuantity: 1,
+        product: chair,
+      }),
+    ),
+  );
+  await screen.findByText(en.Favorites.addedToCart);
+  expect(useCartStore.getState().items).toEqual([
+    { productId: chair.id, quantity: 1 },
+  ]);
+  expect(screen.getByRole('heading', { name: chair.name })).toBeTruthy();
+  expect(
+    screen.getByRole('button', {
+      name: en.Favorites.removeNamed.replace('{name}', chair.name),
+    }),
+  ).toBeTruthy();
+});
+
+it('waits for account cart initialization and rejects fresh out-of-stock items', async () => {
+  const { session, add, read } = accountCartFixture();
+  localStorage.setItem(
+    'furniture_guest_cart_v4',
+    JSON.stringify({
+      state: { items: [{ productId: chair.id, quantity: 1 }] },
+      version: 4,
+    }),
+  );
+  useCartStore.setState({ items: [{ productId: chair.id, quantity: 1 }] });
+  let resolve!: (response: Response) => void;
+  read.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  );
+  const initializing = useCartStore.getState().setMode('authed', session);
+  render(localized(<FavoritesPage />));
+  const button = await addButton();
+  expect(button.disabled).toBe(true);
+  await act(async () => {
+    resolve(
+      Response.json({
+        items: [{ productId: chair.id, quantity: 1, product: chair }],
+      }),
+    );
+    await initializing;
+  });
+  expect(button.disabled).toBe(false);
+  lookup.mockResolvedValueOnce({ ...chair, stock: 0 });
+  fireEvent.click(button);
+  await screen.findByRole('button', { name: en.Product.outOfStock });
+  expect(add).not.toHaveBeenCalled();
+  expect(screen.getByRole('heading', { name: chair.name })).toBeTruthy();
+});
+
+it('checks current server quantity after stock validation and blocks a full cart', async () => {
+  const { session, add, read } = accountCartFixture();
+  await useCartStore.getState().setMode('authed', session);
+  read.mockResolvedValueOnce(
+    Response.json({
+      items: [{ productId: chair.id, quantity: 2, product: chair }],
+    }),
+  );
+  render(localized(<FavoritesPage />));
+  fireEvent.click(await addButton());
+  await screen.findByRole('button', { name: en.Product.outOfStock });
+  expect(add).not.toHaveBeenCalled();
+  expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+  expect(screen.getByRole('heading', { name: chair.name })).toBeTruthy();
+});
+
+it('does not submit an account add before cart hydration', async () => {
+  const { session, add } = accountCartFixture();
+  await useCartStore.getState().setMode('authed', session);
+  vi.spyOn(useCartStore.persist, 'hasHydrated').mockReturnValue(false);
+  render(localized(<FavoritesPage />));
+  const button = await addButton();
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(add).not.toHaveBeenCalled();
+});
+
+it('ignores a completed account add after logout without changing the guest cart', async () => {
+  const { session, add } = accountCartFixture();
+  await useCartStore.getState().setMode('authed', session);
+  let resolve!: (response: Response) => void;
+  add.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  );
+  render(localized(<FavoritesPage />));
+  fireEvent.click(await addButton());
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+  vi.spyOn(axiosApi, 'post').mockResolvedValueOnce({ data: { success: true } });
+  await act(async () => useAuthStore.getState().logout());
+  await act(async () =>
+    resolve(
+      Response.json({
+        productId: chair.id,
+        quantity: 1,
+        addedQuantity: 1,
+        product: chair,
+      }),
+    ),
+  );
+  expect(useCartStore.getState().mode).toBe('guest');
+  expect(useCartStore.getState().items).toEqual([]);
+  expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+});
+
+it('preserves a receipt when the versioned API is unavailable without falling back to the legacy endpoint', async () => {
+  const { session, add, fetch } = accountCartFixture();
+  await useCartStore.getState().setMode('authed', session);
+  add.mockImplementation(async () =>
+    Response.json({ message: 'Cannot POST /cart/v2/items' }, { status: 404 }),
+  );
+  render(localized(<FavoritesPage />));
+  fireEvent.click(await addButton());
+  await screen.findByText(en.Favorites.addToCartUncertain);
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls.some(([path]) => path === '/api/cart/items')).toBe(
+    false,
+  );
+  expect(
+    useCartStore.getState().pendingMutations[session.user.id],
+  ).toBeDefined();
+});
+
+it.each([401, 500])(
+  'reports account cart API failure %i after a bounded session-bound retry',
+  async (status) => {
+    const { session, add, fetch } = accountCartFixture();
+    await useCartStore.getState().setMode('authed', session);
+    if (status === 401)
+      vi.spyOn(axios, 'post').mockResolvedValueOnce({
+        data: { user: account, accessToken: 'account-a' },
+      });
+    add.mockImplementation(async () => Response.json({}, { status }));
+    render(localized(<FavoritesPage />));
+    fireEvent.click(await addButton());
+    await screen.findByText(en.Favorites.addToCartUncertain);
+    expect(add).toHaveBeenCalledTimes(2);
+    const keys = fetch.mock.calls
+      .filter(([path]) => path === '/api/cart/v2/items')
+      .map(([, init]) => new Headers(init.headers).get('idempotency-key'));
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(useCartStore.getState().items).toEqual([]);
+    expect(screen.getByRole('heading', { name: chair.name })).toBeTruthy();
+    if (status === 500) {
+      add.mockResolvedValueOnce(
+        Response.json({
+          productId: chair.id,
+          quantity: 1,
+          addedQuantity: 1,
+          product: chair,
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: en.Favorites.retry }));
+      await screen.findByText(en.Favorites.addedToCart);
+      const retryKeys = fetch.mock.calls
+        .filter(([path]) => path === '/api/cart/v2/items')
+        .map(([, init]) => new Headers(init.headers).get('idempotency-key'));
+      expect(retryKeys).toEqual([keys[0], keys[0], keys[0]]);
+      expect(useCartStore.getState().items).toEqual([
+        { productId: chair.id, quantity: 1 },
+      ]);
+    }
+  },
+);
+
+it.each([true, false])(
+  'ignores a late account mutation after switching sessions (success=%s)',
+  async (success) => {
+    const { session, add, fetch } = accountCartFixture();
+    await useCartStore.getState().setMode('authed', session);
+    let resolve!: (response: Response) => void;
+    add.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    render(localized(<FavoritesPage />));
+    fireEvent.click(await addButton());
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    const other = { ...account, id: 'other' };
+    fetch.mockImplementation(async (path, init) => {
+      expect(new Headers(init.headers).get('authorization')).toBe(
+        'Bearer account-b',
+      );
+      if (path === '/api/cart/v2/key')
+        return Response.json({
+          key: 'v2:' + Date.now() + ':' + crypto.randomUUID(),
+        });
+      if (path === '/api/cart/v2')
+        return Response.json({
+          items: [
+            {
+              productId: 'other',
+              quantity: 3,
+              product: { ...chair, id: 'other' },
+            },
+          ],
+        });
+      return wishlistPage([], path);
+    });
+    signInForWishlist(other, 'account-b');
+    await act(async () =>
+      useCartStore
+        .getState()
+        .setMode('authed', useAuthStore.getState().wishlistSession!),
+    );
+    await act(async () =>
+      resolve(
+        success
+          ? Response.json({
+              productId: chair.id,
+              quantity: 1,
+              addedQuantity: 1,
+              product: chair,
+            })
+          : Response.json({}, { status: 401 }),
+      ),
+    );
+    expect(useCartStore.getState().items).toEqual([
+      { productId: 'other', quantity: 3 },
+    ]);
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+    expect(screen.queryByText(en.Favorites.addToCartError)).toBeNull();
+  },
+);
 
 function mockFavoritesLocks() {
   const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
@@ -464,6 +851,7 @@ it('holds an interrupted guest merge for its original account across logout', as
     });
     expect(merges[0].signal?.aborted).toBe(true);
     expect(useFavoritesStore.getState().productIds).toEqual([item.id]);
+    await waitFor(() => expect(finishLogout).toBeDefined());
     await act(async () => {
       finishLogout?.();
       await logout;
@@ -679,6 +1067,13 @@ it('blocks cart writes before cart hydration and while authenticated cart state 
 });
 
 it('checks fresh stock and submits one add while leaving the favorite saved', async () => {
+  localStorage.setItem(
+    'furniture_guest_cart_v4',
+    JSON.stringify({
+      state: { items: [{ productId: chair.id, quantity: 1 }] },
+      version: 4,
+    }),
+  );
   useCartStore.setState({ items: [{ productId: chair.id, quantity: 1 }] });
   let finish!: (value: Product) => void;
   lookup.mockResolvedValueOnce(chair).mockImplementationOnce(
@@ -706,6 +1101,13 @@ it('uses cart quantity at the end of stock validation and does not add after ava
   lookup
     .mockResolvedValueOnce(chair)
     .mockResolvedValueOnce({ ...chair, stock: 1 });
+  localStorage.setItem(
+    'furniture_guest_cart_v4',
+    JSON.stringify({
+      state: { items: [{ productId: chair.id, quantity: 1 }] },
+      version: 4,
+    }),
+  );
   useCartStore.setState({ items: [{ productId: chair.id, quantity: 1 }] });
   openFavorites(chair.id);
   fireEvent.click(await addButton());
