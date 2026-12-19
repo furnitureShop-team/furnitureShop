@@ -326,5 +326,5 @@ test(
       imageTag,
     );
     assert.equal((await fetch(original)).status, 200);
-  }
+  },
 );

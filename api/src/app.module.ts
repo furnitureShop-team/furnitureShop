@@ -19,7 +19,6 @@ import { ContactsModule } from './contacts/contacts.module.js';
 import { AboutModule } from './about/about.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 
-
 @Module({
   imports: [
     ConfigModule.forRoot({
