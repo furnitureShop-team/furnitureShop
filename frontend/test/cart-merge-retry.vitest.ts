@@ -1,11 +1,4 @@
-import {
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type Mocked,
-} from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mocked } from 'vitest';
 import {
   CartRequestError,
   sessionCartApi,
