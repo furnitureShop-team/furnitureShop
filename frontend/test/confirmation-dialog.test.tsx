@@ -67,9 +67,56 @@ function deferred() {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('confirmation dialog', () => {
+  it('keeps the scroll lock and prevents actions during animated cancellation', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const { action } = setup();
+    const trigger = screen.getByRole('button', { name: 'Delete contact' });
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(dialog.getAttribute('data-closing')).toBe('true');
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: en.ConfirmationDialog.confirm,
+      }),
+    );
+    expect(action).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('disables animation for reduced motion and clears the close timer on unmount', () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    const media = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal('matchMedia', media);
+    const { unmount } = setup();
+    const trigger = screen.getByRole('button', { name: 'Delete contact' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(timers.mock.calls.some((call) => call[1] === 150)).toBe(false);
+    media.mockReturnValue({ matches: false });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    const closeIndex = timers.mock.calls.findIndex((call) => call[1] === 150);
+    expect(closeIndex).toBeGreaterThanOrEqual(0);
+    const closeHandle = timers.mock.results[closeIndex].value;
+    unmount();
+    expect(clear).toHaveBeenCalledWith(closeHandle);
+    expect(document.body.style.overflow).toBe('');
+  });
   it.each(['en', 'ru', 'ky'] as const)(
     'supports %s and cancels without executing the action',
     async (locale) => {
@@ -201,6 +248,10 @@ describe('confirmation dialog', () => {
     await user.click(screen.getByRole('button', { name: labels.confirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('heading'));
+    const heading = screen.getByRole('heading');
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    screen.getByRole('button', { name: 'Another action' }).focus();
+    expect(heading.hasAttribute('tabindex')).toBe(false);
   });
 
   it.each(['resolve', 'reject'])(

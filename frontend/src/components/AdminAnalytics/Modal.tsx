@@ -10,6 +10,10 @@ interface ModalProps {
   closeLabel: string;
   size?: 'md' | 'lg';
   busy?: boolean;
+  descriptionId?: string;
+  animated?: boolean;
+  closing?: boolean;
+  onExitComplete?: () => void;
 }
 
 /**
@@ -24,6 +28,10 @@ export function Modal({
   closeLabel,
   size = 'md',
   busy = false,
+  descriptionId,
+  animated = false,
+  closing = false,
+  onExitComplete,
 }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -66,7 +74,7 @@ export function Modal({
     (firstField ?? panel).focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
@@ -114,15 +122,39 @@ export function Modal({
         if (!fallback) return;
         const previousTabIndex = fallback.getAttribute('tabindex');
         fallback.setAttribute('tabindex', '-1');
+        // Removing tabindex immediately can drop focus in a real browser.
+        fallback.addEventListener(
+          'blur',
+          () => {
+            if (previousTabIndex === null) fallback.removeAttribute('tabindex');
+            else fallback.setAttribute('tabindex', previousTabIndex);
+          },
+          { once: true },
+        );
         fallback.focus();
-        if (previousTabIndex === null) fallback.removeAttribute('tabindex');
-        else fallback.setAttribute('tabindex', previousTabIndex);
       }
     };
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div
+      data-closing={closing || undefined}
+      className={[
+        'fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4',
+        animated
+          ? 'opacity-100 transition-opacity duration-[50ms] ease-out starting:opacity-0 data-[closing=true]:opacity-0 data-[closing=true]:duration-[80ms] data-[closing=true]:ease-in motion-reduce:transition-none'
+          : '',
+      ].join(' ')}
+      onTransitionEnd={(event) => {
+        if (
+          closing &&
+          event.target === event.currentTarget &&
+          event.propertyName === 'opacity' &&
+          !event.pseudoElement
+        )
+          onExitComplete?.();
+      }}
+    >
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-black/60"
@@ -134,8 +166,10 @@ export function Modal({
         aria-modal="true"
         aria-busy={busy}
         aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        data-closing={closing || undefined}
         tabIndex={-1}
-        className={`relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-gray-200 bg-white shadow-2xl outline-none sm:max-h-[88vh] sm:rounded-2xl ${
+        className={`relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-gray-200 bg-white shadow-2xl outline-none sm:max-h-[88vh] sm:rounded-2xl ${animated ? 'translate-y-0 transition-[translate] duration-[50ms] ease-out starting:translate-y-4 data-[closing=true]:translate-y-3 data-[closing=true]:duration-[80ms] data-[closing=true]:ease-in motion-reduce:transition-none' : ''} ${
           size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg'
         }`}
       >

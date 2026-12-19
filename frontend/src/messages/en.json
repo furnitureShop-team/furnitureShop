@@ -1,5 +1,6 @@
 {
   "ConfirmationDialog": {
+    "refreshError": "The action succeeded, but the list could not be refreshed. Reload the page.",
     "title": "Confirm action",
     "cancel": "Cancel",
     "confirm": "Confirm",
