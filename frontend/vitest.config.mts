@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: [
+      'test/confirmation-dialog.test.tsx',
       'test/admin-banners.test.tsx',
       'test/admin-header-locale.test.tsx',
       'test/admin-orders-status.test.tsx',

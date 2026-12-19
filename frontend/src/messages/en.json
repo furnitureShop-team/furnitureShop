@@ -1,4 +1,12 @@
 {
+  "ConfirmationDialog": {
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "pending": "Processing…",
+    "success": "Action completed.",
+    "error": "Unable to complete the action. Please try again."
+  },
   "StorefrontSearch": {
     "title": "Search furniture",
     "resultsTitle": "Search results",
