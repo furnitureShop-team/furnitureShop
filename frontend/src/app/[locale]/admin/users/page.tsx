@@ -4,13 +4,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import axios from 'axios';
 import { CustomSelect } from '@/components/CustomSelect';
+import {
+  Modal,
+  secondaryButtonClass,
+  dangerButtonClass,
+} from '@/components/AdminAnalytics/Modal';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SearchHighlight } from '@/components/SearchHighlight';
 import {
   type AdminUser,
   type AdminUserRole,
-  type AssignableUserRole,
   type RoleAssignmentAuditEntry,
+  type ManagedStaffUser,
+  type StaffUserRole,
   createAdminUser,
   getAdminUsers,
   getRoleAssignmentAudit,
@@ -19,20 +25,20 @@ import {
 import { formatDate } from '@/lib/format';
 
 const FIXED_ROLES: AdminUserRole[] = ['ADMIN', 'MANAGER', 'WAREHOUSE', 'USER'];
-const ASSIGNABLE_ROLES: AssignableUserRole[] = ['USER', 'MANAGER', 'WAREHOUSE'];
+const STAFF_ROLES: StaffUserRole[] = ['MANAGER', 'WAREHOUSE'];
 const PAGE_SIZE = 25;
 type AdminUsersTab = 'assignments' | 'roles' | 'history';
 
 interface PendingRoleChange {
-  user: AdminUser;
-  newRole: AssignableUserRole;
+  user: ManagedStaffUser;
+  newRole: StaffUserRole;
 }
 
 export default function AdminUsersPage() {
   const t = useTranslations('AdminUsers');
   const locale = useLocale();
   const [activeTab, setActiveTab] = useState<AdminUsersTab>('assignments');
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [users, setUsers] = useState<ManagedStaffUser[]>([]);
   const [userPage, setUserPage] = useState(1);
   const [userTotalPages, setUserTotalPages] = useState(0);
   const [userTotal, setUserTotal] = useState(0);
@@ -52,6 +58,9 @@ export default function AdminUsersPage() {
   const [pendingChange, setPendingChange] = useState<PendingRoleChange | null>(
     null,
   );
+  const [pendingRevoke, setPendingRevoke] = useState<ManagedStaffUser | null>(
+    null,
+  );
   const [error, setError] = useState('');
   const [usersLoadError, setUsersLoadError] = useState('');
   const [auditError, setAuditError] = useState('');
@@ -61,7 +70,7 @@ export default function AdminUsersPage() {
     username: '',
     displayName: '',
     password: '',
-    role: 'USER' as AssignableUserRole,
+    role: 'MANAGER' as StaffUserRole,
   });
   const usersQueryKey = `${debouncedSearch}:${userPage}`;
   const auditQueryKey = String(auditPage);
@@ -94,8 +103,10 @@ export default function AdminUsersPage() {
         setLoadedUsersQueryKey(usersQueryKey);
         setUsersRefreshWarning('');
         setUsersLoadError('');
-        if (result.totalPages > 0 && userPage > result.totalPages) {
-          setUserPage(result.totalPages);
+        const lastPage = Math.max(1, result.totalPages);
+
+        if (userPage > lastPage) {
+          setUserPage(lastPage);
         }
       })
       .catch((requestError: unknown) => {
@@ -160,32 +171,121 @@ export default function AdminUsersPage() {
 
   const handleRoleChange = async () => {
     if (!pendingChange || isSaving) return;
+
     const { user, newRole } = pendingChange;
+
     try {
       setIsSaving(true);
       setError('');
       setSuccess('');
+
       const updatedUser = await updateAdminUserRole(user.id, newRole);
+
       setUsers((current) =>
         current.map((item) =>
-          item.id === updatedUser.id ? updatedUser : item,
+          item.id === updatedUser.id
+            ? { ...item, ...updatedUser, role: newRole }
+            : item,
         ),
       );
+
       setSuccess(
         t('roleUpdated', {
           email: updatedUser.email,
           role: t(`roles.${updatedUser.role}`),
         }),
       );
+
       setPendingChange(null);
+
       await refreshAudit();
     } catch (requestError: unknown) {
       console.error('Failed to update user role:', requestError);
+
       setPendingChange(null);
       setError(t('roleUpdateError'));
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const getRevokeErrorMessage = (requestError: unknown): string => {
+    if (!axios.isAxiosError(requestError)) {
+      return t('revokeError');
+    }
+
+    const status = requestError.response?.status;
+
+    switch (status) {
+      case 403:
+        return t('revokeForbidden');
+
+      case 404:
+        return t('revokeNotFound');
+
+      case 400:
+      case 409:
+        return t('revokeConflict');
+
+      default:
+        return t('revokeError');
+    }
+  };
+
+  const handleRevokeStaffAccess = async () => {
+    if (!pendingRevoke || !pendingRevoke.canRevokeStaffAccess || isSaving) {
+      return;
+    }
+
+    const target = pendingRevoke;
+
+    try {
+      setIsSaving(true);
+      setError('');
+      setSuccess('');
+
+      await updateAdminUserRole(target.id, 'USER');
+    } catch (requestError: unknown) {
+      console.error('Failed to revoke staff access:', requestError);
+
+      if (
+        axios.isAxiosError(requestError) &&
+        requestError.response?.status === 403
+      ) {
+        setUsers((current) =>
+          current.map((item) =>
+            item.id === target.id
+              ? { ...item, canRevokeStaffAccess: false }
+              : item,
+          ),
+        );
+      }
+
+      setError(getRevokeErrorMessage(requestError));
+      setPendingRevoke(null);
+
+      return;
+    } finally {
+      setIsSaving(false);
+    }
+
+    setUsers((current) => current.filter((item) => item.id !== target.id));
+
+    setUserTotal((current) => Math.max(0, current - 1));
+
+    setPendingRevoke(null);
+
+    setSuccess(
+      t('revokeSuccess', {
+        email: target.email,
+      }),
+    );
+
+    setLoadedUsersQueryKey('');
+    setUsersRefreshWarning('');
+    setUsersReloadKey((current) => current + 1);
+
+    void refreshAudit();
   };
 
   const getCreateErrorMessage = (requestError: unknown) => {
@@ -230,7 +330,7 @@ export default function AdminUsersPage() {
       username: '',
       displayName: '',
       password: '',
-      role: 'USER',
+      role: 'MANAGER',
     });
     setShowCreateForm(false);
     setUserPage(1);
@@ -502,16 +602,19 @@ export default function AdminUsersPage() {
                   <CustomSelect
                     value={createForm.role}
                     ariaLabel={t('role')}
-                    options={ASSIGNABLE_ROLES.map((role) => ({
+                    options={STAFF_ROLES.map((role) => ({
                       value: role,
                       label: t(`roles.${role}`),
                     }))}
-                    onChange={(role) =>
-                      setCreateForm({
-                        ...createForm,
-                        role: role as AssignableUserRole,
-                      })
-                    }
+                    onChange={(role) => {
+                      if (role === 'MANAGER' || role === 'WAREHOUSE') {
+                        setCreateForm((current) => ({
+                          ...current,
+                          role,
+                        }));
+                      }
+                    }}
+                    disabled={isSaving}
                     className="mt-1.5"
                     buttonClassName="font-normal"
                   />
@@ -553,11 +656,14 @@ export default function AdminUsersPage() {
                       <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
                         {t('role')}
                       </th>
+
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {t('actions')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {users.map((user) => {
-                      const isAdmin = user.role === 'ADMIN';
                       return (
                         <tr
                           key={user.id}
@@ -590,41 +696,53 @@ export default function AdminUsersPage() {
                             {formatDate(user.createdAt, locale)}
                           </td>
                           <td className="px-4 py-4">
-                            {isAdmin ? (
-                              <span className="inline-flex rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
-                                {t('roles.ADMIN')}
-                              </span>
-                            ) : (
-                              <label>
-                                <span className="sr-only">
-                                  {t('roleForUser', {
-                                    name: user.displayName || user.username,
-                                  })}
-                                </span>
-                                <CustomSelect
-                                  value={user.role}
-                                  ariaLabel={t('roleForUser', {
-                                    name: user.displayName || user.username,
-                                  })}
-                                  options={ASSIGNABLE_ROLES.map((role) => ({
-                                    value: role,
-                                    label: t(`roles.${role}`),
-                                  }))}
-                                  disabled={isSaving}
-                                  onChange={(newRole) => {
-                                    if (newRole !== user.role) {
-                                      setError('');
-                                      setSuccess('');
-                                      setPendingChange({
-                                        user,
-                                        newRole: newRole as AssignableUserRole,
-                                      });
-                                    }
-                                  }}
-                                  className="min-w-36"
-                                  buttonClassName="px-3 py-2"
-                                />
-                              </label>
+                            <CustomSelect
+                              value={user.role}
+                              ariaLabel={t('roleForUser', {
+                                name: user.displayName || user.username,
+                              })}
+                              options={STAFF_ROLES.map((role) => ({
+                                value: role,
+                                label: t(`roles.${role}`),
+                              }))}
+                              disabled={isSaving}
+                              onChange={(newRole) => {
+                                if (
+                                  (newRole === 'MANAGER' ||
+                                    newRole === 'WAREHOUSE') &&
+                                  newRole !== user.role
+                                ) {
+                                  setError('');
+                                  setSuccess('');
+
+                                  setPendingChange({
+                                    user,
+                                    newRole,
+                                  });
+                                }
+                              }}
+                              className="min-w-36"
+                              buttonClassName="px-3 py-2"
+                            />
+                          </td>
+
+                          <td className="px-4 py-4">
+                            {user.canRevokeStaffAccess && (
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                aria-label={t('revokeForUser', {
+                                  name: user.displayName || user.username,
+                                })}
+                                onClick={() => {
+                                  setError('');
+                                  setSuccess('');
+                                  setPendingRevoke(user);
+                                }}
+                                className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                              >
+                                {t('revokeStaffAccess')}
+                              </button>
                             )}
                           </td>
                         </tr>
@@ -809,6 +927,51 @@ export default function AdminUsersPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {pendingRevoke && (
+        <Modal
+          title={t('revokeTitle')}
+          closeLabel={t('closeDialog')}
+          onClose={() => {
+            if (!isSaving) {
+              setPendingRevoke(null);
+            }
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => setPendingRevoke(null)}
+                className={secondaryButtonClass}
+              >
+                {t('cancel')}
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => void handleRevokeStaffAccess()}
+                className={dangerButtonClass}
+              >
+                {isSaving ? t('saving') : t('revokeStaffAccess')}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm leading-6 text-gray-700">
+            {t('revokeDescription', {
+              name: pendingRevoke.displayName || pendingRevoke.username,
+              email: pendingRevoke.email,
+              role: t(`roles.${pendingRevoke.role}`),
+            })}
+          </p>
+
+          <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            {t('revokeWarning')}
+          </p>
+        </Modal>
       )}
     </div>
   );
