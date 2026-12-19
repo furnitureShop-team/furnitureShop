@@ -447,7 +447,6 @@ enum SocialPlatform {
   TELEGRAM
 }
 
-
 model AboutPage {
   id          String   @id @default("main")
   title       Json
@@ -470,7 +469,7 @@ model AboutHighlight {
   page AboutPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
   @@index([pageId, sortOrder])
-
+}
 enum FinanceEntryType {
   INCOME
   EXPENSE
