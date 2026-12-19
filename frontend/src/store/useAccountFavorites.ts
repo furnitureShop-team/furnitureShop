@@ -4,7 +4,11 @@ import { create } from 'zustand';
 import { isLocale, routing, type Locale } from '@/i18n/routing';
 import { retryAfterMilliseconds } from '@/lib/retryAfter';
 import type { Product, ProductPage } from '@/types/product';
-import { useAuthStore, type WishlistSession } from './useAuthStore';
+import {
+  selectWishlistSession as selectSession,
+  useAuthStore,
+  type WishlistSession,
+} from './useAuthStore';
 import {
   confirmGuestFavorites,
   mergeGuestFavorites,
@@ -50,13 +54,6 @@ const initial: AccountFavorites = {
 
 const useAccountFavoritesStore = create<AccountFavorites>(() => initial);
 const update = useAccountFavoritesStore.setState;
-
-function selectSession(state: ReturnType<typeof useAuthStore.getState>) {
-  const session = state.wishlistSession;
-  return state.isInitialized && session && state.user === session.user
-    ? session
-    : null;
-}
 
 class WishlistHttpError extends Error {
   readonly retryAfter: number | null;

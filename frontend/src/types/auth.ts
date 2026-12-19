@@ -39,6 +39,7 @@ export interface LoginResponse {
 export interface RefreshResponse {
   accessToken: string;
   tokenType: 'Bearer';
+  user: AuthUser;
 }
 
 export interface GoogleLoginCredentials {

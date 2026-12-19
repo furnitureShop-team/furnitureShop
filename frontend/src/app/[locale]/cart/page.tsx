@@ -3,8 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { CartItem, useCartHydrated, useCartStore } from '@/store/useCartStore';
-import { useAuthStore } from '@/store/useAuthStore';
+import {
+  CartItem,
+  retryCartHydration,
+  useCartHydrated,
+  useCartStore,
+} from '@/store/useCartStore';
+import { selectWishlistSession, useAuthStore } from '@/store/useAuthStore';
 import { CartItemRow } from '@/components/CartItemRow';
 import { getMyOrders } from '@/services/orders.service';
 import { usePriceFormatter } from '@/lib/format';
@@ -20,6 +25,7 @@ export default function CartPage() {
   const locale = useLocale();
   const formatPrice = usePriceFormatter();
   const user = useAuthStore((state) => state.user);
+  const session = useAuthStore(selectWishlistSession);
 
   const entries = useCartStore((state) => state.items);
   const products = useCartStore((state) => state.products);
@@ -29,12 +35,24 @@ export default function CartPage() {
   const isMergePending = useCartStore((state) => state.isMergePending);
   const mergeError = useCartStore((state) => state.mergeError);
   const retryMerge = useCartStore((state) => state.retryMerge);
+  const expiredMergeKey = useCartStore((state) => state.expiredMergeKey);
+  const retryExpiredMerge = useCartStore((state) => state.retryExpiredMerge);
   const refreshCart = useCartStore((state) => state.refreshCart);
   const clearCart = useCartStore((state) => state.clearCart);
   const getTotalPrice = useCartStore((state) => state.getTotalPrice);
   const getTotalCount = useCartStore((state) => state.getTotalCount);
 
   const hydrated = useCartHydrated();
+  const hydrationError = useCartStore((state) => state.hydrationError);
+  const legacyRecoveryPending = useCartStore(
+    (state) => state.legacyRecoveryPending,
+  );
+  const restoreLegacyCart = useCartStore((state) => state.restoreLegacyCart);
+  const cartOperationPending = useCartStore(
+    (state) => state.cartOperationPending,
+  );
+  const authInitialized = useAuthStore((state) => state.isInitialized);
+  const authLoading = useAuthStore((state) => state.isLoading);
 
   const [activeSection, setActiveSection] = useState<'cart' | 'orders'>('cart');
   const [myOrders, setMyOrders] = useState<CustomerOrder[]>([]);
@@ -46,10 +64,10 @@ export default function CartPage() {
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2';
 
   useEffect(() => {
-    if (hydrated) {
+    if (hydrated && authInitialized && !authLoading) {
       void refreshCart();
     }
-  }, [hydrated, refreshCart]);
+  }, [hydrated, authInitialized, authLoading, refreshCart]);
 
   useEffect(() => {
     if (!user || activeSection !== 'orders') return;
@@ -77,6 +95,21 @@ export default function CartPage() {
     };
   }, [user, activeSection]);
 
+  if (!hydrated && hydrationError) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
+        <p role="alert">{t('loadError')}</p>
+        <button
+          type="button"
+          onClick={() => void retryCartHydration()}
+          className={`rounded-xl bg-brand px-6 py-3 hover:bg-brand-hover ${focusClass}`}
+        >
+          {t('retry')}
+        </button>
+      </div>
+    );
+  }
+
   if (!hydrated) {
     return (
       <div
@@ -94,15 +127,17 @@ export default function CartPage() {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
         <p role="alert" className="max-w-md text-red-600">
-          {t('mergeError')}
+          {t(expiredMergeKey ? 'expiredMerge' : 'mergeError')}
         </p>
         <button
           type="button"
-          onClick={() => void retryMerge()}
+          onClick={() =>
+            void (expiredMergeKey ? retryExpiredMerge() : retryMerge())
+          }
           disabled={isMergePending}
           className={`bg-brand hover:bg-brand-hover px-6 py-3 rounded-xl disabled:opacity-50 ${focusClass}`}
         >
-          {t('retry')}
+          {t(expiredMergeKey ? 'applySavedAgain' : 'retry')}
         </button>
       </div>
     );
@@ -122,7 +157,7 @@ export default function CartPage() {
     );
   }
 
-  if (entries.length > 0 && status === 'error') {
+  if (status === 'error') {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p role="alert">{t('loadError')}</p>
@@ -320,10 +355,36 @@ export default function CartPage() {
     );
   }
 
+  const legacyRecovery = legacyRecoveryPending && (
+    <section className="mb-6 w-full rounded-xl border border-gray-200 bg-white p-4 text-center">
+      <p className="font-semibold text-charcoal">{t('legacySavedCart')}</p>
+      <p className="mt-2 text-sm text-gray-600">
+        {session
+          ? t('legacyRestoreHint', { account: session.user.username })
+          : t('legacySignIn')}
+      </p>
+      {session &&
+        authInitialized &&
+        !authLoading &&
+        mode === 'authed' &&
+        isMergeCompleted && (
+          <button
+            type="button"
+            className={`mt-3 rounded-xl bg-brand px-4 py-2 disabled:opacity-50 ${focusClass}`}
+            disabled={isMergePending || cartOperationPending}
+            onClick={() => void restoreLegacyCart(session)}
+          >
+            {t('legacyRestore', { account: session.user.username })}
+          </button>
+        )}
+    </section>
+  );
+
   if (items.length === 0) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
         {user && <div className="mb-8 w-full max-w-3xl">{sectionTabs}</div>}
+        {legacyRecovery}
 
         <div
           aria-hidden="true"
@@ -351,6 +412,7 @@ export default function CartPage() {
     <div className="min-h-screen bg-bone py-8 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {sectionTabs}
+        {legacyRecovery}
 
         <div className="mb-6 flex items-center justify-between gap-4 sm:mb-8">
           <h1 className="text-2xl font-bold text-charcoal sm:text-3xl">

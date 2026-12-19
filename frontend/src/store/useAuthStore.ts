@@ -1,6 +1,13 @@
 import axios from 'axios';
 import { create } from 'zustand';
 import axiosApi from '@/axios';
+import {
+  advanceAuthSession,
+  assertAuthSession,
+  authRequestTimeout,
+  getAuthSession,
+  runAuthCookieRequest,
+} from '@/lib/authSession';
 import { useCartStore } from './useCartStore';
 import type {
   AuthUser,
@@ -32,7 +39,7 @@ interface AuthState {
   register: (credentials: RegisterCredentials) => Promise<boolean>;
   restoreSession: () => Promise<void>;
   logout: () => Promise<void>;
-  expireSession: () => Promise<void>;
+  expireSession: () => AbortSignal;
   clearError: () => void;
   updateToken: (token: string) => void;
 }
@@ -59,10 +66,18 @@ const getErrorMessage = (error: unknown): string => {
 
 async function initializeAuthenticatedCart(): Promise<void> {
   try {
-    await useCartStore.getState().setMode('authed');
+    const session = selectWishlistSession(useAuthStore.getState());
+    if (session) await useCartStore.getState().setMode('authed', session);
   } catch (error) {
     console.error('Cart initialization failed', error);
   }
+}
+
+export function selectWishlistSession(state: AuthState) {
+  const session = state.wishlistSession;
+  return state.isInitialized && session && state.user === session.user
+    ? session
+    : null;
 }
 
 function getGoogleLoginError(error: unknown): GoogleLoginResult {
@@ -94,208 +109,110 @@ function getGoogleLoginError(error: unknown): GoogleLoginResult {
   return 'error';
 }
 
-let wishlistSessionVersion = 0;
-
-// Shared Axios refreshes cannot publish or replace a wishlist session.
-function wishlistSessionFor(
-  version: number,
-  user: AuthUser,
-  accessToken: string,
-) {
-  return version === wishlistSessionVersion
-    ? { wishlistSession: { user, accessToken } }
-    : {};
-}
-
-export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
-  accessToken: null,
-  wishlistSession: null,
-  isLoading: false,
-  isInitialized: false,
-  error: null,
-
-  updateToken: (token) => set({ accessToken: token }),
-
-  login: async (credentials) => {
-    const wishlistVersion = ++wishlistSessionVersion;
-    set({ isLoading: true, error: null, wishlistSession: null });
-
-    let data: LoginResponse;
-    try {
-      const response = await axiosApi.post<LoginResponse>(
-        '/auth/login',
-        credentials,
-      );
-      data = response.data;
-    } catch (error) {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: getErrorMessage(error),
-      });
-      return false;
+export const useAuthStore = create<AuthState>((set, get) => {
+  function beginTransition(isLoading: boolean): AbortSignal {
+    const owner = advanceAuthSession();
+    // Archive any account-owned guest merge before publishing the new session.
+    if (useCartStore.getState().mode === 'authed') {
+      void useCartStore.getState().setMode('guest');
     }
-
     set({
-      user: data.user,
-      accessToken: data.accessToken,
-      ...wishlistSessionFor(wishlistVersion, data.user, data.accessToken),
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-    return true;
-  },
-
-  loginWithGoogle: async (credentials) => {
-    const wishlistVersion = ++wishlistSessionVersion;
-    set({ isLoading: true, error: null, wishlistSession: null });
-
-    let data: LoginResponse;
-
-    try {
-      const response = await axiosApi.post<LoginResponse>(
-        '/auth/google',
-        credentials,
-      );
-
-      data = response.data;
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: null,
-      });
-
-      return getGoogleLoginError(error);
-    }
-
-    set({
-      user: data.user,
-      accessToken: data.accessToken,
-      ...wishlistSessionFor(wishlistVersion, data.user, data.accessToken),
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-
-    return 'success';
-  },
-
-  register: async (credentials) => {
-    const wishlistVersion = ++wishlistSessionVersion;
-    set({ isLoading: true, error: null, wishlistSession: null });
-
-    let data: LoginResponse;
-    try {
-      const response = await axiosApi.post<LoginResponse>(
-        '/auth/register',
-        credentials,
-      );
-      data = response.data;
-    } catch (error) {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: getErrorMessage(error),
-      });
-      return false;
-    }
-
-    set({
-      user: data.user,
-      accessToken: data.accessToken,
-      ...wishlistSessionFor(wishlistVersion, data.user, data.accessToken),
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-    return true;
-  },
-
-  restoreSession: async () => {
-    if (get().isInitialized || get().isLoading) return;
-
-    const wishlistVersion = ++wishlistSessionVersion;
-    set({ isLoading: true, error: null, wishlistSession: null });
-
-    let user: AuthUser;
-    let accessToken: string;
-    try {
-      const refreshResponse =
-        await axiosApi.post<RefreshResponse>('/auth/refresh');
-
-      accessToken = refreshResponse.data.accessToken;
-      get().updateToken(accessToken);
-      // The identity must come from this restore's bearer token.
-      const userResponse = await axios.get<AuthUser>('/api/auth/me', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      user = userResponse.data;
-    } catch {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-      await useCartStore.getState().setMode('guest');
-      return;
-    }
-
-    set({
-      user,
-      ...wishlistSessionFor(wishlistVersion, user, accessToken),
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await initializeAuthenticatedCart();
-  },
-
-  expireSession: async () => {
-    ++wishlistSessionVersion;
-    set({
-      wishlistSession: null,
       user: null,
       accessToken: null,
-      isLoading: false,
-      isInitialized: true,
+      wishlistSession: null,
+      isLoading,
+      isInitialized: !isLoading || get().isInitialized,
       error: null,
     });
-    await useCartStore.getState().setMode('guest');
-  },
+    return owner;
+  }
 
-  logout: async () => {
-    ++wishlistSessionVersion;
-    set({ wishlistSession: null });
+  async function authenticate(
+    path: '/auth/login' | '/auth/register' | '/auth/google' | '/auth/refresh',
+    credentials?:
+      LoginCredentials | RegisterCredentials | GoogleLoginCredentials,
+  ): Promise<GoogleLoginResult> {
+    const owner = beginTransition(true);
     try {
-      await axiosApi.post('/auth/logout');
-    } finally {
+      const { data } = await runAuthCookieRequest(() => {
+        assertAuthSession(owner);
+        return axiosApi.post<LoginResponse | RefreshResponse>(
+          path,
+          credentials,
+          {
+            timeout: authRequestTimeout,
+          },
+        );
+      });
+      assertAuthSession(owner);
+      if (!data.accessToken) throw new Error('Invalid session response');
+      const user =
+        data.user ??
+        (
+          await axios.get<AuthUser>('/api/auth/me', {
+            headers: { Authorization: 'Bearer ' + data.accessToken },
+          })
+        ).data;
+      assertAuthSession(owner);
+      if (!user) throw new Error('Invalid session identity');
+
+      const authenticated = advanceAuthSession();
       set({
-        user: null,
-        accessToken: null,
+        user,
+        accessToken: data.accessToken,
+        wishlistSession: { user, accessToken: data.accessToken },
         isLoading: false,
         isInitialized: true,
         error: null,
       });
-      await useCartStore.getState().setMode('guest');
+      if (authenticated === getAuthSession())
+        await initializeAuthenticatedCart();
+      return authenticated === getAuthSession() ? 'success' : 'error';
+    } catch (error) {
+      if (owner === getAuthSession()) {
+        set({
+          isLoading: false,
+          isInitialized: true,
+          error:
+            path === '/auth/refresh' || path === '/auth/google'
+              ? null
+              : getErrorMessage(error),
+        });
+      }
+      return path === '/auth/google' ? getGoogleLoginError(error) : 'error';
     }
-  },
+  }
 
-  clearError: () => {
-    set({ error: null });
-  },
-}));
+  return {
+    user: null,
+    accessToken: null,
+    wishlistSession: null,
+    isLoading: false,
+    isInitialized: false,
+    error: null,
+    updateToken: (token) => set({ accessToken: token }),
+    login: async (credentials) =>
+      (await authenticate('/auth/login', credentials)) === 'success',
+    register: async (credentials) =>
+      (await authenticate('/auth/register', credentials)) === 'success',
+    loginWithGoogle: (credentials) => authenticate('/auth/google', credentials),
+    restoreSession: async () => {
+      if (get().isInitialized || get().isLoading) return;
+      await authenticate('/auth/refresh');
+    },
+    expireSession: () => beginTransition(false),
+    logout: async () => {
+      const owner = beginTransition(false);
+      try {
+        await runAuthCookieRequest(() =>
+          axiosApi.post('/auth/logout', undefined, {
+            timeout: authRequestTimeout,
+          }),
+        );
+      } catch (error) {
+        if (owner === getAuthSession()) throw error;
+      }
+    },
+    clearError: () => set({ error: null }),
+  };
+});

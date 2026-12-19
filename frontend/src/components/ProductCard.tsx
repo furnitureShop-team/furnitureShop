@@ -7,7 +7,8 @@ import { usePriceFormatter } from '@/lib/format';
 import { getProductMainImage, calculateProductDiscount } from '@/lib/product';
 import type { Product } from '@/types/product';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { getAuthSession } from '@/lib/authSession';
 import { SearchHighlight } from './SearchHighlight';
 import { FavoriteToggle } from './FavoriteToggle';
 
@@ -36,18 +37,26 @@ export const ProductCard = ({
 
   const [isAdding, setIsAdding] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const adding = useRef(false);
 
   const handleAddToCart = async () => {
+    if (adding.current || remaining <= 0) return;
+    adding.current = true;
+    const owner = getAuthSession();
     setIsAdding(true);
     setHasError(false);
 
     try {
-      await addToCart(product);
+      const added = await addToCart(product);
+      if (owner === getAuthSession() && !added)
+        throw new Error('No units added');
     } catch (err) {
+      if (owner !== getAuthSession()) return;
       console.error('Failed to add to cart:', err);
       setHasError(true);
       setTimeout(() => setHasError(false), 3000);
     } finally {
+      adding.current = false;
       setIsAdding(false);
     }
   };

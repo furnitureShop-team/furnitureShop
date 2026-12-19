@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { getAuthSession } from '@/lib/authSession';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useCartStore } from '@/store/useCartStore';
@@ -31,6 +32,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isAdding, setIsAdding] = useState(false);
+  const adding = useRef(false);
 
   const images = product.images
     .filter(
@@ -99,6 +101,7 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
   };
 
   const handleAddToCart = async () => {
+    if (adding.current) return;
     const currentQuantity =
       useCartStore
         .getState()
@@ -111,17 +114,23 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
 
     if (amount === 0) return;
 
+    adding.current = true;
+    const owner = getAuthSession();
     setIsAdding(true);
     setMessage('');
     setErrorMsg('');
 
     try {
-      await addToCart(product, amount);
-      setMessage(t('addedToCart', { count: amount }));
+      const added = await addToCart(product, amount);
+      if (owner !== getAuthSession()) return;
+      if (!added) throw new Error('No units added');
+      setMessage(t('addedToCart', { count: added }));
     } catch (err) {
+      if (owner !== getAuthSession()) return;
       console.error('Failed to add to cart:', err);
       setErrorMsg(t('addToCartError'));
     } finally {
+      adding.current = false;
       setIsAdding(false);
     }
   };

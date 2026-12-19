@@ -3,9 +3,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
-import { useCartHydrated, useCartStore } from '@/store/useCartStore';
+import { useAuthStore } from '@/store/useAuthStore';
+import {
+  retryCartHydration,
+  useCartHydrated,
+  useCartStore,
+} from '@/store/useCartStore';
 import { createOrder } from '@/services/orders.service';
 import { usePriceFormatter } from '@/lib/format';
+import { getAuthSession } from '@/lib/authSession';
 import {
   buildCreateOrderPayload,
   getOrderApiErrorMessage,
@@ -28,10 +34,14 @@ export default function CheckoutPage() {
   const router = useRouter();
   const formatPrice = usePriceFormatter();
   const hydrated = useCartHydrated();
+  const hydrationError = useCartStore((state) => state.hydrationError);
+  const authInitialized = useAuthStore((state) => state.isInitialized);
+  const authLoading = useAuthStore((state) => state.isLoading);
 
   const entries = useCartStore((state) => state.items);
   const products = useCartStore((state) => state.products);
   const status = useCartStore((state) => state.status);
+  const cartPending = useCartStore((state) => state.cartOperationPending);
   const refreshCart = useCartStore((state) => state.refreshCart);
   const clearCart = useCartStore((state) => state.clearCart);
   const getTotalPrice = useCartStore((state) => state.getTotalPrice);
@@ -49,10 +59,10 @@ export default function CheckoutPage() {
   const [orderCreated, setOrderCreated] = useState(false);
 
   useEffect(() => {
-    if (hydrated) {
+    if (hydrated && authInitialized && !authLoading) {
       void refreshCart();
     }
-  }, [hydrated, refreshCart]);
+  }, [hydrated, authInitialized, authLoading, refreshCart]);
 
   const items = entries.flatMap((entry) => {
     const product = products[entry.productId];
@@ -77,6 +87,11 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (
+      useCartStore.getState().cartOperationPending ||
+      useCartStore.getState().status !== 'ready'
+    )
+      return;
 
     const nextErrors: CheckoutErrors = {};
 
@@ -98,6 +113,7 @@ export default function CheckoutPage() {
       return;
     }
 
+    const owner = getAuthSession();
     setIsSubmitting(true);
     setSubmitError('');
 
@@ -116,20 +132,39 @@ export default function CheckoutPage() {
         }),
       );
 
+      if (owner !== getAuthSession()) return;
       setOrderCreated(true);
       await clearCart();
+      if (owner !== getAuthSession()) return;
       router.replace(
         `/order-confirmation?orderId=${encodeURIComponent(order.id)}`,
       );
     } catch (error: unknown) {
-      setSubmitError(getOrderApiErrorMessage(error, t('submitError')));
+      if (owner === getAuthSession())
+        setSubmitError(getOrderApiErrorMessage(error, t('submitError')));
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  if (!hydrated && hydrationError) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-4 text-center">
+        <p role="alert">{t('loadError')}</p>
+        <button
+          type="button"
+          onClick={() => void retryCartHydration()}
+          className="rounded-xl bg-brand px-6 py-3"
+        >
+          {t('retry')}
+        </button>
+      </div>
+    );
+  }
+
   if (
     !hydrated ||
+    cartPending ||
     status === 'idle' ||
     status === 'loading' ||
     (status === 'ready' && items.length === 0)

@@ -12,6 +12,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
   const formatPrice = usePriceFormatter();
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeFromCart = useCartStore((state) => state.removeFromCart);
+  const pending = useCartStore((state) => state.cartOperationPending);
 
   const mainImage = getProductMainImage(item);
   const numPrice = Number(item.price) || 0;
@@ -47,6 +48,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
           <button
             type="button"
             onClick={() => updateQuantity(item.id, item.quantity - 1)}
+            disabled={pending}
             aria-label={td('decrease', { name: item.name })}
             className={`min-h-11 min-w-11 text-lg text-charcoal transition hover:bg-gray-100 ${focusClass}`}
           >
@@ -60,7 +62,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
           <button
             type="button"
             onClick={() => updateQuantity(item.id, item.quantity + 1)}
-            disabled={item.quantity >= item.stock}
+            disabled={pending || item.quantity >= item.stock}
             aria-label={td('increase', { name: item.name })}
             title={item.quantity >= item.stock ? td('cartLimit') : undefined}
             className={`min-h-11 min-w-11 text-lg text-charcoal transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`}

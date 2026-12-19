@@ -399,13 +399,19 @@ export function useGuestFavoritesStatus() {
     () => false,
   );
   const initialized = useAuthStore((state) => state.isInitialized);
+  const loading = useAuthStore((state) => state.isLoading);
   const signedIn = useAuthStore((state) => state.user !== null);
 
-  if (!hydrated || !initialized) return 'loading';
+  if (!hydrated || !initialized || loading) return 'loading';
   return signedIn ? 'accountUnavailable' : 'guest';
 }
 
 export function canUseGuestFavorites() {
-  const { isInitialized, user } = useAuthStore.getState();
-  return useFavoritesStore.persist.hasHydrated() && isInitialized && !user;
+  const { isInitialized, isLoading, user } = useAuthStore.getState();
+  return (
+    useFavoritesStore.persist.hasHydrated() &&
+    isInitialized &&
+    !isLoading &&
+    !user
+  );
 }
