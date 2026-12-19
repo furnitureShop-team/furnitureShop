@@ -43,12 +43,18 @@ vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ replace: state.replace }),
 }));
 vi.mock('@/store/useAuthStore', () => ({
+  selectWishlistSession: (auth: ReturnType<typeof getAuth>) =>
+    auth.isInitialized &&
+    auth.wishlistSession &&
+    auth.user === auth.wishlistSession.user
+      ? auth.wishlistSession
+      : null,
   useAuthStore: Object.assign(
     (selector?: (auth: ReturnType<typeof getAuth>) => unknown) => {
       const auth = getAuth();
       return selector ? selector(auth) : auth;
     },
-    { getState: getAuth },
+    { getState: getAuth, subscribe: vi.fn(() => vi.fn()) },
   ),
 }));
 
@@ -56,6 +62,11 @@ function getAuth() {
   return {
     user: state.user,
     isInitialized: state.initialized,
+    isLoading: false,
+    wishlistSession:
+      state.user && state.initialized
+        ? { user: state.user, accessToken: 'header-test-token' }
+        : null,
     logout: state.logout,
   };
 }

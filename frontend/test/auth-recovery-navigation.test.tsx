@@ -1,8 +1,9 @@
-import axios, { AxiosError, type AxiosAdapter } from 'axios';
+﻿import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axiosApi from '@/axios';
 import AuthProvider from '@/providers/AuthProvider';
+import { advanceAuthSession } from '@/lib/authSession';
 import {
   redirectToLocalizedLogin,
   registerAuthRecoveryNavigation,
@@ -11,9 +12,16 @@ import {
 const { session, router } = vi.hoisted(() => ({
   router: { replace: vi.fn<(href: string) => void>() },
   session: {
+    user: { id: 'test-user' },
     accessToken: 'old-token' as string | null,
+    isInitialized: true,
+    isLoading: false,
+    wishlistSession: null as {
+      user: { id: string };
+      accessToken: string;
+    } | null,
     restoreSession: vi.fn<() => Promise<void>>(),
-    expireSession: vi.fn<() => Promise<void>>(),
+    expireSession: vi.fn<() => AbortSignal>(),
     updateToken: vi.fn<(token: string) => void>(),
   },
 }));
@@ -24,9 +32,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/store/useAuthStore', () => ({
+  selectWishlistSession: (state: typeof session) =>
+    state.isInitialized &&
+    state.wishlistSession &&
+    state.user === state.wishlistSession.user
+      ? state.wishlistSession
+      : null,
   useAuthStore: Object.assign(
     (select: (state: typeof session) => unknown) => select(session),
-    { getState: () => session },
+    { getState: () => session, subscribe: vi.fn(() => vi.fn()) },
   ),
 }));
 
@@ -55,10 +69,16 @@ function mountProvider() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  advanceAuthSession();
   session.accessToken = 'old-token';
+  session.wishlistSession = {
+    user: session.user,
+    accessToken: 'old-token',
+  };
   session.restoreSession.mockResolvedValue(undefined);
-  session.expireSession.mockImplementation(async () => {
+  session.expireSession.mockImplementation(() => {
     session.accessToken = null;
+    return advanceAuthSession();
   });
   session.updateToken.mockImplementation((token) => {
     session.accessToken = token;
@@ -206,7 +226,7 @@ describe('authentication recovery navigation', () => {
 
   it('retries a protected request after a successful refresh without navigation', async () => {
     vi.spyOn(axios, 'post').mockResolvedValueOnce({
-      data: { accessToken: 'renewed-token' },
+      data: { accessToken: 'renewed-token', user: session.user },
     });
     const retryAdapter: AxiosAdapter = async (config) => {
       if (!('_retry' in config)) {
