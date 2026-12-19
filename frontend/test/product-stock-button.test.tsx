@@ -4,13 +4,22 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { AnchorHTMLAttributes } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mocked } from 'vitest';
 import { ProductCard } from '@/components/ProductCard';
 import { ProductDetails } from '@/components/ProductDetails';
-import { cartApi, type ServerCartItem } from '@/lib/cartApi';
+import {
+  cartApi,
+  sessionCartApi,
+  isUncertainCartError,
+  type AddCartResult,
+  type ServerCartItem,
+} from '@/lib/cartApi';
+import { useAuthStore } from '@/store/useAuthStore';
+import type { AuthUser } from '@/types/auth';
 import en from '@/messages/en.json';
 import ky from '@/messages/ky.json';
 import ru from '@/messages/ru.json';
@@ -22,6 +31,16 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 vi.mock('@/lib/cartApi');
+const api = {
+  issueKey: vi.fn(async () => 'v2:' + Date.now() + ':' + crypto.randomUUID()),
+  receipt: vi.fn(),
+  get: vi.fn(),
+  add: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  clear: vi.fn(),
+  merge: vi.fn(),
+} as unknown as Mocked<ReturnType<typeof sessionCartApi>>;
 
 const product: Product = {
   id: 'chair',
@@ -63,6 +82,8 @@ const initialCart = useCartStore.getInitialState();
 afterEach(() => {
   cleanup();
   useCartStore.setState(initialCart, true);
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
+  localStorage.clear();
   vi.resetAllMocks();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -182,57 +203,83 @@ describe.each([
   });
 
   it('updates authenticated stock before the API responds and rolls back a failed update', async () => {
-    vi.mocked(cartApi.get).mockResolvedValueOnce({ items: [] });
+    const user = { id: 'account' } as AuthUser;
+    useAuthStore.setState({
+      user,
+      isInitialized: true,
+      wishlistSession: { user, accessToken: 'token' },
+    });
+    vi.mocked(sessionCartApi).mockReturnValue(api);
+    vi.mocked(isUncertainCartError).mockReturnValue(false);
+    let serverQuantity = 0;
+    api.get.mockImplementation(async () => ({
+      items: serverQuantity ? [serverItem(serverQuantity)] : [],
+    }));
     await useCartStore.getState().setMode('authed');
-    expect(cartApi.get).toHaveBeenCalledOnce();
-
+    expect(api.get).toHaveBeenCalledOnce();
     renderProduct(Component, product.stock);
     expectRemaining(5);
 
-    const firstAdd = Promise.withResolvers<ServerCartItem>();
-    vi.mocked(cartApi.add).mockReturnValueOnce(firstAdd.promise);
+    const firstAdd = Promise.withResolvers<AddCartResult>();
+    api.add.mockReturnValueOnce(firstAdd.promise);
     fireEvent.click(getButton('Add to cart'));
-    expect(cartApi.add).toHaveBeenCalledWith(product.id, 1);
+    await waitFor(() =>
+      expect(api.add).toHaveBeenCalledWith(product.id, 1, expect.any(String)),
+    );
     expectRemaining(4);
     expect(getButton('...').disabled).toBe(true);
-
-    await act(async () => firstAdd.resolve(serverItem(1)));
-
-    vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(4));
+    serverQuantity = 1;
+    await act(async () =>
+      firstAdd.resolve({ ...serverItem(1), addedQuantity: 1 }),
+    );
+    api.add.mockImplementationOnce(async () => {
+      serverQuantity = 4;
+      return { ...serverItem(4), addedQuantity: 3 };
+    });
     await act(() => useCartStore.getState().addToCart(product, 3));
     expectRemaining(1);
-
-    vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(5));
+    api.add.mockImplementationOnce(async () => {
+      serverQuantity = 5;
+      return { ...serverItem(5), addedQuantity: 1 };
+    });
     await act(async () => {
       fireEvent.click(getButton('Add to cart'));
     });
-    expectSoldOut();
+    await waitFor(() => expectSoldOut());
 
     const decrement = Promise.withResolvers<ServerCartItem>();
-    vi.mocked(cartApi.update).mockReturnValueOnce(decrement.promise);
+    api.update.mockReturnValueOnce(decrement.promise);
     act(() => {
       void useCartStore.getState().updateQuantity(product.id, 4);
     });
-    expect(cartApi.update).toHaveBeenCalledWith(product.id, 4);
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith(
+        product.id,
+        4,
+        expect.any(String),
+      ),
+    );
     expectRemaining(1);
     expect(getButton('Add to cart').disabled).toBe(false);
-
+    serverQuantity = 3;
     await act(async () => decrement.resolve(serverItem(3)));
-    expectRemaining(2);
+    await waitFor(() => expectRemaining(2));
 
     const failedDecrement = Promise.withResolvers<ServerCartItem>();
-    vi.mocked(cartApi.update).mockReturnValueOnce(failedDecrement.promise);
+    api.update.mockReturnValueOnce(failedDecrement.promise);
     act(() => {
       void useCartStore.getState().updateQuantity(product.id, 2);
     });
-    expectRemaining(3);
-
+    await waitFor(() => expectRemaining(3));
     await act(async () => failedDecrement.reject(new Error('Update failed')));
-    expectRemaining(2);
+    await waitFor(() => expectRemaining(2));
 
-    vi.mocked(cartApi.remove).mockResolvedValueOnce(undefined);
+    api.remove.mockImplementationOnce(async () => {
+      serverQuantity = 0;
+      return { success: true };
+    });
     await act(() => useCartStore.getState().removeFromCart(product.id));
-    expect(cartApi.remove).toHaveBeenCalledWith(product.id);
+    expect(api.remove).toHaveBeenCalledWith(product.id, expect.any(String));
     expectRemaining(5);
   });
 
