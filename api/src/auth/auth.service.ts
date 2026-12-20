@@ -418,26 +418,94 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    if (storedToken.revokedAt && storedToken.replacedBy) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: storedToken.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+    if (storedToken.revokedAt && !storedToken.replacedBy) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (!storedToken.revokedAt && storedToken.expiresAt <= new Date()) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    const user = await this.usersService.findAuthIdentity(storedToken.userId);
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const now = new Date();
+
+    const newRefreshToken = await this.prisma.$transaction(
+      async (transaction) => {
+        const revoked = await transaction.refreshToken.updateMany({
+          where: {
+            id: storedToken.id,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: now,
+          },
+        });
+
+        if (revoked.count === 0) {
+          const currentToken = await transaction.refreshToken.findUnique({
+            where: { id: storedToken.id },
+            select: {
+              revokedAt: true,
+              replacedBy: true,
+            },
+          });
+
+          if (currentToken?.revokedAt && currentToken.replacedBy) {
+            await transaction.refreshToken.updateMany({
+              where: {
+                userId: storedToken.userId,
+                revokedAt: null,
+              },
+              data: {
+                revokedAt: now,
+              },
+            });
+
+            return { status: 'reuse' as const, rawToken: null };
+          }
+
+          return { status: 'invalid' as const, rawToken: null };
+        }
+
+        const newToken = await this.createRefreshToken(
+          storedToken.userId,
+          transaction,
+        );
+
+        await transaction.refreshToken.update({
+          where: { id: storedToken.id },
+          data: { replacedBy: newToken.id },
+        });
+
+        return {
+          status: 'rotated' as const,
+          rawToken: newToken.rawToken,
+        };
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
+    );
+
+    if (newRefreshToken.status === 'reuse') {
       throw new UnauthorizedException(
         'Token reuse detected. All sessions revoked.',
       );
     }
 
-    if (storedToken.revokedAt || storedToken.expiresAt < new Date()) {
+    if (newRefreshToken.status === 'invalid') {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const user = await this.usersService.findAuthIdentity(storedToken.userId);
-    if (!user) {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
-
-    return this.generateTokenPair(user.id, user.role, storedToken.id);
+    return {
+      ...this.issueAccessToken(user.id, user.role),
+      refreshToken: newRefreshToken.rawToken,
+      user: await this.usersService.findPublicById(user.id),
+    };
   }
 
   async logout(rawRefreshTokens: readonly string[]) {
@@ -468,20 +536,9 @@ export class AuthService {
     return user;
   }
 
-  private async generateTokenPair(
-    userId: string,
-    role: Role,
-    oldTokenId?: string,
-  ) {
+  private async generateTokenPair(userId: string, role: Role) {
     const accessTokenPayload = this.issueAccessToken(userId, role);
-    const { rawToken, id: newTokenId } = await this.createRefreshToken(userId);
-
-    if (oldTokenId) {
-      await this.prisma.refreshToken.update({
-        where: { id: oldTokenId },
-        data: { revokedAt: new Date(), replacedBy: newTokenId },
-      });
-    }
+    const { rawToken } = await this.createRefreshToken(userId);
 
     return {
       ...accessTokenPayload,
@@ -490,23 +547,28 @@ export class AuthService {
     };
   }
 
-  private async createRefreshToken(userId: string) {
+  private async createRefreshToken(
+    userId: string,
+    transaction: Prisma.TransactionClient = this.prisma,
+  ) {
     const rawToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
 
     const expiresAt = new Date();
     const match = this.refreshExpiresIn.match(/^(\d+)(s|m|h|d)$/);
+
     if (match) {
       const value = Number(match[1]);
       const unit = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[
         match[2] as 's' | 'm' | 'h' | 'd'
       ];
+
       expiresAt.setTime(expiresAt.getTime() + value * unit);
     } else {
       expiresAt.setDate(expiresAt.getDate() + 7);
     }
 
-    const record = await this.prisma.refreshToken.create({
+    const record = await transaction.refreshToken.create({
       data: { tokenHash, userId, expiresAt },
     });
 

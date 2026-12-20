@@ -20,6 +20,15 @@ describe('AuthService', () => {
     sign: vi.fn(),
   };
 
+  const transactionClient = {
+    refreshToken: {
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
+    },
+  };
+
   const prismaService = {
     user: {
       findUnique: vi.fn(),
@@ -41,7 +50,13 @@ describe('AuthService', () => {
   let service: AuthService;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+
+    prismaService.$transaction.mockImplementation(
+      async (
+        callback: (transaction: typeof transactionClient) => Promise<unknown>,
+      ) => callback(transactionClient),
+    );
     vi.stubEnv('JWT_SECRET', 'test-jwt-secret-key-for-unit-tests');
     vi.stubEnv(
       'JWT_REFRESH_SECRET',
@@ -154,7 +169,7 @@ describe('AuthService', () => {
     const rawToken = 'valid-token';
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
 
-    it('returns 401 if the token was revoked (refresh after logout)', async () => {
+    it('returns 401 if the token was revoked after logout', async () => {
       prismaService.refreshToken.findUnique.mockResolvedValue({
         id: '1',
         tokenHash,
@@ -167,6 +182,8 @@ describe('AuthService', () => {
       await expect(service.refresh(rawToken)).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
+
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
     });
 
     it('revokes ALL user sessions on token reuse attack', async () => {
@@ -179,40 +196,114 @@ describe('AuthService', () => {
         replacedBy: 'new-token-id',
       });
 
+      usersService.findAuthIdentity.mockResolvedValue({
+        id: 'user-1',
+        role: Role.USER,
+      });
+
+      transactionClient.refreshToken.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
+
+      transactionClient.refreshToken.findUnique.mockResolvedValue({
+        revokedAt: new Date(),
+        replacedBy: 'new-token-id',
+      });
+
       await expect(service.refresh(rawToken)).rejects.toThrow(
         'Token reuse detected. All sessions revoked.',
       );
 
-      expect(prismaService.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { userId: 'user-1', revokedAt: null },
-        data: { revokedAt: expect.any(Date) },
-      });
+      expect(transactionClient.refreshToken.updateMany).toHaveBeenNthCalledWith(
+        1,
+        {
+          where: {
+            id: '1',
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: expect.any(Date),
+          },
+        },
+      );
+
+      expect(transactionClient.refreshToken.updateMany).toHaveBeenNthCalledWith(
+        2,
+        {
+          where: {
+            userId: 'user-1',
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: expect.any(Date),
+          },
+        },
+      );
     });
 
-    it('issues a new token pair and rotates the old token (successful refresh)', async () => {
+    it('issues a new token pair and rotates the old token', async () => {
       prismaService.refreshToken.findUnique.mockResolvedValue({
         id: 'old-token-id',
         tokenHash,
         userId: 'user-1',
         expiresAt: new Date(Date.now() + 100000),
         revokedAt: null,
+        replacedBy: null,
       });
+
       usersService.findAuthIdentity.mockResolvedValue({
         id: 'user-1',
         role: Role.USER,
       });
-      usersService.findPublicById.mockResolvedValue({ id: 'user-1' });
-      prismaService.refreshToken.create.mockResolvedValue({
+
+      usersService.findPublicById.mockResolvedValue({
+        id: 'user-1',
+      });
+
+      transactionClient.refreshToken.updateMany.mockResolvedValue({
+        count: 1,
+      });
+
+      transactionClient.refreshToken.create.mockResolvedValue({
         id: 'new-token-id',
       });
+
+      transactionClient.refreshToken.update.mockResolvedValue({
+        id: 'old-token-id',
+      });
+
       jwtService.sign.mockReturnValue('new-access-token');
 
       const result = await service.refresh(rawToken);
 
       expect(result.accessToken).toBe('new-access-token');
-      expect(prismaService.refreshToken.update).toHaveBeenCalledWith({
-        where: { id: 'old-token-id' },
-        data: { revokedAt: expect.any(Date), replacedBy: 'new-token-id' },
+      expect(result.refreshToken).toEqual(expect.any(String));
+
+      expect(transactionClient.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'old-token-id',
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: expect.any(Date),
+        },
+      });
+
+      expect(transactionClient.refreshToken.create).toHaveBeenCalledWith({
+        data: {
+          tokenHash: expect.any(String),
+          userId: 'user-1',
+          expiresAt: expect.any(Date),
+        },
+      });
+
+      expect(transactionClient.refreshToken.update).toHaveBeenCalledWith({
+        where: {
+          id: 'old-token-id',
+        },
+        data: {
+          replacedBy: 'new-token-id',
+        },
       });
     });
   });

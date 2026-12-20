@@ -245,18 +245,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    try {
-      await axiosApi.post('/auth/logout');
-    } finally {
-      set({
-        user: null,
-        accessToken: null,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      });
-      await useCartStore.getState().setMode('guest');
-    }
+    const logoutRequest = axiosApi.post('/auth/logout');
+
+    set({
+      user: null,
+      accessToken: null,
+      isLoading: false,
+      isInitialized: true,
+      error: null,
+    });
+
+    await useCartStore.getState().setMode('guest');
+
+    await logoutRequest;
   },
 
   clearError: () => {
