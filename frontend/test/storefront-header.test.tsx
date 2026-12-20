@@ -413,20 +413,19 @@ it.each([
   { accountState: 'guest', signedIn: false },
   { accountState: 'authenticated', signedIn: true },
 ])(
-  'keeps search and omits inactive favorites from the $accountState header with the mobile menu closed and open',
+  'keeps search and favorites in the $accountState header with the mobile menu closed and open',
   async ({ signedIn }) => {
     state.user = signedIn ? account('USER') : null;
 
     const { menu, user } = setup();
     const header = screen.getByRole('banner');
-    const inactiveControls =
-      '[aria-label="Favorites"], [aria-label="Nav.favorites"]';
+    const favoritesLink = `[aria-label="${en.Nav.favorites}"]`;
     const trigger = within(header).getByRole('button', {
       name: en.Nav.openMenu,
     });
     const desktopNav = within(header).getByRole('navigation', { name: '' });
 
-    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(header.querySelector(favoritesLink)).not.toBeNull();
     expect(
       within(header)
         .getByRole('button', { name: en.Nav.search })
@@ -446,7 +445,7 @@ it.each([
 
     await user.click(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(header.querySelector(favoritesLink)).not.toBeNull();
     expect(
       within(menu).getByRole('combobox', { name: en.Nav.language }),
     ).toBeTruthy();
