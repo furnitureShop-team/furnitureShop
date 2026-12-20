@@ -280,8 +280,13 @@ test('shows the selected locale without clipping at 320px', async ({
   const selectedLocale = mobileLanguage.locator('span').first();
 
   await expect(mobileLanguage).toBeVisible();
-  await expect(selectedLocale).toHaveText('EN');
+  await expect(selectedLocale).toHaveText(`${en.Nav.language}: EN`);
   await expect(selectedLocale).toBeVisible();
+
+  const bounds = await mobileLanguage.boundingBox();
+
+  expect(bounds).not.toBeNull();
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
 
   const textIsNotClipped = await selectedLocale.evaluate(
     (element) =>

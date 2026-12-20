@@ -583,8 +583,7 @@
     "login": "Login",
     "register": "Register",
     "logout": "Logout",
-    "admin": "Admin",
-    "warehouse": "Warehouse"
+    "admin": "Admin panel"
   },
   "Errors": {
     "title": "Oops, something went wrong",
@@ -684,6 +683,7 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "logout": "Logout",
+    "goToStore": "Go to store",
     "items": {
       "dashboard": "Dashboard",
       "warehouse": "Warehouse",
