@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
+import axios, { type AxiosRequestConfig } from 'axios';
+import axiosApi, { isRefreshTokenRotation } from '@/axios';
 import { useLocale } from 'next-intl';
 import { create } from 'zustand';
 import { isLocale, routing, type Locale } from '@/i18n/routing';
@@ -21,17 +23,20 @@ type FavoritesError =
   | 'mergeError'
   | 'sessionExpired'
   | 'rateLimited';
+type RetryMethod = 'PUT' | 'DELETE' | null;
 
 interface AccountFavoritesState {
   key: string | null;
   userId: string | null;
   locale: Locale | null;
+  loadedAccessToken: string | null;
   products: Product[] | null;
   total: number | null;
   complete: boolean;
   busy: boolean;
   retryAt: number | null;
   retryRemoval: string | null;
+  retryMethod: RetryMethod;
   error: FavoritesError | null;
 }
 
@@ -39,17 +44,21 @@ const initial: AccountFavoritesState = {
   key: null,
   userId: null,
   locale: null,
+  loadedAccessToken: null,
   products: null,
   total: null,
   complete: false,
   busy: false,
   retryAt: null,
   retryRemoval: null,
+  retryMethod: null,
   error: null,
 };
 
 const useAccountFavoritesStore = create<AccountFavoritesState>(() => initial);
 let activeRequest: {
+  key: string;
+  kind: 'load' | 'mutation';
   controller: AbortController;
   accessToken: string;
 } | null = null;
@@ -84,30 +93,35 @@ async function requestWishlist(
   ) {
     throw new DOMException('Favorites session changed', 'AbortError');
   }
-  const response = await fetch(`/api/wishlist${path}`, {
-    method,
-    credentials: 'omit',
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const error = new Error(`Wishlist request failed (${response.status})`);
-    Object.assign(error, {
-      status: response.status,
-      retryAfter:
-        response.status === 429
-          ? retryAfterMilliseconds(response.headers.get('Retry-After'))
-          : null,
-    });
+  try {
+    const response = await axiosApi.request({
+      url: `/wishlist${path}`,
+      method,
+      data: body,
+      timeout: 15_000,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+      expectedAccountId: userId,
+    } as AxiosRequestConfig & { expectedAccountId: string });
+    return response;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status) {
+      const status = error.response.status;
+      const retryAfterHeader =
+        typeof error.response.headers.get === 'function'
+          ? error.response.headers.get('Retry-After')
+          : null;
+      const retryAfter =
+        status === 429
+          ? retryAfterMilliseconds(
+              typeof retryAfterHeader === 'string' ? retryAfterHeader : null,
+            )
+          : null;
+      const typed = new Error(`Wishlist request failed (${status})`);
+      Object.assign(typed, { status, retryAfter });
+      throw typed;
+    }
     throw error;
   }
-  return response;
 }
 
 async function synchronize(
@@ -119,38 +133,58 @@ async function synchronize(
 ) {
   const key = `${userId}:${locale}`;
   const current = useAccountFavoritesStore.getState();
-  const loadingWithCurrentToken =
-    current.busy &&
-    activeRequest?.accessToken === accessToken &&
-    !activeRequest.controller.signal.aborted;
-  if (
-    !force &&
-    current.key === key &&
-    (current.complete || loadingWithCurrentToken)
-  ) {
-    return;
+  if (!force && current.key === key) {
+    if (
+      current.busy &&
+      activeRequest?.key === key &&
+      !activeRequest.controller.signal.aborted &&
+      (activeRequest.kind === 'mutation' ||
+        activeRequest.accessToken === accessToken ||
+        isRefreshTokenRotation(userId, activeRequest.accessToken, accessToken))
+    ) {
+      return;
+    }
+    if (
+      current.complete &&
+      (current.loadedAccessToken === accessToken || current.retryMethod)
+    ) {
+      return;
+    }
   }
 
   activeRequest?.controller.abort();
   const controller = new AbortController();
-  activeRequest = { controller, accessToken };
+  activeRequest = { key, kind: 'load', controller, accessToken };
+  const isCurrentLoad = () => {
+    const token = currentAuthSnapshot()?.accessToken;
+    return (
+      isCurrent() &&
+      activeRequest?.controller === controller &&
+      !controller.signal.aborted &&
+      (token === accessToken ||
+        (typeof token === 'string' &&
+          isRefreshTokenRotation(userId, accessToken, token)))
+    );
+  };
   useAccountFavoritesStore.setState({
     key,
     userId,
     locale,
+    loadedAccessToken: null,
     products: null,
     total: null,
     complete: false,
     busy: true,
     retryAt: null,
     retryRemoval: null,
+    retryMethod: null,
     error: null,
   });
 
   try {
     const reserved = await mergeGuestFavorites(
       userId,
-      () => isCurrent() && !controller.signal.aborted,
+      isCurrentLoad,
       async (productIds) => {
         await requestWishlist(
           controller,
@@ -168,14 +202,14 @@ async function synchronize(
     let totalPages = 1;
     let total = 0;
     do {
-      if (!isCurrent() || controller.signal.aborted) return;
+      if (!isCurrentLoad()) return;
       const response = await requestWishlist(
         controller,
         accessToken,
         userId,
         `?page=${page}&limit=100&locale=${locale}`,
       );
-      const result: ProductPage = await response.json();
+      const result = response.data as ProductPage;
       if (
         !Array.isArray(result?.data) ||
         result.page !== page ||
@@ -192,7 +226,7 @@ async function synchronize(
       page += 1;
     } while (page <= totalPages);
 
-    if (!isCurrent() || controller.signal.aborted) return;
+    if (!isCurrentLoad()) return;
     const reservedSet = new Set(reserved.map((id) => id.toLowerCase()));
     await confirmGuestFavorites(
       userId,
@@ -201,23 +235,25 @@ async function synchronize(
           .map((id) => id.toLowerCase())
           .filter((id) => reservedSet.has(id)),
       ),
-      () => isCurrent() && !controller.signal.aborted,
+      isCurrentLoad,
     );
-    if (!isCurrent() || controller.signal.aborted) return;
+    if (!isCurrentLoad()) return;
     useAccountFavoritesStore.setState({
       key,
       userId,
       locale,
+      loadedAccessToken: currentAuthSnapshot()?.accessToken ?? accessToken,
       products: [...byId.values()],
       total,
       complete: true,
       busy: false,
       retryAt: null,
       retryRemoval: null,
+      retryMethod: null,
       error: null,
     });
   } catch (error) {
-    if (!isCurrent() || controller.signal.aborted) return;
+    if (!isCurrentLoad()) return;
     const status =
       error instanceof Error
         ? (error as Error & { status?: number }).status
@@ -230,6 +266,7 @@ async function synchronize(
       key,
       userId,
       locale,
+      loadedAccessToken: currentAuthSnapshot()?.accessToken ?? accessToken,
       products: null,
       total: null,
       complete: false,
@@ -239,6 +276,7 @@ async function synchronize(
           ? Date.now() + retryAfter
           : null,
       retryRemoval: null,
+      retryMethod: null,
       error:
         status === 401
           ? 'sessionExpired'
@@ -258,12 +296,15 @@ export function useAccountFavorites(enabled: boolean) {
   const locale = isLocale(language) ? language : routing.defaultLocale;
 
   useEffect(() => {
-    if (!enabled || !auth.user?.id || !auth.accessToken) {
+    if (!auth.isInitialized || !auth.user?.id || !auth.accessToken) {
       activeRequest?.controller.abort();
       activeRequest = null;
       useAccountFavoritesStore.setState(initial);
       return;
     }
+    // A consumer can mount before its local hydration completes. The shared
+    // account state belongs to the session, not to that individual consumer.
+    if (!enabled) return;
     const userId = auth.user.id;
     const accessToken = auth.accessToken;
     const isCurrent = () => {
@@ -272,11 +313,7 @@ export function useAccountFavorites(enabled: boolean) {
         user: { id: userId },
         accessToken,
       });
-      return Boolean(
-        snapshot?.isInitialized &&
-        snapshot.user?.id === userId &&
-        snapshot.accessToken === accessToken,
-      );
+      return Boolean(snapshot?.isInitialized && snapshot.user?.id === userId);
     };
     void synchronize(userId, accessToken, locale, isCurrent);
   }, [enabled, auth.user?.id, auth.accessToken, auth.isInitialized, locale]);
@@ -288,21 +325,33 @@ export function useAccountFavorites(enabled: boolean) {
     state.locale === locale;
 
   async function change(productId: string, method: 'PUT' | 'DELETE') {
+    const stored = useAccountFavoritesStore.getState();
+    const session = currentAuthSnapshot(auth);
     if (
       !enabled ||
-      !auth.user ||
-      !auth.accessToken ||
-      !state.complete ||
-      state.busy
+      !auth.user?.id ||
+      !session?.isInitialized ||
+      session.user?.id !== auth.user.id ||
+      !session.accessToken ||
+      stored.key !== `${auth.user.id}:${locale}` ||
+      !stored.complete ||
+      stored.busy
     )
       return;
     const userId = auth.user.id;
-    const accessToken = auth.accessToken;
+    const accessToken = session.accessToken;
     const controller = new AbortController();
+    activeRequest = {
+      key: `${userId}:${locale}`,
+      kind: 'mutation',
+      controller,
+      accessToken,
+    };
     useAccountFavoritesStore.setState({
       busy: true,
       error: null,
       retryRemoval: method === 'DELETE' ? productId : null,
+      retryMethod: method,
     });
     try {
       await requestWishlist(
@@ -314,21 +363,23 @@ export function useAccountFavorites(enabled: boolean) {
       );
       const snapshot = currentAuthSnapshot(auth);
       if (
+        activeRequest?.controller === controller &&
         snapshot?.isInitialized &&
         snapshot.user?.id === userId &&
-        snapshot.accessToken === accessToken
+        snapshot.accessToken
       ) {
-        if (method === 'PUT') {
+        // A token rotation must not cancel an already-sent mutation. Re-read
+        // the server only after that mutation has completed.
+        if (method === 'PUT' || snapshot.accessToken !== accessToken) {
           await synchronize(
             userId,
-            accessToken,
+            snapshot.accessToken,
             locale,
             () => {
               const currentSnapshot = currentAuthSnapshot(auth);
               return Boolean(
                 currentSnapshot?.isInitialized &&
-                currentSnapshot.user?.id === userId &&
-                currentSnapshot.accessToken === accessToken,
+                currentSnapshot.user?.id === userId,
               );
             },
             true,
@@ -336,20 +387,24 @@ export function useAccountFavorites(enabled: boolean) {
         } else {
           useAccountFavoritesStore.setState((current) => ({
             ...current,
+            loadedAccessToken: snapshot.accessToken,
             products: (current.products ?? []).filter(
               (product) => product.id !== productId,
             ),
             total: Math.max(0, (current.total ?? 0) - 1),
             busy: false,
+            retryRemoval: null,
+            retryMethod: null,
+            error: null,
           }));
         }
       }
     } catch (error) {
       const snapshot = currentAuthSnapshot(auth);
       if (
+        activeRequest?.controller === controller &&
         snapshot?.isInitialized &&
-        snapshot.user?.id === userId &&
-        snapshot.accessToken === accessToken
+        snapshot.user?.id === userId
       ) {
         const status =
           error instanceof Error
@@ -357,14 +412,28 @@ export function useAccountFavorites(enabled: boolean) {
             : undefined;
         useAccountFavoritesStore.setState({
           busy: false,
+          complete: true,
+          loadedAccessToken: snapshot.accessToken,
           error:
             status === 401
               ? 'sessionExpired'
               : method === 'DELETE'
                 ? 'removeError'
                 : 'saveError',
-          retryRemoval: method === 'DELETE' ? productId : null,
+          retryRemoval: productId,
+          retryMethod: method,
         });
+      }
+    } finally {
+      if (activeRequest?.controller === controller) {
+        activeRequest = null;
+        const snapshot = currentAuthSnapshot(auth);
+        if (snapshot?.isInitialized && snapshot.user?.id === userId) {
+          useAccountFavoritesStore.setState((current) => ({
+            ...current,
+            busy: false,
+          }));
+        }
       }
     }
   }
@@ -378,17 +447,28 @@ export function useAccountFavorites(enabled: boolean) {
     retryAt: current ? state.retryAt : null,
     coolingDown: Boolean(current && state.retryAt),
     retryRemoval: current ? state.retryRemoval : null,
+    retryMethod: current ? state.retryMethod : null,
     error: current ? state.error : null,
     retry: () => {
       if (!enabled || !auth.user?.id || !auth.accessToken) return;
-      void synchronize(auth.user.id, auth.accessToken, locale, () => {
-        const snapshot = currentAuthSnapshot(auth);
-        return Boolean(
-          snapshot?.isInitialized &&
-          snapshot.user?.id === auth.user?.id &&
-          snapshot.accessToken === auth.accessToken,
-        );
-      });
+      const stored = useAccountFavoritesStore.getState();
+      if (stored.key !== `${auth.user.id}:${locale}` || stored.busy) return;
+      if (stored.retryRemoval && stored.retryMethod) {
+        void change(stored.retryRemoval, stored.retryMethod);
+        return;
+      }
+      void synchronize(
+        auth.user.id,
+        auth.accessToken,
+        locale,
+        () => {
+          const snapshot = currentAuthSnapshot(auth);
+          return Boolean(
+            snapshot?.isInitialized && snapshot.user?.id === auth.user?.id,
+          );
+        },
+        true,
+      );
     },
     change,
   };

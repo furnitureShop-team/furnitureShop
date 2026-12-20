@@ -413,6 +413,44 @@ function AccountFavorites({
   if (account.busy && !account.complete) {
     return <p role="status">{t('loading')}</p>;
   }
+  if (account.error && account.products) {
+    return (
+      <>
+        <div className="mb-4 flex items-center gap-3">
+          <p role="alert" className="text-red-600">
+            {t(account.error)}
+          </p>
+          <button
+            type="button"
+            className={secondaryClass}
+            disabled={account.busy}
+            onClick={account.retry}
+          >
+            {t('retry')}
+          </button>
+        </div>
+        {entries.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 rounded-2xl border border-gray-100 bg-white p-8 text-center">
+            <p>{t('empty')}</p>
+            <Link href="/catalog" className={primaryClass}>
+              {t('browseCatalog')}
+            </Link>
+          </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3">
+            {entries.map((product) => (
+              <AccountProduct
+                key={product.id}
+                product={product}
+                locale={locale}
+                account={account}
+              />
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  }
   if (entries.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-2xl border border-gray-100 bg-white p-8 text-center">
