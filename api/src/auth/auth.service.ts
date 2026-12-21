@@ -28,6 +28,7 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private static readonly PASSWORD_RESET_MESSAGE =
     'If an account exists for this email address, we’ve sent reset instructions.';
+  // JWT_REFRESH_SECRET is used as the HMAC key for password-reset codes.
   private readonly refreshSecret: string;
   private readonly refreshExpiresIn: string;
   private readonly saltRounds: number;
@@ -510,7 +511,7 @@ export class AuthService {
       data: { tokenHash, userId, expiresAt },
     });
 
-    return { rawToken, expiresAt, id: record.id };
+    return { rawToken, id: record.id };
   }
 
   private hashToken(token: string): string {
