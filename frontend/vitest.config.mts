@@ -37,6 +37,8 @@ export default defineConfig({
       'test/admin-analytics-dashboard.test.tsx',
       'test/admin-analytics-report.vitest.ts',
       'test/google-sign-in.test.tsx',
+      'test/favorites-clean.test.tsx',
+      'test/pr211-regressions.test.tsx',
     ],
   },
 });

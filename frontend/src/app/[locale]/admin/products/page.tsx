@@ -1,6 +1,7 @@
 'use client';
 
 import { AdminEditLink, AdminIconButton } from '@/components/AdminIconAction';
+import { primaryButtonClass } from '@/components/adminButtonStyles';
 
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
@@ -168,19 +169,10 @@ function AdminProductsList() {
         <div className="flex gap-3">
           <Link
             href="/admin/products/new"
-            className="rounded-xl bg-gray-300 px-4 py-2 text-sm font-medium text-dark"
+            className={`${primaryButtonClass} w-full sm:w-auto`}
           >
             {t('create')}
           </Link>
-
-          <button
-            type="button"
-            onClick={loadProducts}
-            disabled={processingId !== null}
-            className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700"
-          >
-            {t('refresh')}
-          </button>
         </div>
       </div>
 
