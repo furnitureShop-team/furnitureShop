@@ -90,6 +90,10 @@ for (const locale of ['ru', 'ky', 'en'] as const) {
 
           if (path === '/api/cart') {
             await route.fulfill({ json: { items: [] } });
+          } else if (path === '/api/wishlist' && request.method() === 'GET') {
+            await route.fulfill({
+              json: { data: [], page: 1, limit: 100, total: 0, totalPages: 0 },
+            });
           } else if (path === '/api/analytics/manager/summary') {
             await route.fulfill({
               json: {
