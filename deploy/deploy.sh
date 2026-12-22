@@ -22,8 +22,7 @@
 #            compared with the ones that ran before the deploy; skipped when
 #            migrations were applied or their state is unknown (exit 2);
 #     proxy  previous nginx config: nginx -t in a throwaway container, then
-#            the container, nginx -t inside it and reload; or Caddy on the
-#            first switch to nginx;
+#            the container, nginx -t inside it and reload;
 #     https  both previous domains answer 200.
 #
 # Release state: releases/<id>/ holds the compose files, nginx config, .env,
@@ -44,7 +43,7 @@ set -a; source .env; set +a
 
 missing=()
 for var in SITE_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD \
-           JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET; do
+           JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET SSR_CATALOG_SECRET; do
   [[ -n "${!var:-}" ]] || missing+=("$var")
 done
 if (( ${#missing[@]} )); then
@@ -55,9 +54,6 @@ fi
 log() { printf '\n==> %s\n' "$*"; }
 
 # ---- release state -----------------------------------------------------------------
-
-# Files a saved release must have to be restored with its own compose and config.
-RELEASE_FILES=(docker-compose.prod.yml nginx/default.conf.template .env image-prefix release)
 
 point_last_good() {
   if [[ -e .last-good.next && ! -L .last-good.next ]]; then
@@ -93,93 +89,11 @@ update_markers() {
   (( ${#marker_failed[@]} == 0 ))
 }
 
-# Copies a legacy release into releases/legacy-<time>: the copy is built in a
-# .tmp directory, checked to have every file a restore needs, and only then
-# renamed into place. Prints the snapshot directory.
-snapshot_legacy() { # source-dir-or-empty
-  local snap tmp f missing=()
-  snap="releases/legacy-$(date +%Y%m%d%H%M%S)"
-  tmp="$snap.tmp"
-  rm -rf "$tmp" || return 1
-  mkdir -p "$tmp" || return 1
-  if [[ -n "$1" ]]; then
-    cp -a "$1/." "$tmp/" || { rm -rf "$tmp"; return 1; }
-  fi
-  # older deploys kept these next to .last-good
-  if [[ ! -s "$tmp/release" && -s .release && ! -L .release ]]; then cp .release "$tmp/release"; fi
-  if [[ ! -s "$tmp/cert-name" && -s .cert-name && ! -L .cert-name ]]; then cp .cert-name "$tmp/cert-name"; fi
-  if [[ -n "$1" ]]; then
-    if [[ ! -s "$tmp/image-prefix" && -s .image-prefix ]]; then cp .image-prefix "$tmp/image-prefix"; fi
-    if [[ ! -f "$tmp/.env" ]]; then
-      echo "WARNING: $1 has no .env, the current .env is saved with it" >&2
-      install -m 600 .env "$tmp/.env"
-    fi
-    for f in "${RELEASE_FILES[@]}"; do
-      [[ -s "$tmp/$f" ]] || missing+=("$f")
-    done
-  else
-    # deploys before nginx (Caddy) kept only the image tag
-    [[ -s "$tmp/release" ]] || missing+=(release)
-  fi
-  if (( ${#missing[@]} )); then
-    echo "ERROR: cannot save the previous release, missing: ${missing[*]}" >&2
-    rm -rf "$tmp"
-    return 1
-  fi
-  sync && mv -T "$tmp" "$snap" || { rm -rf "$tmp"; return 1; }
-  echo "$snap"
-}
-
-# Converts the state of older deploys (.last-good directory, or only a .release
-# file) into a release directory without changing what it describes.
-#
-# The original .last-good directory is kept as .last-good.legacy. If .last-good
-# cannot be switched to the snapshot, the original directory is put back. If an
-# earlier run was interrupted after the original was moved away, it is put back
-# here and the snapshot is made again from it.
+# Removes partial release directories left by an interrupted run and links
+# .release and .cert-name to the live release.
 init_state() {
   mkdir -p releases || return 1
   find releases -mindepth 1 -maxdepth 1 -name '*.tmp' -exec rm -rf {} + || return 1
-
-  if [[ -L .last-good && ! -e .last-good && -d .last-good.legacy ]]; then
-    rm -f .last-good || return 1
-  fi
-  if [[ ! -e .last-good && ! -L .last-good && -d .last-good.legacy ]]; then
-    log "Resume an interrupted migration of .last-good"
-    mv -T .last-good.legacy .last-good || return 1
-  fi
-
-  local snap
-  if [[ -d .last-good && ! -L .last-good ]]; then
-    log "Migrate .last-good to a release directory"
-    snap="$(snapshot_legacy .last-good)" || return 1
-    if [[ -e .last-good.legacy ]]; then
-      echo "ERROR: .last-good.legacy already exists, .last-good was not changed" >&2
-      rm -rf "$snap"
-      return 1
-    fi
-    mv -T .last-good .last-good.legacy || { rm -rf "$snap"; return 1; }
-    if ! point_last_good "$snap"; then
-      echo "ERROR: could not switch .last-good to $snap, the original directory is put back" >&2
-      if [[ -L .last-good ]]; then rm -f .last-good; fi
-      if ! mv -T .last-good.legacy .last-good; then
-        echo "ERROR: could not put .last-good back, it is in .last-good.legacy" >&2
-        return 1
-      fi
-      rm -rf "$snap"
-      return 1
-    fi
-    echo ".last-good -> $snap (original directory kept as .last-good.legacy)"
-  elif [[ ! -e .last-good && -s .release && ! -L .release ]]; then
-    log "Save the running release ($(cat .release)) as a release directory"
-    snap="$(snapshot_legacy "")" || return 1
-    if ! point_last_good "$snap"; then
-      echo "ERROR: could not switch .last-good to $snap" >&2
-      rm -rf "$snap"
-      return 1
-    fi
-  fi
-
   if [[ -e .last-good ]]; then update_markers || true; fi
 }
 
@@ -229,28 +143,20 @@ dc() { IMAGE_TAG="$IMAGE_TAG" CERT_NAME="$cert_name" ./dc "$@"; }
 # image tag and certificate. A subshell, so the previous .env (domains etc.)
 # replaces the new one.
 prev_dc() (
-  if [[ -f .last-good/docker-compose.prod.yml ]]; then
-    set -a; source .last-good/.env; set +a
-    local files=(-f .last-good/docker-compose.prod.yml)
-    if [[ -f .last-good/docker-compose.override.yml ]]; then
-      files+=(-f .last-good/docker-compose.override.yml)
-    fi
-    IMAGE_TAG="$previous_tag" CERT_NAME="$previous_cert" \
-      IMAGE_API="$previous_prefix-api" IMAGE_MIGRATE="$previous_prefix-api-migrate" \
-      IMAGE_FRONTEND="$previous_prefix-frontend" \
-      docker compose "${files[@]}" "$@"
-  else
-    IMAGE_TAG="$previous_tag" CERT_NAME="$previous_cert" ./dc "$@"
+  set -a; source .last-good/.env; set +a
+  local files=(-f .last-good/docker-compose.prod.yml)
+  if [[ -f .last-good/docker-compose.override.yml ]]; then
+    files+=(-f .last-good/docker-compose.override.yml)
   fi
+  IMAGE_TAG="$previous_tag" CERT_NAME="$previous_cert" \
+    IMAGE_API="$previous_prefix-api" IMAGE_MIGRATE="$previous_prefix-api-migrate" \
+    IMAGE_FRONTEND="$previous_prefix-frontend" \
+    docker compose "${files[@]}" "$@"
 )
 
 # Domains the previous release serves.
 previous_domains() {
-  if [[ -f .last-good/.env ]]; then
-    (set -a; source .last-good/.env; echo "$SITE_DOMAIN $API_DOMAIN")
-  else
-    echo "$SITE_DOMAIN $API_DOMAIN"
-  fi
+  (set -a; source .last-good/.env; echo "$SITE_DOMAIN $API_DOMAIN")
 }
 
 # Python helpers run in the certbot container: no extra packages on the server.
@@ -319,7 +225,6 @@ running_image() {
   if running "$id"; then docker inspect -f '{{.Image}}' "$id"; fi
 }
 
-legacy_proxy="$(docker ps -aq --filter name=furnitureshop-caddy)"
 nginx_was_running=0
 running "$(dc ps -q nginx 2>/dev/null || true)" && nginx_was_running=1
 # what runs now, to check that a rollback really brings it back
@@ -328,9 +233,8 @@ declare -A previous_images=(
   [frontend]="$(running_image frontend)"
 )
 first_deploy=0
-[[ -z "$previous_tag" && -z "$legacy_proxy" ]] && (( ! nginx_was_running )) && first_deploy=1
+[[ -z "$previous_tag" ]] && first_deploy=1
 
-legacy_stopped=0
 switched=0
 schema_changed=0
 backup=""
@@ -413,28 +317,6 @@ reload_nginx() { # compose-wrapper
 
 # ---- previous release recovery ---------------------------------------------------
 
-stop_legacy_proxy() {
-  if running "$legacy_proxy"; then
-    log "Stop previous proxy"
-    docker stop "$legacy_proxy" >/dev/null
-    legacy_stopped=1
-  fi
-}
-
-start_legacy_proxy() {
-  (( legacy_stopped )) || return 0
-  docker start "$legacy_proxy" >/dev/null || return 1
-  legacy_stopped=0
-  echo "Previous proxy container is running again"
-}
-
-# Caddy is started and answers over HTTPS for the previous domains.
-restore_legacy_proxy() {
-  (( legacy_stopped )) || return 0
-  start_legacy_proxy || { echo "ERROR: could not start the previous proxy" >&2; return 1; }
-  previous_endpoints_ok
-}
-
 # The api and frontend containers run the images of the previous release:
 # the ones that ran before this deploy, or the previous tag if none ran.
 app_images_restored() {
@@ -466,15 +348,12 @@ app_images_restored() {
 # Brings the previous release back in three checked steps (app, proxy, HTTPS)
 # and prints what each of them ended with. Fails unless all three succeeded.
 recover() {
-  local app proxy https=not-checked
+  local app proxy https
   log "Restore previous release"
   dc logs --tail=80 api frontend nginx >&2 || true
 
   # 1. app
-  if [[ -z "$previous_tag" ]]; then
-    echo "ERROR: the previous app version is unknown, $IMAGE_TAG keeps running" >&2
-    app=unknown-previous
-  elif [[ "$previous_tag" == "$IMAGE_TAG" ]]; then
+  if [[ "$previous_tag" == "$IMAGE_TAG" ]]; then
     app=unchanged
   elif (( schema_changed )) && [[ "${ROLLBACK_AFTER_MIGRATIONS:-false}" != true ]]; then
     echo "ERROR: migrations were applied (or their state is unknown), $previous_tag is not started automatically." >&2
@@ -483,14 +362,7 @@ recover() {
     app=skipped-migrations
   else
     log "App -> $previous_tag"
-    local started=1
-    if (( legacy_stopped )); then
-      # first switch: the old app runs behind Caddy, no saved nginx release yet
-      IMAGE_TAG="$previous_tag" ./dc up -d --no-deps api frontend || started=0
-    else
-      prev_dc up -d --no-deps api frontend || started=0
-    fi
-    if (( started )) && app_images_restored; then
+    if prev_dc up -d --no-deps api frontend && app_images_restored; then
       app=restored
     else
       echo "ERROR: app rollback failed" >&2
@@ -499,34 +371,21 @@ recover() {
   fi
 
   # 2. proxy
-  if (( legacy_stopped )); then
-    log "Proxy -> previous proxy"
-    dc stop nginx certbot >/dev/null 2>&1 || true
-    if start_legacy_proxy; then proxy=restored; else
-      echo "ERROR: could not start the previous proxy" >&2
-      proxy=failed
-    fi
-  elif (( nginx_was_running )); then
-    log "Proxy -> previous nginx config"
-    if ! nginx_config_ok prev_dc; then
-      echo "ERROR: the previous nginx config fails nginx -t, the running nginx is kept" >&2
-      proxy=failed
-    elif ! prev_dc up -d --no-deps nginx; then
-      echo "ERROR: could not start the previous nginx" >&2
-      proxy=failed
-    elif ! reload_nginx prev_dc; then
-      proxy=failed
-    else
-      proxy=restored
-    fi
+  log "Proxy -> previous nginx config"
+  if ! nginx_config_ok prev_dc; then
+    echo "ERROR: the previous nginx config fails nginx -t, the running nginx is kept" >&2
+    proxy=failed
+  elif ! prev_dc up -d --no-deps nginx; then
+    echo "ERROR: could not start the previous nginx" >&2
+    proxy=failed
+  elif ! reload_nginx prev_dc; then
+    proxy=failed
   else
-    proxy=none
+    proxy=restored
   fi
 
-  # 3. https: checked whenever a proxy runs, to report the real state
-  if [[ "$proxy" != none ]]; then
-    if previous_endpoints_ok; then https=ok; else https=failed; fi
-  fi
+  # 3. https: checked even if a step failed, to report the real state
+  if previous_endpoints_ok; then https=ok; else https=failed; fi
 
   echo "Migrations are not reverted, backup: ${backup:-none}" >&2
   echo "Rollback result: app=$app, proxy=$proxy, https=$https" >&2
@@ -558,9 +417,6 @@ on_exit() {
         echo "ERROR: RECOVERY INCOMPLETE, manual action required" >&2
         code=2
       fi
-    elif ! restore_legacy_proxy; then
-      echo "ERROR: the previous proxy is not serving, manual action required" >&2
-      code=2
     fi
   fi
   exit "$code"
@@ -582,8 +438,7 @@ ensure_cert() {
       # the running nginx answers ACME challenges on port 80: no downtime
       mode=(--webroot -w /var/www/certbot)
     else
-      # port 80 must be free for the standalone server (Caddy is back right after)
-      stop_legacy_proxy
+      # first deploy (or nginx is down): certbot answers on port 80 itself
       mode=(--standalone)
       run_args=(-p 80:80)
     fi
@@ -591,10 +446,6 @@ ensure_cert() {
       certonly "${mode[@]}" --non-interactive --agree-tos -m "$ACME_EMAIL" \
       ${ACME_SERVER:+--server "$ACME_SERVER"} \
       --cert-name "$cert_name" -d "$SITE_DOMAIN" -d "$API_DOMAIN"
-    if ! restore_legacy_proxy; then
-      echo "ERROR: the previous proxy is not serving after the certificate was issued" >&2
-      exit 2
-    fi
   fi
 
   log "Check TLS certificate $cert_name"
@@ -647,7 +498,6 @@ fi
 
 log "Start $IMAGE_TAG"
 switched=1
-stop_legacy_proxy
 dc up -d api frontend nginx certbot
 reload_nginx dc
 
@@ -661,9 +511,6 @@ publish_release || { echo "ERROR: release state not saved, rolling back" >&2; ex
 finished=1
 markers_ok=1
 update_markers || markers_ok=0
-if [[ -n "$legacy_proxy" ]]; then
-  docker rm -f "$legacy_proxy" >/dev/null || true
-fi
 if [[ -n "$previous_cert" && "$previous_cert" != "$cert_name" ]]; then
   dc run --rm --no-deps --entrypoint certbot certbot \
     delete --non-interactive --cert-name "$previous_cert" >/dev/null 2>&1 || true

@@ -4,6 +4,8 @@ export type AdminUserRole = 'USER' | 'MANAGER' | 'ADMIN' | 'WAREHOUSE';
 
 export type AssignableUserRole = 'USER' | 'MANAGER' | 'WAREHOUSE';
 
+export type StaffUserRole = Exclude<AssignableUserRole, 'USER'>;
+
 export type AdminUserType = 'INDIVIDUAL' | 'COMPANY';
 
 export interface AdminUser {
@@ -14,6 +16,11 @@ export interface AdminUser {
   role: AdminUserRole;
   userType: AdminUserType;
   createdAt: string;
+}
+
+export interface ManagedStaffUser extends AdminUser {
+  role: StaffUserRole;
+  canRevokeStaffAccess: boolean;
 }
 
 export interface RoleAssignmentAuditEntry {
@@ -41,9 +48,12 @@ export interface AdminUsersQuery {
 }
 
 export const getAdminUsers = async (query: AdminUsersQuery) => {
-  const response = await axiosApi.get<PaginatedResult<AdminUser>>('/users', {
-    params: query,
-  });
+  const response = await axiosApi.get<PaginatedResult<ManagedStaffUser>>(
+    '/users',
+    {
+      params: query,
+    },
+  );
 
   return response.data;
 };
@@ -61,7 +71,7 @@ export interface CreateAdminUserInput {
   username: string;
   password: string;
   displayName?: string;
-  role: AssignableUserRole;
+  role: StaffUserRole;
 }
 
 export const createAdminUser = async (input: CreateAdminUserInput) => {

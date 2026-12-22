@@ -210,6 +210,12 @@ describe('AuthService', () => {
       const result = await service.refresh(rawToken);
 
       expect(result.accessToken).toBe('new-access-token');
+      expect(jwtService.sign).toHaveBeenCalledWith({
+        sub: 'user-1',
+        userId: 'user-1',
+        role: Role.USER,
+        tokenUse: 'access',
+      });
       expect(prismaService.refreshToken.update).toHaveBeenCalledWith({
         where: { id: 'old-token-id' },
         data: { revokedAt: expect.any(Date), replacedBy: 'new-token-id' },

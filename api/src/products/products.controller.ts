@@ -1,4 +1,5 @@
 import { ProductsService } from './products.service.js';
+import { SsrCatalog } from '../common/decorators/ssr-catalog.decorator.js';
 import { FindProductsDto } from './dto/find-products.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
@@ -35,6 +36,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @SsrCatalog()
   findAll(@Query() query: FindProductsDto) {
     return this.productsService.findAll(query);
   }
@@ -61,6 +63,7 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @SsrCatalog()
   findOne(@Param('id') id: string, @Query() query: LocaleQueryDto) {
     return this.productsService.findOne(id, query.locale);
   }

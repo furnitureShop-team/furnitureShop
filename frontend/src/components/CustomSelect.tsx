@@ -26,6 +26,7 @@ interface CustomSelectProps {
   ariaLabel?: string;
   ariaLabelledBy?: string;
   placeholder?: string;
+  triggerPrefix?: string;
   disabled?: boolean;
   required?: boolean;
   variant?: CustomSelectVariant;
@@ -43,6 +44,7 @@ export function CustomSelect({
   ariaLabel,
   ariaLabelledBy,
   placeholder,
+  triggerPrefix,
   disabled = false,
   required = false,
   variant = 'admin',
@@ -278,6 +280,7 @@ export function CustomSelect({
         } ${buttonClassName}`}
       >
         <span className="truncate">
+          {triggerPrefix ? `${triggerPrefix} ` : ''}
           {selectedOption?.label ?? placeholder ?? ''}
         </span>
 

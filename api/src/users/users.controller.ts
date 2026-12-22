@@ -26,8 +26,8 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  findAll(@Query() query: FindManagedUsersDto) {
-    return this.usersService.findAllForRoleManagement(query);
+  findAll(@Query() query: FindManagedUsersDto, @Req() request: AuthRequest) {
+    return this.usersService.findAllForRoleManagement(request.user!.id, query);
   }
 
   @Get('role-audit')

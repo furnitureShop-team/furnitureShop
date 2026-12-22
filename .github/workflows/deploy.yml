@@ -18,31 +18,54 @@ env:
   COMMIT_MSG: ${{ github.event.head_commit.message }}
 
 jobs:
-  # Only commits that came to master through a merged PR are deployed.
+  # Only commits that came to master through a merged PR are deployed, and only
+  # if backend and frontend CI passed on that PR: they are not run again here.
   guard:
-    name: Came from a merged PR
+    name: Merged PR with passed checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
+      checks: read
     steps:
       - name: Check the commit belongs to a merged PR into master
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUIRED_CHECKS: |
+            Backend tests and lint
+            Frontend lint
         run: |
           if [ "$GITHUB_REF" != "refs/heads/master" ]; then
             echo "::error::Deploy runs only from master (got $GITHUB_REF)."
             exit 1
           fi
-          prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-            --jq '[.[] | select(.merged_at != null and .base.ref == "master") | "#\(.number) \(.head.ref) -> \(.base.ref)"] | join(", ")')"
-          if [ -z "$prs" ]; then
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "master")] | first // empty')"
+          if [ -z "$pr" ]; then
             echo "::error::Commit ${GITHUB_SHA::7} was pushed to master directly, not through a merged PR."
             exit 1
           fi
-          echo "Merged PR: $prs"
-          echo "Deploying ${GITHUB_SHA::7} from PR $prs" >> "$GITHUB_STEP_SUMMARY"
+          number="$(jq -r .number <<<"$pr")"
+          head_sha="$(jq -r .head.sha <<<"$pr")"
+          echo "Merged PR: #$number $(jq -r .head.ref <<<"$pr") -> master (head ${head_sha::7})"
+
+          # latest run of every check on the PR head
+          checks="$(gh api "repos/$GITHUB_REPOSITORY/commits/$head_sha/check-runs?per_page=100" \
+            --jq '.check_runs | group_by(.name) | map(max_by(.started_at)) | .[] | [.name, .status, (.conclusion // "")] | @tsv')"
+          failed=0
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            result="$(awk -F'\t' -v n="$name" '$1 == n { print $2 "/" $3 }' <<<"$checks")"
+            if [ "$result" = "completed/success" ]; then
+              echo "ok: $name"
+            else
+              echo "::error::Check '$name' on PR #$number is ${result:-missing}."
+              failed=1
+            fi
+          done <<<"$REQUIRED_CHECKS"
+          [ "$failed" -eq 0 ] || exit 1
+          echo "Deploying ${GITHUB_SHA::7} from PR #$number (checks passed)" >> "$GITHUB_STEP_SUMMARY"
 
   notify-start:
     name: Telegram (start)
@@ -60,19 +83,12 @@ jobs:
         env:
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TG_THREAD: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: bash .github/scripts/notify-telegram.sh start
-
-  backend-ci:
-    needs: guard
-    uses: ./.github/workflows/backend-ci.yml
-
-  frontend-ci:
-    needs: guard
-    uses: ./.github/workflows/frontend-ci.yml
 
   build:
     name: Build & push ${{ matrix.name }}
-    needs: [backend-ci, frontend-ci]
+    needs: guard
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -152,9 +168,8 @@ jobs:
         env:
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TG_THREAD: ${{ secrets.TELEGRAM_THREAD_ID }}
           S_GUARD: success
-          S_BACKEND: success
-          S_FRONTEND: success
           S_BUILD: success
         run: bash .github/scripts/notify-telegram.sh update "${{ needs.notify-start.outputs.message_id }}"
 
@@ -185,8 +200,8 @@ jobs:
       - name: Upload deploy files
         run: |
           scp -r deploy/docker-compose.prod.yml deploy/deploy.sh deploy/dc deploy/nginx \
-            deploy/.env.production.example "deploy-target:$APP_DIR/"
-          ssh deploy-target "chmod +x $APP_DIR/deploy.sh $APP_DIR/dc"
+            deploy/backup.sh deploy/restore.sh deploy/.env.production.example "deploy-target:$APP_DIR/"
+          ssh deploy-target "chmod +x $APP_DIR/deploy.sh $APP_DIR/dc $APP_DIR/backup.sh $APP_DIR/restore.sh"
 
       - name: Log the server in to GHCR
         env:
@@ -209,7 +224,7 @@ jobs:
 
   notify-finish:
     name: Telegram (result)
-    needs: [guard, notify-start, backend-ci, frontend-ci, build, deploy]
+    needs: [guard, notify-start, build, deploy]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -221,9 +236,8 @@ jobs:
       - env:
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TG_THREAD: ${{ secrets.TELEGRAM_THREAD_ID }}
           S_GUARD: ${{ needs.guard.result }}
-          S_BACKEND: ${{ needs.backend-ci.result }}
-          S_FRONTEND: ${{ needs.frontend-ci.result }}
           S_BUILD: ${{ needs.build.result }}
           S_DEPLOY: ${{ needs.deploy.result }}
         run: bash .github/scripts/notify-telegram.sh finish "${{ needs.notify-start.outputs.message_id }}"

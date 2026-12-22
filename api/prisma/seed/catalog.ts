@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { createFixtureSlugMap } from '../seed-utils.ts';
 import { assetBase, fixture, id } from './helpers.ts';
+import { demoProductNamesKy } from './catalog-names.ts';
 
 export async function seedCatalog(
   db: Prisma.TransactionClient,
@@ -734,7 +735,7 @@ export async function seedCatalog(
 
     const productData = {
       name: title,
-      nameKy: `Эмерек ${name.replaceAll('-', ' ')}`,
+      nameKy: demoProductNamesKy[name] ?? title,
       nameEn: (
         legacyProductSlugNames[name] ?? name.replaceAll('-', ' ')
       ).replace(/\b\w/g, (character) => character.toUpperCase()),

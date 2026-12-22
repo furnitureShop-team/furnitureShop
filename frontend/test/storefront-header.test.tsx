@@ -218,6 +218,99 @@ it('changes locale without losing filters and closes the menu', async () => {
   expect(menu.classList.contains('hidden')).toBe(true);
 });
 
+it('opens the mobile language selector when clicking its label', async () => {
+  const { menu, user } = setup();
+
+  await user.click(
+    screen.getByRole('button', {
+      name: en.Nav.openMenu,
+    }),
+  );
+
+  const languageTrigger = within(menu).getByRole('combobox', {
+    name: en.Nav.language,
+  });
+
+  const languageText = within(languageTrigger).getByText(
+    `${en.Nav.language}: EN`,
+  );
+
+  expect(languageTrigger.contains(languageText)).toBe(true);
+
+  await user.click(languageText);
+
+  expect(languageTrigger.getAttribute('aria-expanded')).toBe('true');
+
+  expect(
+    screen.getByRole('listbox', {
+      name: en.Nav.language,
+    }),
+  ).toBeTruthy();
+
+  await user.click(
+    screen.getByRole('option', {
+      name: 'KY',
+    }),
+  );
+
+  expect(state.replace).toHaveBeenCalledExactlyOnceWith(
+    '/catalog?new=true&page=2',
+    { locale: 'ky' },
+  );
+
+  expect(menu.classList.contains('hidden')).toBe(true);
+});
+
+it('removes the language dropdown when mobile navigation closes', async () => {
+  const { menu, user } = setup();
+
+  await user.click(
+    screen.getByRole('button', {
+      name: en.Nav.openMenu,
+    }),
+  );
+
+  const languageTrigger = within(menu).getByRole('combobox', {
+    name: en.Nav.language,
+  });
+
+  await user.click(languageTrigger);
+
+  expect(
+    screen.getByRole('listbox', {
+      name: en.Nav.language,
+    }),
+  ).toBeTruthy();
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: en.Nav.closeMenu,
+    }),
+  );
+
+  expect(menu.classList.contains('hidden')).toBe(true);
+
+  expect(
+    screen.queryByRole('listbox', {
+      name: en.Nav.language,
+    }),
+  ).toBeNull();
+
+  await user.click(
+    screen.getByRole('button', {
+      name: en.Nav.openMenu,
+    }),
+  );
+
+  expect(
+    within(menu)
+      .getByRole('combobox', {
+        name: en.Nav.language,
+      })
+      .getAttribute('aria-expanded'),
+  ).toBe('false');
+});
+
 it('keeps catalog filters in the navigation destination and closes on navigation', async () => {
   const { menu, user } = setup();
   await user.click(screen.getByRole('button', { name: en.Nav.openMenu }));
@@ -320,20 +413,19 @@ it.each([
   { accountState: 'guest', signedIn: false },
   { accountState: 'authenticated', signedIn: true },
 ])(
-  'keeps search and omits inactive favorites from the $accountState header with the mobile menu closed and open',
+  'keeps search and favorites in the $accountState header with the mobile menu closed and open',
   async ({ signedIn }) => {
     state.user = signedIn ? account('USER') : null;
 
     const { menu, user } = setup();
     const header = screen.getByRole('banner');
-    const inactiveControls =
-      '[aria-label="Favorites"], [aria-label="Nav.favorites"]';
+    const favoritesLink = `[aria-label="${en.Nav.favorites}"]`;
     const trigger = within(header).getByRole('button', {
       name: en.Nav.openMenu,
     });
     const desktopNav = within(header).getByRole('navigation', { name: '' });
 
-    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(header.querySelector(favoritesLink)).not.toBeNull();
     expect(
       within(header)
         .getByRole('button', { name: en.Nav.search })
@@ -353,7 +445,7 @@ it.each([
 
     await user.click(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(header.querySelector(inactiveControls)).toBeNull();
+    expect(header.querySelector(favoritesLink)).not.toBeNull();
     expect(
       within(menu).getByRole('combobox', { name: en.Nav.language }),
     ).toBeTruthy();
