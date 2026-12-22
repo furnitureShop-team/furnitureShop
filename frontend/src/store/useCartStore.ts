@@ -13,6 +13,11 @@ export interface CartItem extends Product {
   quantity: number;
 }
 
+export type AddToCartResult =
+  | { status: 'added'; quantity: number }
+  | { status: 'not-ready' }
+  | { status: 'not-added' };
+
 interface CartStore {
   mode: 'guest' | 'authed';
   items: CartEntry[];
@@ -26,7 +31,7 @@ interface CartStore {
   retryMerge: () => Promise<void>;
 
   setMode: (mode: 'guest' | 'authed') => Promise<void>;
-  addToCart: (product: Product, quantity?: number) => Promise<void>;
+  addToCart: (product: Product, quantity?: number) => Promise<AddToCartResult>;
   updateQuantity: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
   clearCart: () => Promise<void>;
@@ -34,6 +39,21 @@ interface CartStore {
 
   getTotalCount: () => number;
   getTotalPrice: () => number;
+}
+
+export function isCartReadyForAdd(state: CartStore): boolean {
+  return (
+    !state.isMergePending && (state.mode === 'guest' || state.isMergeCompleted)
+  );
+}
+
+function getAddResult(
+  previous: number,
+  next: number,
+  requested: number,
+): AddToCartResult {
+  const quantity = Math.min(next - previous, requested);
+  return quantity > 0 ? { status: 'added', quantity } : { status: 'not-added' };
 }
 
 function getStock(product: Product): number {
@@ -205,18 +225,23 @@ export const useCartStore = create<CartStore>()(
       },
 
       addToCart: async (product, quantity = 1) => {
-        if (!Number.isSafeInteger(quantity) || quantity <= 0) return;
-        if (get().mode === 'authed' && !get().isMergeCompleted) return;
+        if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+          return { status: 'not-added' };
+        }
+        const state = get();
+        if (!useCartStore.persist.hasHydrated() || !isCartReadyForAdd(state)) {
+          return { status: 'not-ready' };
+        }
+        const previousQuantity =
+          state.items.find((item) => item.productId === product.id)?.quantity ??
+          0;
 
-        if (get().mode === 'guest') {
+        if (state.mode === 'guest') {
+          const nextQuantity = Math.min(
+            previousQuantity + quantity,
+            getStock(product),
+          );
           set((state) => {
-            const existing = state.items.find(
-              (item) => item.productId === product.id,
-            );
-            const nextQuantity = Math.min(
-              (existing?.quantity ?? 0) + quantity,
-              getStock(product),
-            );
             const otherItems = state.items.filter(
               (item) => item.productId !== product.id,
             );
@@ -231,7 +256,7 @@ export const useCartStore = create<CartStore>()(
                   : otherItems,
             };
           });
-          return;
+          return getAddResult(previousQuantity, nextQuantity, quantity);
         }
 
         const prevItems = get().items;
@@ -267,6 +292,7 @@ export const useCartStore = create<CartStore>()(
               products: { ...state.products, [data.productId]: data.product },
             };
           });
+          return getAddResult(previousQuantity, data.quantity, quantity);
         } catch (e) {
           set({ items: prevItems, products: prevProducts });
           throw e;
