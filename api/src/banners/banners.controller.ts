@@ -16,6 +16,7 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
+import { SsrCatalog } from '../common/decorators/ssr-catalog.decorator.js';
 import { Role } from '@prisma/client';
 import { BannersService } from './banners.service.js';
 import { CreateBannerDto } from './dto/create-banner.dto.js';
@@ -72,6 +73,7 @@ export class BannersController {
   ) {}
 
   @Get()
+  @SsrCatalog()
   findActive() {
     return this.bannersService.findActive();
   }

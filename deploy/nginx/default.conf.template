@@ -81,6 +81,8 @@ server {
         proxy_set_header X-Forwarded-For "";
         proxy_set_header Forwarded "";
         proxy_set_header X-Ingress-Proxy-Secret "${INGRESS_SHARED_SECRET}";
+        proxy_set_header X-SSR-Catalog-Secret "";
+        proxy_set_header X-SSR-Client-IP "";
 
         proxy_read_timeout 60s;
     }
@@ -105,6 +107,8 @@ server {
         proxy_set_header X-Real-IP "";
         proxy_set_header Forwarded "";
         proxy_set_header X-Ingress-Proxy-Secret "";
+        proxy_set_header X-SSR-Catalog-Secret "";
+        proxy_set_header X-SSR-Client-IP "";
 
         proxy_read_timeout 60s;
     }

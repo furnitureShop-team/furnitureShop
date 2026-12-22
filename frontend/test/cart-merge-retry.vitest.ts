@@ -47,6 +47,43 @@ beforeEach(() => {
 });
 
 describe('cart merge retry (F-12)', () => {
+  it('keeps the latest language when an older guest product request finishes later', async () => {
+    let finishOld!: (value: Product) => void;
+    vi.mocked(cartApi.getProduct)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishOld = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({ ...product, name: 'Sofa' });
+    const older = useCartStore.getState().refreshCart('ky');
+    await useCartStore.getState().refreshCart('en');
+    finishOld({ ...product, name: 'Эски диван' });
+    await older;
+    expect(useCartStore.getState().products[product.id]?.name).toBe('Sofa');
+    expect(useCartStore.getState().items).toEqual(guestItems);
+    expect(cartApi.getProduct).toHaveBeenNthCalledWith(1, product.id, 'ky');
+    expect(cartApi.getProduct).toHaveBeenNthCalledWith(2, product.id, 'en');
+  });
+
+  it('does not replace a successful locale refresh with an older network error', async () => {
+    let rejectOld!: (error: Error) => void;
+    vi.mocked(cartApi.getProduct)
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectOld = reject;
+          }),
+      )
+      .mockResolvedValueOnce({ ...product, name: 'Sofa' });
+    const older = useCartStore.getState().refreshCart('ru');
+    await useCartStore.getState().refreshCart('en');
+    rejectOld(new Error('old network error'));
+    await older;
+    expect(useCartStore.getState().status).toBe('ready');
+    expect(useCartStore.getState().products[product.id]?.name).toBe('Sofa');
+  });
   it('keeps guest items and authed mode after a merge failure', async () => {
     vi.mocked(cartApi.merge).mockRejectedValueOnce(new Error('network failed'));
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
