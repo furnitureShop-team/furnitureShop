@@ -1,9 +1,9 @@
 import 'server-only';
-
 import { cache } from 'react';
 import type { Product, ProductPage } from '@/types/product';
 import type { Category } from '@/types/category';
 import type { Banner } from '@/types/banner';
+import type { AboutContent, AboutLocale } from '@/types/about';
 import { fetchPublicProductsPage } from './publicProductsApi.ts';
 import type { PublicProductFilters } from './storefrontSearchQuery.ts';
 
@@ -74,3 +74,30 @@ export const getProductById = cache(
     return response.json();
   },
 );
+
+export const getAboutContent = async (
+  locale: AboutLocale,
+): Promise<AboutContent> => {
+  const params = new URLSearchParams({ locale });
+  const url = `${serverApiUrl}/about?${params.toString()}`;
+
+  const response = await fetch(url, {
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch About page: HTTP ${response.status}`);
+  }
+
+  const data = (await response.json()) as AboutContent;
+
+  if (
+    typeof data.title !== 'string' ||
+    typeof data.description !== 'string' ||
+    !Array.isArray(data.highlights)
+  ) {
+    throw new Error('GET /about returned an invalid response');
+  }
+
+  return data;
+};

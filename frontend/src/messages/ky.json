@@ -681,8 +681,9 @@
       "orders": "Буйрутмалар",
       "users": "Колдонуучулар",
       "banners": "Баннерлер",
-      "analytics": "Аналитика",
-      "contacts": "Байланыштар"
+      "contacts": "Байланыштар",
+      "about": "Биз жөнүндө",
+      "analytics": "Аналитика"
     },
     "roles": {
       "USER": "Кардар",
@@ -691,6 +692,38 @@
       "WAREHOUSE": "Кампа кызматкери"
     },
     "language": "Тил"
+  },
+  "AdminAbout": {
+    "title": "«Биз жөнүндө» барагы",
+    "description": "Барактын аталышын, кириш сөзүн жана карточкаларын үч тилде башкарыңыз.",
+    "loading": "Мазмун жүктөлүүдө...",
+    "loadError": "Барактын мазмунун жүктөө мүмкүн болбоду.",
+    "pageContent": "Негизги мазмун",
+    "pageTitle": "Барактын аталышы",
+    "pageDescription": "Кириш сөз",
+    "savePage": "Негизги мазмунду сактоо",
+    "pageSaveSuccess": "Негизги мазмун сакталды.",
+    "highlights": "Артыкчылыктар карточкалары",
+    "addHighlight": "Карточка кошуу",
+    "highlightTitle": "Карточканын аталышы",
+    "highlightDescription": "Карточканын сүрөттөмөсү",
+    "createHighlight": "Карточка түзүү",
+    "updateHighlight": "Карточканы сактоо",
+    "deleteHighlight": "Өчүрүү",
+    "confirmDelete": "Бул карточканы өчүрөсүзбү?",
+    "highlightCreateSuccess": "Карточка кошулду.",
+    "highlightUpdateSuccess": "Карточка сакталды.",
+    "highlightDeleteSuccess": "Карточка өчүрүлдү.",
+    "saveError": "Өзгөртүүлөрдү сактоо мүмкүн болбоду.",
+    "deleteError": "Карточканы өчүрүү мүмкүн болбоду.",
+    "emptyHighlights": "Азырынча карточкалар жок.",
+    "saving": "Сакталууда...",
+    "creating": "Кошулууда...",
+    "locales": {
+      "ru": "Орусча",
+      "ky": "Кыргызча",
+      "en": "Англисче"
+    }
   },
   "AdminUsers": {
     "title": "Колдонуучулар",

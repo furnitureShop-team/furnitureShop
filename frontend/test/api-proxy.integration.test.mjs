@@ -213,10 +213,15 @@ test(
     });
 
     const nextUrl = `http://127.0.0.1:${nextPort}`;
-    // The storefront home page fetches catalog data from the upstream API.
+    // Wait for Next.js to start. The About page performs a direct
+    // server-side API request, which is unrelated to the proxy test.
     await waitForNext(`${nextUrl}/ru/about`, nextProcess, () =>
       nextLogs.join(''),
     );
+
+    // Ignore requests made while rendering the About page.
+    receivedForwardedFor.length = 0;
+    receivedPaths.length = 0;
 
     const publicImage = await fetch(
       `${nextUrl}/_next/image?${new URLSearchParams({
@@ -259,6 +264,11 @@ test(
         `/${locale}/admin/warehouse?source=test`,
       );
     }
+
+    // Ignore requests made while rendering the About page
+    // and checking warehouse redirects.
+    receivedForwardedFor.length = 0;
+    receivedPaths.length = 0;
 
     const directResponse = await fetch(`${nextUrl}/api/client-ip`, {
       headers: {

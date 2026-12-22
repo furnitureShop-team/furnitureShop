@@ -681,8 +681,9 @@
       "orders": "Заказы",
       "users": "Пользователи",
       "banners": "Баннеры",
-      "analytics": "Аналитика",
-      "contacts": "Контакты"
+      "contacts": "Контакты",
+      "about": "О нас",
+      "analytics": "Аналитика"
     },
     "roles": {
       "USER": "Покупатель",
@@ -691,6 +692,38 @@
       "WAREHOUSE": "Кладовщик"
     },
     "language": "Язык"
+  },
+  "AdminAbout": {
+    "title": "Страница «О нас»",
+    "description": "Редактируйте заголовок, введение и карточки на русском, кыргызском и английском языках.",
+    "loading": "Загрузка содержимого...",
+    "loadError": "Не удалось загрузить содержимое страницы.",
+    "pageContent": "Основное содержимое",
+    "pageTitle": "Заголовок страницы",
+    "pageDescription": "Введение",
+    "savePage": "Сохранить основное содержимое",
+    "pageSaveSuccess": "Основное содержимое сохранено.",
+    "highlights": "Карточки преимуществ",
+    "addHighlight": "Добавить карточку",
+    "highlightTitle": "Заголовок карточки",
+    "highlightDescription": "Описание карточки",
+    "createHighlight": "Создать карточку",
+    "updateHighlight": "Сохранить карточку",
+    "deleteHighlight": "Удалить",
+    "confirmDelete": "Удалить эту карточку?",
+    "highlightCreateSuccess": "Карточка добавлена.",
+    "highlightUpdateSuccess": "Карточка сохранена.",
+    "highlightDeleteSuccess": "Карточка удалена.",
+    "saveError": "Не удалось сохранить изменения.",
+    "deleteError": "Не удалось удалить карточку.",
+    "emptyHighlights": "Карточек пока нет.",
+    "saving": "Сохранение...",
+    "creating": "Добавление...",
+    "locales": {
+      "ru": "Русский",
+      "ky": "Кыргызский",
+      "en": "Английский"
+    }
   },
   "AdminUsers": {
     "title": "Пользователи",
