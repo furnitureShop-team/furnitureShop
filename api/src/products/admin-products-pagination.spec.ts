@@ -146,6 +146,7 @@ describe('Admin product pagination HTTP API', () => {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
         id: where.id,
         role: where.id === 'admin' ? Role.ADMIN : Role.USER,
+        authVersion: 0,
       })),
     },
     $transaction: vi.fn(

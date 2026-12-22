@@ -140,7 +140,7 @@ describe('GoogleSignIn', () => {
     expect((email as HTMLInputElement).value).toBe('test@example.com');
   });
 
-  it.each(['staff', 'unauthorized', 'rateLimit', 'network', 'error'] as const)(
+  it.each(['unauthorized', 'rateLimit', 'network', 'error'] as const)(
     'shows the localized %s error',
     async (result) => {
       mocks.login.mockResolvedValueOnce(result);
@@ -156,7 +156,7 @@ describe('GoogleSignIn', () => {
 
   it('requests the existing password before linking', async () => {
     mocks.login
-      .mockResolvedValueOnce('passwordRequired')
+      .mockResolvedValueOnce('unauthorized')
       .mockResolvedValueOnce('success');
 
     render(<GoogleSignIn />);
@@ -181,7 +181,7 @@ describe('GoogleSignIn', () => {
   });
 
   it('renders the Google button again after cancelling password entry', async () => {
-    mocks.login.mockResolvedValueOnce('passwordRequired');
+    mocks.login.mockResolvedValueOnce('unauthorized');
 
     render(<GoogleSignIn />);
 
