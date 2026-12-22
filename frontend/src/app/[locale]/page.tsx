@@ -2,20 +2,23 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
 import Banner from '@/widgets/Banner/Banner';
+import Hero, { type HeroContent } from '@/widgets/Hero/Hero';
 import CategorySection from '@/widgets/CategorySection/CategorySection';
 import NewArrivals from '@/widgets/NewArrivals/NewArrivals';
 import {
   getProducts,
   getCategories,
   getActiveBanners,
+  getHeroBanner,
 } from '@/lib/serverApi.ts';
 import {
   getImageRemotePatterns,
   prepareBannerImage,
 } from '@/lib/imageRemotePatterns';
-import Image from 'next/image';
 
 const imageRemotePatterns = getImageRemotePatterns();
+const DEFAULT_HERO_IMAGE =
+  'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000';
 
 export default async function Home() {
   const [t, requestedLocale] = await Promise.all([
@@ -28,7 +31,8 @@ export default async function Home() {
     getProducts({ new: true, limit: 4, locale }),
     getProducts({ sale: true, limit: 4, locale }),
     getCategories(locale),
-    getActiveBanners(),
+    getActiveBanners(locale),
+    getHeroBanner(locale),
   ]);
 
   const [
@@ -36,6 +40,7 @@ export default async function Home() {
     saleProductsResult,
     categoriesResult,
     bannersResult,
+    heroResult,
   ] = results;
 
   const newProducts =
@@ -52,6 +57,38 @@ export default async function Home() {
         }))
       : [];
 
+  if (heroResult.status === 'rejected') {
+    console.error('Failed to load hero banner:', heroResult.reason);
+  }
+
+  // The configured hero, or the built-in one when none is active (or the API
+  // is unavailable): the homepage always has a hero.
+  const heroBanner =
+    heroResult.status === 'fulfilled' ? heroResult.value : null;
+  const heroImage = heroBanner
+    ? prepareBannerImage(heroBanner.image, imageRemotePatterns)
+    : null;
+  const hero: HeroContent =
+    heroBanner && heroImage?.image
+      ? {
+          title: heroBanner.title,
+          subtitle: heroBanner.subtitle,
+          buttonText: heroBanner.buttonText || t('Hero.cta'),
+          link: heroBanner.link,
+          image: heroImage.image,
+          alt: heroBanner.alt || heroBanner.title,
+          unoptimized: heroImage.unoptimized,
+        }
+      : {
+          title: t('Hero.title'),
+          subtitle: t('Hero.subtitle'),
+          buttonText: t('Hero.cta'),
+          link: '/catalog',
+          image: DEFAULT_HERO_IMAGE,
+          alt: t('Hero.title'),
+          unoptimized: false,
+        };
+
   if (newProductsResult.status === 'rejected') {
     console.error('Failed to load new arrivals:', newProductsResult.reason);
   }
@@ -67,35 +104,7 @@ export default async function Home() {
 
   return (
     <div className="bg-bone text-charcoal min-h-screen">
-      <section className="relative flex h-[85svh] min-h-[28rem] items-center justify-center overflow-hidden">
-        <Image
-          src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000"
-          alt={t('Hero.title')}
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover"
-        />
-
-        <div className="absolute inset-0 bg-black/50" />
-
-        <div className="relative z-10 mx-auto w-full max-w-4xl px-4 text-center text-white">
-          <h1 className="mx-auto mb-5 max-w-4xl text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.08] tracking-tight">
-            {t('Hero.title')}
-          </h1>
-
-          <p className="mx-auto mb-7 max-w-3xl text-base font-light leading-relaxed text-gray-200 sm:text-lg lg:mb-10 lg:text-xl">
-            {t('Hero.subtitle')}
-          </p>
-
-          <Link
-            href="/catalog"
-            className="inline-block transform rounded-full bg-brand px-6 py-3 font-medium text-charcoal shadow-lg transition-all hover:scale-105 hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:px-8 sm:py-4"
-          >
-            {t('Hero.cta')}
-          </Link>
-        </div>
-      </section>
+      <Hero hero={hero} />
 
       <Banner banners={banners} />
 

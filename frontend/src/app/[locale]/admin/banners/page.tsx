@@ -13,6 +13,20 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { getCatalogMutationErrorMessage } from '@/lib/catalogMutationError';
 import { getAdminBannerMutationErrorMessage } from '@/lib/adminBannerMutationError';
+import {
+  BANNER_TEXT_LIMITS,
+  bannerTextsFrom,
+  bannerTextsPayload,
+  emptyBannerTexts,
+  translatedLocales,
+  type BannerPlacement,
+  type BannerTextField,
+} from '@/lib/adminBannerTexts';
+
+const TRANSLATION_LOCALES = [
+  { suffix: 'Ky', labelKey: 'translationKy' },
+  { suffix: 'En', labelKey: 'translationEn' },
+] as const;
 
 function toDateTimeLocal(value: string | Date | null): string {
   if (!value) return '';
@@ -69,7 +83,12 @@ export default function AdminBannersPage() {
     message: LocalDateError | 'dateRangeInvalid';
   } | null>(null);
   const [success, setSuccess] = useState('');
+  const [placement, setPlacement] = useState<BannerPlacement>('SLIDER');
   const [title, setTitle] = useState('');
+  const [texts, setTexts] = useState(emptyBannerTexts);
+  const setText = (field: BannerTextField, value: string) =>
+    setTexts((current) => ({ ...current, [field]: value }));
+  const isHero = placement === 'HERO';
   const [image, setImage] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
@@ -141,7 +160,9 @@ export default function AdminBannersPage() {
 
   const resetForm = () => {
     setEditingBanner(null);
+    setPlacement('SLIDER');
     setTitle('');
+    setTexts(emptyBannerTexts());
     setImage('');
     clearSelectedImage();
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -157,7 +178,9 @@ export default function AdminBannersPage() {
 
   const handleEdit = (banner: AdminBanner) => {
     setEditingBanner(banner);
+    setPlacement(banner.placement ?? 'SLIDER');
     setTitle(banner.title);
+    setTexts(bannerTextsFrom(banner));
     setImage(banner.image);
     clearSelectedImage();
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -252,6 +275,10 @@ export default function AdminBannersPage() {
           editingBanner.id,
           {
             ...payload,
+            ...(placement !== (editingBanner.placement ?? 'SLIDER')
+              ? { placement }
+              : {}),
+            ...bannerTextsPayload(texts, placement, editingBanner),
             ...(alt !== (editingBanner.alt ?? '')
               ? { alt: trimmedAlt || null }
               : {}),
@@ -267,6 +294,8 @@ export default function AdminBannersPage() {
         await createAdminBanner(
           {
             ...payload,
+            placement,
+            ...bannerTextsPayload(texts, placement),
             ...(trimmedAlt ? { alt: trimmedAlt } : {}),
             ...(trimmedLink ? { link: trimmedLink } : {}),
           },
@@ -400,7 +429,51 @@ export default function AdminBannersPage() {
           {editingBannerId ? t('editBanner') : t('createBanner')}
         </h2>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <fieldset className="mt-6">
+          <legend className="mb-2 block text-sm font-medium text-gray-700">
+            {t('placement')}
+          </legend>
+          <div className="flex flex-wrap gap-3">
+            {(['SLIDER', 'HERO'] as const).map((option) => (
+              <label
+                key={option}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm ${
+                  placement === option
+                    ? 'border-gray-900 bg-gray-50'
+                    : 'border-gray-300'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="placement"
+                  value={option}
+                  checked={placement === option}
+                  onChange={() => setPlacement(option)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block font-medium text-gray-900">
+                    {t(option === 'HERO' ? 'placementHero' : 'placementSlider')}
+                  </span>
+                  <span className="block text-xs text-gray-500">
+                    {t(
+                      option === 'HERO'
+                        ? 'placementHeroHelp'
+                        : 'placementSliderHelp',
+                    )}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <p className="mt-6 text-sm font-semibold text-gray-900">
+          {t('baseContent')}
+        </p>
+        <p className="mt-1 text-xs text-gray-500">{t('baseContentHelp')}</p>
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
             <label
               htmlFor="banner-title"
@@ -419,6 +492,48 @@ export default function AdminBannersPage() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
           </div>
+
+          {isHero && (
+            <>
+              <div>
+                <label
+                  htmlFor="banner-subtitle"
+                  className="mb-2 block text-sm font-medium text-gray-700"
+                >
+                  {t('subtitleField')}
+                </label>
+                <textarea
+                  id="banner-subtitle"
+                  name="subtitle"
+                  value={texts.subtitle}
+                  onChange={(event) => setText('subtitle', event.target.value)}
+                  maxLength={BANNER_TEXT_LIMITS.subtitle}
+                  rows={2}
+                  className="w-full rounded-xl border border-gray-300 px-4 py-3"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="banner-button-text"
+                  className="mb-2 block text-sm font-medium text-gray-700"
+                >
+                  {t('buttonTextField')}
+                </label>
+                <input
+                  id="banner-button-text"
+                  name="buttonText"
+                  value={texts.buttonText}
+                  onChange={(event) =>
+                    setText('buttonText', event.target.value)
+                  }
+                  maxLength={BANNER_TEXT_LIMITS.buttonText}
+                  placeholder={t('buttonTextPlaceholder')}
+                  className="w-full rounded-xl border border-gray-300 px-4 py-3"
+                />
+              </div>
+            </>
+          )}
 
           <div>
             <label
@@ -658,6 +773,62 @@ export default function AdminBannersPage() {
           </div>
         </div>
 
+        <fieldset className="mt-8 rounded-xl border border-dashed border-gray-300 p-4">
+          <legend className="px-2 text-sm font-semibold text-gray-900">
+            {t('translations')}
+          </legend>
+          <p className="text-xs text-gray-500">{t('translationsHelp')}</p>
+
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            {TRANSLATION_LOCALES.map(({ suffix, labelKey }) => {
+              const fields: { field: BannerTextField; label: string }[] = [
+                { field: `title${suffix}`, label: t('titleField') },
+                ...(isHero
+                  ? [
+                      {
+                        field: `subtitle${suffix}` as BannerTextField,
+                        label: t('subtitleField'),
+                      },
+                      {
+                        field: `buttonText${suffix}` as BannerTextField,
+                        label: t('buttonTextField'),
+                      },
+                    ]
+                  : []),
+                { field: `alt${suffix}`, label: t('altText') },
+              ];
+              return (
+                <div key={suffix} className="space-y-3">
+                  <p className="text-sm font-medium text-gray-800">
+                    {t(labelKey)}
+                  </p>
+                  {fields.map(({ field, label }) => (
+                    <div key={field}>
+                      <label
+                        htmlFor={`banner-${field}`}
+                        className="mb-1 block text-xs font-medium text-gray-600"
+                      >
+                        {t('translatedField', {
+                          field: label,
+                          language: t(labelKey),
+                        })}
+                      </label>
+                      <input
+                        id={`banner-${field}`}
+                        name={field}
+                        value={texts[field]}
+                        onChange={(event) => setText(field, event.target.value)}
+                        maxLength={BANNER_TEXT_LIMITS[field]}
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+
         {scheduleError && (
           <p
             id="banner-schedule-error"
@@ -749,6 +920,32 @@ export default function AdminBannersPage() {
                     className="border-b border-gray-100 last:border-b-0"
                   >
                     <td className="px-4 py-4">
+                      <div className="mb-1 flex flex-wrap gap-1">
+                        <span
+                          className={
+                            banner.placement === 'HERO'
+                              ? 'rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800'
+                              : 'rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600'
+                          }
+                        >
+                          {t(
+                            banner.placement === 'HERO'
+                              ? 'placementHero'
+                              : 'placementSlider',
+                          )}
+                        </span>
+                        {(['ky', 'en'] as const)
+                          .filter((code) => translatedLocales(banner)[code])
+                          .map((code) => (
+                            <span
+                              key={code}
+                              title={t('hasTranslation')}
+                              className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium uppercase text-blue-700"
+                            >
+                              {code}
+                            </span>
+                          ))}
+                      </div>
                       <p className="font-medium text-gray-900">
                         {banner.title}
                       </p>

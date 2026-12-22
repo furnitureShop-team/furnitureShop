@@ -171,6 +171,39 @@ describe('admin banner form', () => {
     expect(formData.has('endsAt')).toBe(false);
   });
 
+  it('creates a hero banner with optional translations', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByLabelText(/Hero banner/));
+    await user.type(screen.getByLabelText('Title'), 'Уютный дом');
+    await user.type(screen.getByLabelText('Subtitle'), 'Мебель для жизни');
+    await user.type(screen.getByLabelText('Button text'), 'В каталог');
+    await user.type(screen.getByLabelText('Title (English)'), 'Cozy home');
+    await user.type(screen.getByLabelText('Button text (Kyrgyz)'), '   ');
+    const image = new File(['image'], 'hero.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Banner image'), image);
+    fireEvent.submit(
+      screen.getByRole('button', { name: 'Create banner' }).closest('form')!,
+    );
+    await screen.findByText('Banner created successfully.');
+
+    const formData = vi.mocked(axiosApi.post).mock.calls[0][1] as FormData;
+    expect(formData.get('placement')).toBe('HERO');
+    expect(formData.get('subtitle')).toBe('Мебель для жизни');
+    expect(formData.get('buttonText')).toBe('В каталог');
+    expect(formData.get('titleEn')).toBe('Cozy home');
+    expect(formData.has('buttonTextKy')).toBe(false);
+    expect(formData.has('titleKy')).toBe(false);
+  });
+
+  it('hides hero-only fields for slider banners', async () => {
+    renderPage();
+    await screen.findByLabelText('Title');
+    expect(screen.queryByLabelText('Subtitle')).toBeNull();
+    expect(screen.queryByLabelText('Button text (English)')).toBeNull();
+    expect(screen.getByLabelText('Alt text (Kyrgyz)')).toBeTruthy();
+  });
+
   it.each([
     {
       locale: 'en',
