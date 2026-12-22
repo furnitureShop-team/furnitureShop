@@ -83,6 +83,9 @@ const totals = (revenue: string, orders: number, netProfit: string) => ({
   otherIncome: '1000.00',
   expenses: '3500.00',
   netProfit,
+  supportConversations: 4,
+  supportUnanswered: 1,
+  supportAverageResponseSeconds: 750,
 });
 
 const point = (date: string, revenue: string, orders: number) => ({

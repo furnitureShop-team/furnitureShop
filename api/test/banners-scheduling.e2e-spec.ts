@@ -62,9 +62,20 @@ describe('Banner scheduling HTTP API', () => {
 
   const existingBanner = {
     id: 'banner-1',
+    placement: 'SLIDER',
     title: 'Existing banner',
+    titleKy: null,
+    titleEn: null,
+    subtitle: null,
+    subtitleKy: null,
+    subtitleEn: null,
+    buttonText: null,
+    buttonTextKy: null,
+    buttonTextEn: null,
     image: 'https://example.com/banner.webp',
     alt: 'Existing alt',
+    altKy: null,
+    altEn: null,
     link: '/catalog',
     isActive: true,
     sortOrder: 0,
@@ -832,6 +843,7 @@ describe('Banner scheduling HTTP API', () => {
       expect.objectContaining({
         where: {
           isActive: true,
+          placement: 'SLIDER',
           AND: [
             {
               OR: [{ startsAt: null }, { startsAt: { lte: expect.any(Date) } }],

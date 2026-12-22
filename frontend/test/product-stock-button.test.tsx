@@ -14,7 +14,7 @@ import { cartApi, type ServerCartItem } from '@/lib/cartApi';
 import en from '@/messages/en.json';
 import ky from '@/messages/ky.json';
 import ru from '@/messages/ru.json';
-import { useCartStore } from '@/store/useCartStore';
+import { useCartStore, type AddToCartResult } from '@/store/useCartStore';
 import type { Product } from '@/types/product';
 
 vi.mock('@/i18n/navigation', () => ({
@@ -110,10 +110,151 @@ function serverItem(quantity: number): ServerCartItem {
   return { productId: product.id, product, quantity };
 }
 
+it('does not announce success for a blocked add during account initialization (F-56)', async () => {
+  const initial = Promise.withResolvers<{ items: ServerCartItem[] }>();
+  vi.mocked(cartApi.get).mockReturnValueOnce(initial.promise);
+  const initialization = useCartStore.getState().setMode('authed');
+  renderProduct(ProductDetails, product.stock);
+
+  await act(async () => fireEvent.click(getButton('Add to cart')));
+  expect(useCartStore.getState().items).toEqual([]);
+  expect(cartApi.add).not.toHaveBeenCalled();
+  expect(
+    screen.queryByText(en.ProductDetails.addedToCart.replace('{count}', '1')),
+  ).toBeNull();
+  expect(screen.getByRole('alert').textContent).toBe(en.Product.cartNotReady);
+
+  await act(async () => {
+    initial.resolve({ items: [] });
+    await initialization;
+  });
+  expect(cartApi.add).not.toHaveBeenCalled();
+  vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(1));
+  await act(async () => fireEvent.click(getButton('Add to cart')));
+  expect(useCartStore.getState().items).toEqual([
+    { productId: product.id, quantity: 1 },
+  ]);
+  expect(
+    screen.getByText(en.ProductDetails.addedToCart.replace('{count}', '1')),
+  ).toBeTruthy();
+});
+
+it('announces the actual server-confirmed addition in product details', async () => {
+  vi.mocked(cartApi.get).mockResolvedValueOnce({ items: [] });
+  await useCartStore.getState().setMode('authed');
+  renderProduct(ProductDetails, product.stock);
+  fireEvent.click(
+    getButton(en.ProductDetails.increase.replace('{name}', product.name)),
+  );
+  fireEvent.click(
+    getButton(en.ProductDetails.increase.replace('{name}', product.name)),
+  );
+  vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(2));
+  await act(async () => fireEvent.click(getButton('Add to cart')));
+  expect(cartApi.add).toHaveBeenCalledWith(product.id, 3);
+  expect(useCartStore.getState().items).toEqual([
+    { productId: product.id, quantity: 2 },
+  ]);
+  expect(
+    screen.getByText(en.ProductDetails.addedToCart.replace('{count}', '2')),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText(en.ProductDetails.addedToCart.replace('{count}', '3')),
+  ).toBeNull();
+});
+
 describe.each([
   { name: 'ProductCard', Component: ProductCard, errorRole: 'button' },
   { name: 'ProductDetails', Component: ProductDetails, errorRole: 'alert' },
 ])('$name', ({ Component, errorRole }) => {
+  it.each(locales)(
+    'explains when the cart is not ready in $locale and allows a retry',
+    async (copy) => {
+      const hydrated = vi
+        .spyOn(useCartStore.persist, 'hasHydrated')
+        .mockReturnValue(false);
+      renderProduct(Component, product.stock, copy);
+      await act(async () =>
+        fireEvent.click(getButton(copy.messages.Product.addToCart)),
+      );
+      expect(useCartStore.getState().items).toEqual([]);
+      const error =
+        errorRole === 'button'
+          ? getButton(copy.messages.Product.cartNotReady)
+          : screen.getByRole('alert');
+      expect(error.textContent).toBe(copy.messages.Product.cartNotReady);
+      hydrated.mockReturnValue(true);
+      await act(async () =>
+        fireEvent.click(
+          errorRole === 'button'
+            ? error
+            : getButton(copy.messages.Product.addToCart),
+        ),
+      );
+      expect(useCartStore.getState().items).toEqual([
+        { productId: product.id, quantity: 1 },
+      ]);
+      expect(screen.queryByText(copy.messages.Product.cartNotReady)).toBeNull();
+    },
+  );
+
+  it('reports an unchanged server quantity as an error and recovers for retry', async () => {
+    vi.mocked(cartApi.get).mockResolvedValueOnce({ items: [serverItem(1)] });
+    await useCartStore.getState().setMode('authed');
+    renderProduct(Component, product.stock);
+    vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(1));
+    await act(async () => fireEvent.click(getButton('Add to cart')));
+    expect(useCartStore.getState().items).toEqual([
+      { productId: product.id, quantity: 1 },
+    ]);
+    expect(
+      screen.queryByText(en.ProductDetails.addedToCart.replace('{count}', '1')),
+    ).toBeNull();
+    const error =
+      errorRole === 'button'
+        ? getButton(en.ProductCard.addToCartError)
+        : screen.getByRole('alert');
+    expect(error.textContent).toBe(en.ProductCard.addToCartError);
+    vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(2));
+    await act(async () =>
+      fireEvent.click(
+        errorRole === 'button' ? error : getButton('Add to cart'),
+      ),
+    );
+    expect(useCartStore.getState().items).toEqual([
+      { productId: product.id, quantity: 2 },
+    ]);
+    expect(screen.queryByText(en.ProductCard.addToCartError)).toBeNull();
+  });
+
+  it('rolls back an API add failure and allows another click', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(cartApi.get).mockResolvedValueOnce({ items: [] });
+    await useCartStore.getState().setMode('authed');
+    renderProduct(Component, product.stock);
+    vi.mocked(cartApi.add).mockRejectedValueOnce(new Error('Add failed'));
+    await act(async () => fireEvent.click(getButton('Add to cart')));
+    expect(useCartStore.getState().items).toEqual([]);
+    const error =
+      errorRole === 'button'
+        ? getButton(en.ProductCard.addToCartError)
+        : screen.getByRole('alert');
+    expect(error.textContent).toBe(en.ProductCard.addToCartError);
+    expect(
+      screen.queryByText(en.ProductDetails.addedToCart.replace('{count}', '1')),
+    ).toBeNull();
+    vi.mocked(cartApi.add).mockResolvedValueOnce(serverItem(1));
+    await act(async () =>
+      fireEvent.click(
+        errorRole === 'button' ? error : getButton('Add to cart'),
+      ),
+    );
+    expect(useCartStore.getState().items).toEqual([
+      { productId: product.id, quantity: 1 },
+    ]);
+    expect(screen.queryByText(en.ProductCard.addToCartError)).toBeNull();
+  });
+
   it.each(locales)(
     'localizes the remaining stock and disables adding at zero in $locale',
     (copy) => {
@@ -239,7 +380,7 @@ describe.each([
   it('preserves loading and the add error when stock becomes unavailable', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { promise, reject } = Promise.withResolvers<void>();
+    const { promise, reject } = Promise.withResolvers<AddToCartResult>();
     useCartStore.setState({ addToCart: () => promise });
     const changeStock = renderProduct(Component, product.stock);
 

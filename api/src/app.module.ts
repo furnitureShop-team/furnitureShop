@@ -18,6 +18,9 @@ import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation.js';
 import { ContactsModule } from './contacts/contacts.module.js';
 import { FinanceModule } from './finance/finance.module.js';
+import { RealtimeGatewaysModule } from './realtime/realtime-gateways.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { SupportModule } from './support/support.module.js';
 
 @Module({
   imports: [
@@ -50,6 +53,9 @@ import { FinanceModule } from './finance/finance.module.js';
     InventoryModule,
     ContactsModule,
     FinanceModule,
+    RealtimeGatewaysModule,
+    NotificationsModule,
+    SupportModule,
   ],
   providers: [
     {

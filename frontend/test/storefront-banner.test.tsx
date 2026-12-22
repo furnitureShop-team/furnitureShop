@@ -80,7 +80,10 @@ function ObservedCountdown({
 
 const defaultBanner = {
   id: 'banner-1',
+  placement: 'SLIDER' as const,
   title: 'First promotion',
+  subtitle: null,
+  buttonText: null,
   image: '/banner.png',
   alt: null,
   link: null,

@@ -21,10 +21,18 @@ const GOOGLE_ISSUERS = new Set([
 export class GoogleIdentityService {
   private readonly client = new OAuth2Client();
 
-  async verifyIdToken(idToken: string): Promise<GoogleIdentity> {
-    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  /**
+   * GOOGLE_CLIENT_ID on the API is the only setting: the storefront asks for
+   * it here at runtime, so the button appears exactly when sign-in works.
+   */
+  getClientId(): string | null {
+    return process.env.GOOGLE_CLIENT_ID?.trim() || null;
+  }
 
-    if (process.env.NODE_ENV === 'production' || !clientId) {
+  async verifyIdToken(idToken: string): Promise<GoogleIdentity> {
+    const clientId = this.getClientId();
+
+    if (!clientId) {
       throw new ServiceUnavailableException(
         'Google sign-in is temporarily unavailable',
       );

@@ -171,6 +171,85 @@ describe('admin banner form', () => {
     expect(formData.has('endsAt')).toBe(false);
   });
 
+  it('creates a hero banner with optional translations', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('tab', { name: /Hero banner/ }));
+    await user.type(screen.getByLabelText('Title'), 'Уютный дом');
+    await user.type(screen.getByLabelText('Subtitle'), 'Мебель для жизни');
+    await user.type(screen.getByLabelText('Button text'), 'В каталог');
+    await user.type(screen.getByLabelText('Title (English)'), 'Cozy home');
+    await user.type(screen.getByLabelText('Button text (Kyrgyz)'), '   ');
+    const image = new File(['image'], 'hero.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Banner image'), image);
+    fireEvent.submit(
+      screen.getByRole('button', { name: 'Create banner' }).closest('form')!,
+    );
+    await screen.findByText('Banner created successfully.');
+
+    const formData = vi.mocked(axiosApi.post).mock.calls[0][1] as FormData;
+    expect(formData.get('placement')).toBe('HERO');
+    expect(formData.get('subtitle')).toBe('Мебель для жизни');
+    expect(formData.get('buttonText')).toBe('В каталог');
+    expect(formData.get('titleEn')).toBe('Cozy home');
+    expect(formData.has('buttonTextKy')).toBe(false);
+    expect(formData.has('titleKy')).toBe(false);
+  });
+
+  it('shows slider and hero banners on separate tabs', async () => {
+    const user = userEvent.setup();
+    vi.mocked(axiosApi.get).mockResolvedValue({
+      data: [
+        banner,
+        { ...banner, id: 'hero-1', title: 'Big hero', placement: 'HERO' },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByRole('article', { name: 'Existing banner' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('article', { name: 'Big hero' })).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: /Hero banner/ }));
+    expect(screen.getByRole('article', { name: 'Big hero' })).toBeTruthy();
+    expect(
+      screen.queryByRole('article', { name: 'Existing banner' }),
+    ).toBeNull();
+  });
+
+  it('turns a banner off with its switch', async () => {
+    const user = userEvent.setup();
+    vi.mocked(axiosApi.patch).mockResolvedValue({
+      data: { ...banner, isActive: false },
+    });
+    renderPage();
+    const toggle = await screen.findByRole('switch', {
+      name: /Existing banner/,
+    });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await user.click(toggle);
+    expect(axiosApi.patch).toHaveBeenCalledWith('/banners/banner-1', {
+      isActive: false,
+    });
+    await vi.waitFor(() =>
+      expect(
+        (
+          screen.getByRole('switch', {
+            name: /Existing banner/,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(false),
+    );
+  });
+
+  it('hides hero-only fields for slider banners', async () => {
+    renderPage();
+    await screen.findByLabelText('Title');
+    expect(screen.queryByLabelText('Subtitle')).toBeNull();
+    expect(screen.queryByLabelText('Button text (English)')).toBeNull();
+    expect(screen.getByLabelText('Alt text (Kyrgyz)')).toBeTruthy();
+  });
+
   it.each([
     {
       locale: 'en',
@@ -216,11 +295,11 @@ describe('admin banner form', () => {
       renderPage(locale);
       const formatter = new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
-        timeStyle: 'long',
+        timeStyle: 'short',
         timeZone: 'Asia/Bishkek',
       });
       const scheduled = within(
-        await screen.findByRole('row', { name: /Existing banner/ }),
+        await screen.findByRole('article', { name: /Existing banner/ }),
       );
       expect(
         scheduled.getByText(
@@ -232,10 +311,10 @@ describe('admin banner form', () => {
           `${ends} ${formatter.format(new Date(banner.endsAt))}`,
         ),
       ).toBeDefined();
-      expect(
-        screen.getByRole('columnheader', { name: new RegExp(zone) }),
-      ).toBeDefined();
-      const open = within(screen.getByRole('row', { name: /Open schedule/ }));
+      expect(screen.getAllByText(zone).length).toBeGreaterThan(0);
+      const open = within(
+        screen.getByRole('article', { name: /Open schedule/ }),
+      );
       expect(
         open.getByText(messages[locale].AdminBanners.noStartDate),
       ).toBeDefined();
@@ -243,7 +322,7 @@ describe('admin banner form', () => {
         open.getByText(messages[locale].AdminBanners.noEndDate),
       ).toBeDefined();
       const invalid = within(
-        screen.getByRole('row', { name: /Unavailable date/ }),
+        screen.getByRole('article', { name: /Unavailable date/ }),
       );
       expect(
         invalid.getByText(

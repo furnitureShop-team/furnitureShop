@@ -10,6 +10,7 @@ import { getCorsOrigins } from './cors/cors.config.js';
 import { configureStaticAssets } from './common/utils/static-assets.js';
 import { parseTrustProxy } from './common/proxy/trust-proxy.js';
 import { getPublicApiOrigin } from './common/utils/public-api-url.js';
+import { AppSocketAdapter } from './realtime/socket-adapter.js';
 
 async function bootstrap() {
   if (existsSync('.env')) loadEnvFile('.env');
@@ -38,6 +39,7 @@ async function bootstrap() {
     credentials: true,
   });
 
+  app.useWebSocketAdapter(new AppSocketAdapter(app, corsOrigins));
   configureApp(app);
   app.enableShutdownHooks();
 
