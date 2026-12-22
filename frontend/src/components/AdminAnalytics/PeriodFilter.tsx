@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { CustomSelect } from '@/components/CustomSelect';
+import { primaryButtonClass } from '@/components/adminButtonStyles';
 import {
   MAX_PERIOD_DAYS,
   periodPresets,
@@ -159,10 +160,7 @@ export function PeriodFilter({
               className="min-h-11 rounded-xl border border-gray-300 bg-white px-3 py-2"
             />
           </label>
-          <button
-            type="submit"
-            className="analytics-primary-button min-h-11 rounded-xl px-5 py-2.5 text-sm font-semibold transition"
-          >
+          <button type="submit" className={primaryButtonClass}>
             {t('apply')}
           </button>
           {error ? (
