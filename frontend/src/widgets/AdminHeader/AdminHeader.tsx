@@ -71,13 +71,17 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
 
             router.replace(targetPath, { locale: nextLocale });
           }}
-          buttonClassName="rounded-lg border border-gray-200 px-2 py-2 text-sm text-gray-700 hover:border-gray-400"
+          // Same 40 px height and look as the bell and the logout button; the
+          // menu is wider than the trigger so "RU" and its check mark fit.
+          className="w-auto! shrink-0"
+          buttonClassName="h-10 min-h-10! gap-1.5 rounded-lg! border-gray-200! px-3! py-0! text-gray-700 shadow-none! hover:border-gray-400"
+          menuMinWidth={104}
         />
 
         <button
           type="button"
           onClick={handleLogout}
-          className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 sm:px-4"
+          className="flex h-10 items-center rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-700 transition hover:border-gray-400 sm:px-4"
         >
           {t('logout')}
         </button>
