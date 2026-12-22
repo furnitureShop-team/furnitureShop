@@ -6,6 +6,7 @@ import { Header } from '@/widgets/Header/Header';
 import { Footer } from '@/widgets/Footer/Footer';
 import { StoreContactsProvider } from '@/providers/StoreContactsProvider';
 import { StorefrontThemeProvider } from '@/providers/StorefrontThemeProvider';
+import SupportChat from '@/widgets/SupportChat/SupportChat';
 
 interface SiteLayoutProps {
   children: ReactNode;
@@ -33,6 +34,8 @@ export default function SiteLayout({ children }: SiteLayoutProps) {
           </main>
 
           <Footer />
+
+          <SupportChat />
         </div>
       </StorefrontThemeProvider>
     </StoreContactsProvider>

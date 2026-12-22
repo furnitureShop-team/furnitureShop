@@ -35,6 +35,10 @@ vi.mock('@/widgets/Header/Header', () => ({
   Header: () => <header />,
 }));
 
+vi.mock('@/widgets/SupportChat/SupportChat', () => ({
+  default: () => null,
+}));
+
 vi.mock('@/widgets/Footer/Footer', () => ({
   Footer: () => <footer />,
 }));

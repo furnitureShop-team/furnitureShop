@@ -1,0 +1,333 @@
+'use client';
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type SubmitEvent,
+} from 'react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useStaffRealtime } from '@/providers/StaffRealtimeProvider';
+import { RealtimeEvent } from '@/lib/realtime/socket';
+import {
+  SUPPORT_MESSAGE_MAX_LENGTH,
+  getSupportConversation,
+  getSupportMessages,
+  markSupportConversationRead,
+  mergeMessages,
+  sendManagerMessage,
+  updateSupportConversation,
+  type SupportConversationSummary,
+  type SupportMessage,
+  type SupportMessagePage,
+  type SupportStatus,
+} from '@/lib/supportApi';
+
+interface ConversationThreadProps {
+  id: string;
+  /** Latest summary pushed to the list (status, assignment). */
+  summary: SupportConversationSummary | undefined;
+  onSummary: (summary: SupportConversationSummary) => void;
+  onBack: () => void;
+}
+
+const markRead = (id: string) => {
+  if (document.visibilityState !== 'visible') return;
+  void markSupportConversationRead(id).catch(() => undefined);
+};
+
+/** One conversation; remounted (fresh state) for every selected id. */
+export default function ConversationThread({
+  id,
+  summary,
+  onSummary,
+  onBack,
+}: ConversationThreadProps) {
+  const t = useTranslations('AdminSupport');
+  const format = useFormatter();
+  const userId = useAuthStore((state) => state.user?.id);
+  const { socket, connectionId } = useStaffRealtime();
+
+  const [loaded, setLoaded] = useState<SupportConversationSummary | null>(null);
+  const [messages, setMessages] = useState<SupportMessage[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [draft, setDraft] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  const conversation = summary ?? loaded;
+
+  const apply = useCallback(
+    ([current, page]: [SupportConversationSummary, SupportMessagePage]) => {
+      setLoaded(current);
+      onSummary(current);
+      setMessages((existing) => mergeMessages(existing, page.messages));
+      setHasMore((existing) => existing || page.hasMore);
+      setState('ready');
+      markRead(id);
+    },
+    [id, onSummary],
+  );
+
+  const fetchThread = useCallback(
+    () => Promise.all([getSupportConversation(id), getSupportMessages(id)]),
+    [id],
+  );
+
+  // Initial load, and again after a reconnect (messages missed meanwhile).
+  useEffect(() => {
+    let cancelled = false;
+    fetchThread().then(
+      (result) => !cancelled && apply(result),
+      () => !cancelled && setState('error'),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchThread, apply, connectionId]);
+
+  const retry = () => {
+    setState('loading');
+    fetchThread().then(apply, () => setState('error'));
+  };
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: 'end' });
+  }, [messages.length]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onMessage = (event: {
+      conversationId: string;
+      message: SupportMessage;
+    }) => {
+      if (event.conversationId !== id) return;
+      setMessages((current) => mergeMessages(current, [event.message]));
+      if (event.message.sender === 'CUSTOMER') markRead(id);
+    };
+    socket.on(RealtimeEvent.SupportMessage, onMessage);
+    return () => {
+      socket.off(RealtimeEvent.SupportMessage, onMessage);
+    };
+  }, [socket, id]);
+
+  const loadOlder = async () => {
+    if (messages.length === 0) return;
+    try {
+      const page = await getSupportMessages(id, messages[0].id);
+      setMessages((current) => mergeMessages(current, page.messages));
+      setHasMore(page.hasMore);
+    } catch {
+      setState('error');
+    }
+  };
+
+  const send = async (event?: SubmitEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    const body = draft.trim();
+    if (!body || isSending) return;
+    setIsSending(true);
+    setSendError(false);
+    try {
+      const message = await sendManagerMessage(id, body);
+      setMessages((current) => mergeMessages(current, [message]));
+      setDraft('');
+    } catch {
+      setSendError(true); // the text stays in the box for another try
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      void send();
+    }
+  };
+
+  const update = async (change: {
+    status?: SupportStatus;
+    assignedToMe?: true;
+  }) => {
+    setActionError(false);
+    try {
+      const next = await updateSupportConversation(id, change);
+      setLoaded(next);
+      onSummary(next);
+    } catch {
+      setActionError(true);
+    }
+  };
+
+  const formatTime = (value: string) =>
+    format.dateTime(new Date(value), {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  if (state === 'error') {
+    return (
+      <div className="m-auto p-6 text-center text-sm text-red-600">
+        <p role="alert">{t('loadError')}</p>
+        <button
+          type="button"
+          onClick={retry}
+          className="mt-2 font-medium underline"
+        >
+          {t('retry')}
+        </button>
+      </div>
+    );
+  }
+
+  if (!conversation || state === 'loading') {
+    return <p className="m-auto p-6 text-sm text-gray-500">{t('loading')}</p>;
+  }
+
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-lg border border-gray-200 px-2 py-1 text-sm lg:hidden"
+        >
+          {t('back')}
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-semibold text-gray-900">
+            {conversation.visitorName}
+          </h2>
+          <p className="text-xs text-gray-500">
+            {conversation.assignedManager
+              ? t('assignedTo', { name: conversation.assignedManager.name })
+              : t('unassigned')}
+            {' · '}
+            {t(conversation.status === 'OPEN' ? 'statusOpen' : 'statusClosed')}
+          </p>
+        </div>
+        {conversation.assignedManager?.id !== userId && (
+          <button
+            type="button"
+            onClick={() => void update({ assignedToMe: true })}
+            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            {t('takeOver')}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() =>
+            void update({
+              status: conversation.status === 'OPEN' ? 'CLOSED' : 'OPEN',
+            })
+          }
+          className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          {t(conversation.status === 'OPEN' ? 'close' : 'reopen')}
+        </button>
+      </header>
+      {actionError && (
+        <p role="alert" className="px-4 pt-2 text-sm text-red-600">
+          {t('actionError')}
+        </p>
+      )}
+
+      <div
+        className="flex-1 space-y-3 overflow-y-auto bg-gray-50 px-4 py-4"
+        aria-live="polite"
+      >
+        {hasMore && (
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => void loadOlder()}
+              className="text-sm font-medium text-gray-600 underline"
+            >
+              {t('loadOlder')}
+            </button>
+          </div>
+        )}
+        {messages.map((message) => {
+          const own = message.sender === 'MANAGER';
+          return (
+            <div
+              key={message.id}
+              className={`flex ${own ? 'justify-end' : 'justify-start'}`}
+            >
+              <div
+                className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
+                  own
+                    ? 'bg-gray-900 text-white'
+                    : 'border border-gray-200 bg-white text-gray-900'
+                }`}
+              >
+                <p className="text-xs opacity-70">
+                  {own
+                    ? message.authorName || t('managerFallback')
+                    : conversation.visitorName}
+                  {' · '}
+                  <time dateTime={message.createdAt}>
+                    {formatTime(message.createdAt)}
+                  </time>
+                </p>
+                <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {message.body}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={endRef} />
+      </div>
+
+      <form
+        onSubmit={(event) => void send(event)}
+        className="border-t border-gray-100 p-3"
+      >
+        {conversation.status === 'CLOSED' && (
+          <p className="mb-2 text-xs text-gray-500">{t('closedNotice')}</p>
+        )}
+        <label htmlFor="support-reply" className="sr-only">
+          {t('composerLabel')}
+        </label>
+        <div className="flex items-end gap-2">
+          <textarea
+            id="support-reply"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={onKeyDown}
+            maxLength={SUPPORT_MESSAGE_MAX_LENGTH}
+            rows={2}
+            placeholder={t('composerPlaceholder')}
+            className="min-h-11 flex-1 resize-y rounded-xl border border-gray-300 px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={isSending || !draft.trim()}
+            className="rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {isSending ? t('sending') : t('send')}
+          </button>
+        </div>
+        {sendError && (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            {t('sendError')}
+          </p>
+        )}
+      </form>
+    </>
+  );
+}
