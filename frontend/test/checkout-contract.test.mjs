@@ -5,6 +5,7 @@ import {
   getFiniteOrderAmount,
   getOrderApiErrorMessage,
   getOrderLineTotal,
+  getOrderPriceSummary,
 } from '../src/lib/checkoutContract.ts';
 
 const baseOrder = {
@@ -60,4 +61,57 @@ test('API validation messages are surfaced and missing details use the fallback'
     getOrderApiErrorMessage(new Error('offline'), 'Fallback'),
     'Fallback',
   );
+});
+
+test('confirmed order totals include the delivery fee', () => {
+  assert.deepEqual(
+    getOrderPriceSummary({
+      totalAmount: '10250.50',
+      deliveryFee: '250.50',
+      deliveryFeeStatus: 'CONFIRMED',
+      currency: 'KGS',
+    }),
+    {
+      subtotal: 10000,
+      deliveryFee: 250.5,
+      deliveryFeeStatus: 'CONFIRMED',
+      totalAmount: 10250.5,
+      currency: 'KGS',
+    },
+  );
+});
+
+test('pending courier fee remains pending when the amount is zero', () => {
+  const summary = getOrderPriceSummary({
+    totalAmount: '10000',
+    deliveryFee: '0',
+    deliveryFeeStatus: 'PENDING',
+    currency: 'KGS',
+  });
+
+  assert.equal(summary.subtotal, 10000);
+  assert.equal(summary.deliveryFeeStatus, 'PENDING');
+});
+
+test('legacy delivery fee preserves its unknown status', () => {
+  const summary = getOrderPriceSummary({
+    totalAmount: '10000',
+    deliveryFee: '0',
+    deliveryFeeStatus: 'LEGACY_UNKNOWN',
+    currency: 'KGS',
+  });
+
+  assert.equal(summary.deliveryFeeStatus, 'LEGACY_UNKNOWN');
+  assert.equal(summary.totalAmount, 10000);
+});
+
+test('subtotal preserves fractional currency precision', () => {
+  const summary = getOrderPriceSummary({
+    totalAmount: '100.30',
+    deliveryFee: '0.20',
+    deliveryFeeStatus: 'CONFIRMED',
+    currency: 'KGS',
+  });
+
+  assert.equal(summary.subtotal, 100.1);
 });

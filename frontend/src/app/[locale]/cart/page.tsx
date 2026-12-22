@@ -9,16 +9,17 @@ import { CartItemRow } from '@/components/CartItemRow';
 import { getMyOrders } from '@/services/orders.service';
 import { usePriceFormatter } from '@/lib/format';
 import {
-  getFiniteOrderAmount,
   getOrderLineTotal,
+  getOrderPriceSummary,
 } from '@/lib/checkoutContract';
+import { OrderPriceSummary } from '@/components/OrderPriceSummary';
 import type { CustomerOrder, OrderStatus } from '@/types/order';
 
 export default function CartPage() {
   const t = useTranslations('Cart');
   const ordersT = useTranslations('MyOrders');
   const locale = useLocale();
-  const formatPrice = usePriceFormatter();
+  const formatPrice = usePriceFormatter(2);
   const user = useAuthStore((state) => state.user);
 
   const entries = useCartStore((state) => state.items);
@@ -253,8 +254,6 @@ export default function CartPage() {
           ) : (
             <div className="space-y-4">
               {myOrders.map((order) => {
-                const total = getFiniteOrderAmount(order.totalAmount);
-
                 return (
                   <article
                     key={order.id}
@@ -295,20 +294,15 @@ export default function CartPage() {
                             <span className="shrink-0">
                               {lineTotal === null
                                 ? ordersT('priceUnavailable')
-                                : formatPrice(lineTotal)}
+                                : formatPrice(lineTotal, order.currency)}
                             </span>
                           </li>
                         );
                       })}
                     </ul>
 
-                    <div className="flex justify-between border-t border-gray-100 pt-4 font-bold text-charcoal">
-                      <span>{ordersT('total')}</span>
-                      <span>
-                        {total === null
-                          ? ordersT('priceUnavailable')
-                          : formatPrice(total)}
-                      </span>
+                    <div className="border-t border-gray-100 pt-4">
+                      <OrderPriceSummary {...getOrderPriceSummary(order)} />
                     </div>
                   </article>
                 );
@@ -384,30 +378,12 @@ export default function CartPage() {
               {t('orderDetails')}
             </h2>
 
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between gap-4 text-gray-600">
-                <span>
-                  {t('items')} ({totalCount}):
-                </span>
-                <span className="shrink-0 font-semibold text-charcoal">
-                  {formatPrice(totalPrice)}
-                </span>
-              </div>
-
-              <div className="flex justify-between gap-4 text-gray-600">
-                <span>{t('delivery')}:</span>
-                <span className="font-medium text-emerald-600">
-                  {t('free')}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-end justify-between gap-4 border-t border-gray-100 pt-4">
-              <span className="text-sm text-gray-500">{t('total')}:</span>
-              <span className="text-xl font-bold text-brand-dark sm:text-2xl">
-                {formatPrice(totalPrice)}
-              </span>
-            </div>
+            <OrderPriceSummary
+              subtotal={totalPrice}
+              deliveryFee={null}
+              deliveryFeeStatus={null}
+              totalAmount={null}
+            />
 
             <Link
               href="/checkout"
