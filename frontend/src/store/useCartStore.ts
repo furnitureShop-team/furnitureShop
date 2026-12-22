@@ -13,6 +13,11 @@ export interface CartItem extends Product {
   quantity: number;
 }
 
+export type AddToCartResult =
+  | { status: 'added'; quantity: number }
+  | { status: 'not-ready' }
+  | { status: 'not-added' };
+
 interface CartStore {
   mode: 'guest' | 'authed';
   items: CartEntry[];
@@ -26,14 +31,29 @@ interface CartStore {
   retryMerge: () => Promise<void>;
 
   setMode: (mode: 'guest' | 'authed') => Promise<void>;
-  addToCart: (product: Product, quantity?: number) => Promise<void>;
+  addToCart: (product: Product, quantity?: number) => Promise<AddToCartResult>;
   updateQuantity: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
   clearCart: () => Promise<void>;
-  refreshCart: () => Promise<void>;
+  refreshCart: (locale?: string) => Promise<void>;
 
   getTotalCount: () => number;
   getTotalPrice: () => number;
+}
+
+export function isCartReadyForAdd(state: CartStore): boolean {
+  return (
+    !state.isMergePending && (state.mode === 'guest' || state.isMergeCompleted)
+  );
+}
+
+function getAddResult(
+  previous: number,
+  next: number,
+  requested: number,
+): AddToCartResult {
+  const quantity = Math.min(next - previous, requested);
+  return quantity > 0 ? { status: 'added', quantity } : { status: 'not-added' };
 }
 
 function getStock(product: Product): number {
@@ -89,6 +109,7 @@ function applyServerCart(
   set({ ...parseServerCart(items), status: 'ready' });
 }
 let cartModeRevision = 0;
+let cartRefreshRevision = 0;
 
 export const useCartStore = create<CartStore>()(
   persist(
@@ -204,18 +225,23 @@ export const useCartStore = create<CartStore>()(
       },
 
       addToCart: async (product, quantity = 1) => {
-        if (!Number.isSafeInteger(quantity) || quantity <= 0) return;
-        if (get().mode === 'authed' && !get().isMergeCompleted) return;
+        if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+          return { status: 'not-added' };
+        }
+        const state = get();
+        if (!useCartStore.persist.hasHydrated() || !isCartReadyForAdd(state)) {
+          return { status: 'not-ready' };
+        }
+        const previousQuantity =
+          state.items.find((item) => item.productId === product.id)?.quantity ??
+          0;
 
-        if (get().mode === 'guest') {
+        if (state.mode === 'guest') {
+          const nextQuantity = Math.min(
+            previousQuantity + quantity,
+            getStock(product),
+          );
           set((state) => {
-            const existing = state.items.find(
-              (item) => item.productId === product.id,
-            );
-            const nextQuantity = Math.min(
-              (existing?.quantity ?? 0) + quantity,
-              getStock(product),
-            );
             const otherItems = state.items.filter(
               (item) => item.productId !== product.id,
             );
@@ -230,7 +256,7 @@ export const useCartStore = create<CartStore>()(
                   : otherItems,
             };
           });
-          return;
+          return getAddResult(previousQuantity, nextQuantity, quantity);
         }
 
         const prevItems = get().items;
@@ -266,6 +292,7 @@ export const useCartStore = create<CartStore>()(
               products: { ...state.products, [data.productId]: data.product },
             };
           });
+          return getAddResult(previousQuantity, data.quantity, quantity);
         } catch (e) {
           set({ items: prevItems, products: prevProducts });
           throw e;
@@ -365,15 +392,15 @@ export const useCartStore = create<CartStore>()(
         }
       },
 
-      refreshCart: async () => {
+      refreshCart: async (locale = 'ru') => {
         const currentState = get();
-        if (currentState.status === 'loading') return;
 
         if (currentState.mode === 'authed' && !currentState.isMergeCompleted) {
           return;
         }
 
         const revision = cartModeRevision;
+        const refreshRevision = ++cartRefreshRevision;
 
         if (currentState.mode === 'authed') {
           set({ status: 'loading' });
@@ -381,6 +408,7 @@ export const useCartStore = create<CartStore>()(
             const data = await cartApi.get();
             if (
               revision !== cartModeRevision ||
+              refreshRevision !== cartRefreshRevision ||
               get().mode !== 'authed' ||
               !get().isMergeCompleted
             ) {
@@ -388,7 +416,11 @@ export const useCartStore = create<CartStore>()(
             }
             applyServerCart(data.items, set);
           } catch {
-            if (revision === cartModeRevision && get().mode === 'authed') {
+            if (
+              revision === cartModeRevision &&
+              refreshRevision === cartRefreshRevision &&
+              get().mode === 'authed'
+            ) {
               set({ status: 'error' });
             }
           }
@@ -400,12 +432,17 @@ export const useCartStore = create<CartStore>()(
         try {
           const results = await Promise.all(
             productIds.map(async (productId) => {
-              const product = await cartApi.getProduct(productId);
+              const product = await cartApi.getProduct(productId, locale);
               return [productId, product] as const;
             }),
           );
 
-          if (revision !== cartModeRevision || get().mode !== 'guest') return;
+          if (
+            revision !== cartModeRevision ||
+            refreshRevision !== cartRefreshRevision ||
+            get().mode !== 'guest'
+          )
+            return;
 
           set((state) => {
             const products = { ...state.products };
@@ -422,7 +459,11 @@ export const useCartStore = create<CartStore>()(
             return { products, items, status: 'ready' };
           });
         } catch {
-          if (revision === cartModeRevision && get().mode === 'guest') {
+          if (
+            revision === cartModeRevision &&
+            refreshRevision === cartRefreshRevision &&
+            get().mode === 'guest'
+          ) {
             set({ status: 'error' });
           }
         }

@@ -25,6 +25,7 @@ const format = {
   percent: (value: number) =>
     `${new Intl.NumberFormat('en', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value)}%`,
   share: (value: number) => `${value}%`,
+  duration: (value: number) => (value > 0 ? `${value}s` : '—'),
 };
 
 const totals = {
@@ -38,6 +39,9 @@ const totals = {
   otherIncome: '2000.00',
   expenses: '5000.00',
   netProfit: '7000.00',
+  supportConversations: 3,
+  supportUnanswered: 0,
+  supportAverageResponseSeconds: 90,
 };
 
 const overview: AnalyticsOverview = {
@@ -126,6 +130,17 @@ describe('PDF report model', () => {
       change: '+25 pp',
       good: false,
     });
+  });
+
+  it('shows support chats and the average reply time in the customers report', () => {
+    const customers = build('customers').sections[0];
+    const rows = customers.kind === 'kpis' ? customers.rows : [];
+    expect(rows.find((row) => row.label === 'Support chats')).toMatchObject({
+      current: '3',
+    });
+    expect(
+      rows.find((row) => row.label === 'Average response time'),
+    ).toMatchObject({ current: '90s', previous: '90s' });
   });
 
   it('draws income against expenses in the finance report', () => {

@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { createOrder } from '@/services/orders.service';
-import { usePriceFormatter } from '@/lib/format';
 import {
   buildCreateOrderPayload,
   getOrderApiErrorMessage,
 } from '@/lib/checkoutContract';
 import type { DeliveryMethod, PaymentMethod } from '@/types/order';
 import { CustomSelect } from '@/components/CustomSelect';
+import { OrderPriceSummary } from '@/components/OrderPriceSummary';
 
 type CheckoutValues = {
   name: string;
@@ -24,9 +24,9 @@ type CheckoutValues = {
 type CheckoutErrors = Partial<Record<keyof CheckoutValues, string>>;
 
 export default function CheckoutPage() {
+  const locale = useLocale();
   const t = useTranslations('Cart');
   const router = useRouter();
-  const formatPrice = usePriceFormatter();
   const hydrated = useCartHydrated();
 
   const entries = useCartStore((state) => state.items);
@@ -50,9 +50,9 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (hydrated) {
-      void refreshCart();
+      void refreshCart(locale);
     }
-  }, [hydrated, refreshCart]);
+  }, [hydrated, refreshCart, locale]);
 
   const items = entries.flatMap((entry) => {
     const product = products[entry.productId];
@@ -157,6 +157,9 @@ export default function CheckoutPage() {
     );
   }
 
+  const subtotal = getTotalPrice();
+  const isCourier = formData.deliveryMethod === 'COURIER';
+
   const fieldClass =
     'w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-base text-charcoal focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand';
 
@@ -182,10 +185,6 @@ export default function CheckoutPage() {
         >
           {t('checkoutModalTitle')}
         </h1>
-
-        <p className="mt-2 text-gray-600">
-          {t('total')}: {formatPrice(getTotalPrice())}
-        </p>
 
         {submitError && (
           <p
@@ -356,12 +355,15 @@ export default function CheckoutPage() {
             />
           </div>
 
-          <div className="border-t border-gray-100 pt-5">
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <span className="font-semibold text-charcoal">{t('total')}</span>
-              <span className="text-xl font-bold text-brand-dark">
-                {formatPrice(getTotalPrice())}
-              </span>
+          <div className="space-y-4 border-t border-gray-100 pt-5">
+            <div aria-live="polite">
+              <OrderPriceSummary
+                subtotal={subtotal}
+                deliveryFee={isCourier ? null : 0}
+                deliveryFeeStatus={isCourier ? 'PENDING' : 'CONFIRMED'}
+                totalAmount={isCourier ? null : subtotal}
+                showCourierNotice
+              />
             </div>
 
             <button

@@ -25,6 +25,12 @@ export interface AnalyticsTotals {
   otherIncome: string;
   expenses: string;
   netProfit: string;
+  /** Support chats started in the period. */
+  supportConversations: number;
+  /** Of those, chats without a manager reply. */
+  supportUnanswered: number;
+  /** Average time to the first manager reply, seconds; null without any. */
+  supportAverageResponseSeconds: number | null;
 }
 
 export interface AnalyticsSeriesPoint {

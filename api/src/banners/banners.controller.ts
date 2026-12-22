@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
   BadRequestException,
   UploadedFile,
@@ -16,6 +17,9 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
+import { SsrCatalog } from '../common/decorators/ssr-catalog.decorator.js';
+import { normalizeCatalogLocale } from '../common/utils/localized-catalog-text.js';
+import { BANNER_TRANSLATION_FIELDS } from './dto/banner-text.decorator.js';
 import { Role } from '@prisma/client';
 import { BannersService } from './banners.service.js';
 import { CreateBannerDto } from './dto/create-banner.dto.js';
@@ -41,7 +45,7 @@ class BannerBodyInterceptor implements NestInterceptor {
     const isMultipart = request.is('multipart/form-data');
     const isMultipartPatch = request.method === 'PATCH' && isMultipart;
 
-    for (const field of ['alt', 'link'] as const) {
+    for (const field of ['alt', 'link', ...BANNER_TRANSLATION_FIELDS]) {
       const value = request.body?.[field];
 
       if (
@@ -72,8 +76,20 @@ export class BannersController {
   ) {}
 
   @Get()
-  findActive() {
-    return this.bannersService.findActive();
+  @SsrCatalog()
+  findActive(@Query('locale') locale?: string) {
+    return this.bannersService.findActive(normalizeCatalogLocale(locale));
+  }
+
+  // Wrapped in an object: a bare null would be an empty response body.
+  @Get('hero')
+  @SsrCatalog()
+  async findHero(@Query('locale') locale?: string) {
+    return {
+      banner: await this.bannersService.findHero(
+        normalizeCatalogLocale(locale),
+      ),
+    };
   }
 
   @Get('admin')

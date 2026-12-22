@@ -7,6 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { useCartStore } from '@/store/useCartStore';
 import { usePriceFormatter } from '@/lib/format';
 import type { Product } from '@/types/product';
+import { FavoriteToggle } from './FavoriteToggle';
 
 interface ProductDetailsProps {
   product: Product;
@@ -108,15 +109,27 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
       Math.max(0, product.stock - currentQuantity),
     );
 
-    if (amount === 0) return;
+    if (amount === 0) {
+      setMessage('');
+      setErrorMsg(t('addToCartError'));
+      return;
+    }
 
     setIsAdding(true);
     setMessage('');
     setErrorMsg('');
 
     try {
-      await addToCart(product, amount);
-      setMessage(t('addedToCart', { count: amount }));
+      const result = await addToCart(product, amount);
+      if (result.status === 'added') {
+        setMessage(t('addedToCart', { count: result.quantity }));
+      } else {
+        setErrorMsg(
+          result.status === 'not-ready'
+            ? tp('cartNotReady')
+            : t('addToCartError'),
+        );
+      }
     } catch (err) {
       console.error('Failed to add to cart:', err);
       setErrorMsg(t('addToCartError'));
@@ -214,9 +227,12 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
             )}
           </div>
 
-          <h1 className="break-words text-2xl font-bold leading-tight text-charcoal sm:text-3xl md:text-4xl">
-            {product.name}
-          </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="min-w-0 break-words text-2xl font-bold leading-tight text-charcoal sm:text-3xl md:text-4xl">
+              {product.name}
+            </h1>
+            <FavoriteToggle productId={product.id} productName={product.name} />
+          </div>
 
           {product.category?.name && (
             <p className="mt-3 break-words text-gray-500">

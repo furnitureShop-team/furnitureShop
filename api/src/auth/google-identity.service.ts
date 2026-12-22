@@ -21,11 +21,21 @@ const GOOGLE_ISSUERS = new Set([
 export class GoogleIdentityService {
   private readonly client = new OAuth2Client();
 
+  /**
+   * GOOGLE_CLIENT_ID on the API is the only setting: the storefront asks for
+   * it here at runtime, so the button appears exactly when sign-in works.
+   */
+  getClientId(): string | null {
+    return process.env.GOOGLE_CLIENT_ID?.trim() || null;
+  }
+
   async verifyIdToken(idToken: string): Promise<GoogleIdentity> {
-    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    const clientId = this.getClientId();
 
     if (!clientId) {
-      throw new ServiceUnavailableException('Google sign-in is not configured');
+      throw new ServiceUnavailableException(
+        'Google sign-in is temporarily unavailable',
+      );
     }
 
     let payload;
@@ -38,7 +48,7 @@ export class GoogleIdentityService {
 
       payload = ticket.getPayload();
     } catch {
-      throw new UnauthorizedException('Invalid Google ID token');
+      throw new UnauthorizedException('Google sign-in failed');
     }
 
     if (
@@ -48,7 +58,7 @@ export class GoogleIdentityService {
       !payload.iss ||
       !GOOGLE_ISSUERS.has(payload.iss)
     ) {
-      throw new UnauthorizedException('Invalid Google ID token');
+      throw new UnauthorizedException('Google sign-in failed');
     }
 
     const email = payload.email.trim().toLowerCase();

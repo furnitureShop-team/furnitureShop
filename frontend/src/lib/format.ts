@@ -1,14 +1,14 @@
 import { useLocale } from 'next-intl';
 
-export const usePriceFormatter = () => {
+export const usePriceFormatter = (maximumFractionDigits = 0) => {
   const locale = useLocale();
 
   return (value: number, currency = 'KGS') => {
     const formatted = new Intl.NumberFormat(locale, {
-      maximumFractionDigits: 0,
+      maximumFractionDigits,
     }).format(value);
 
-    const label = locale === 'en' ? currency : 'сом';
+    const label = locale === 'en' || currency !== 'KGS' ? currency : 'сом';
 
     return `${formatted} ${label}`;
   };

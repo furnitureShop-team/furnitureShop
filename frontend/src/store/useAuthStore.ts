@@ -60,28 +60,17 @@ async function initializeAuthenticatedCart(): Promise<void> {
 }
 
 function getGoogleLoginError(error: unknown): GoogleLoginResult {
-  if (!axios.isAxiosError<{ message?: string }>(error)) {
+  if (!axios.isAxiosError(error) || !error.response) {
     return 'network';
   }
 
-  const status = error.response?.status;
-  const message = error.response?.data?.message;
+  const status = error.response.status;
 
-  if (!error.response) return 'network';
   if (status === 429) return 'rateLimit';
-
   if (status === 401) {
-    if (
-      message ===
-      'A valid account password is required to link this Google account'
-    ) {
-      return 'passwordRequired';
-    }
-
-    if (message === 'Google sign-in is available only for customer accounts') {
-      return 'staff';
-    }
-
+    const code = (error.response.data as { code?: unknown } | undefined)?.code;
+    if (code === 'GOOGLE_LINK_PASSWORD_REQUIRED') return 'passwordRequired';
+    if (code === 'GOOGLE_LINK_PASSWORD_INVALID') return 'passwordInvalid';
     return 'unauthorized';
   }
 
@@ -246,18 +235,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: async () => {
     const logoutRequest = axiosApi.post('/auth/logout');
-
-    set({
-      user: null,
-      accessToken: null,
-      isLoading: false,
-      isInitialized: true,
-      error: null,
-    });
-
-    await useCartStore.getState().setMode('guest');
-
-    await logoutRequest;
+    // Clear local authentication immediately, even while the server is slow
+    // or unavailable. Observe both promises so an early logout failure is
+    // handled while the cart switches to guest mode.
+    await Promise.all([logoutRequest, get().expireSession()]);
   },
 
   clearError: () => {

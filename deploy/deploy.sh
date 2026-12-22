@@ -43,7 +43,7 @@ set -a; source .env; set +a
 
 missing=()
 for var in SITE_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD \
-           JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET; do
+           JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET SSR_CATALOG_SECRET; do
   [[ -n "${!var:-}" ]] || missing+=("$var")
 done
 if (( ${#missing[@]} )); then
@@ -52,6 +52,11 @@ if (( ${#missing[@]} )); then
 fi
 
 log() { printf '\n==> %s\n' "$*"; }
+
+# Optional: without it the storefront simply hides the Google button.
+if [[ -z "${GOOGLE_CLIENT_ID:-}" ]]; then
+  log "WARNING: GOOGLE_CLIENT_ID is empty: Google sign-in is turned off"
+fi
 
 # ---- release state -----------------------------------------------------------------
 

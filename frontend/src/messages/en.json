@@ -1,4 +1,13 @@
 {
+  "ConfirmationDialog": {
+    "refreshError": "The action succeeded, but the list could not be refreshed. Reload the page.",
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "pending": "Processing…",
+    "success": "Action completed.",
+    "error": "Unable to complete the action. Please try again."
+  },
   "StorefrontSearch": {
     "title": "Search furniture",
     "resultsTitle": "Search results",
@@ -103,6 +112,7 @@
   },
   "Product": {
     "addToCart": "Add to cart",
+    "cartNotReady": "Cart is not ready. Wait or open your cart to retry.",
     "outOfStock": "Out of stock",
     "currency": "сом"
   },
@@ -195,6 +205,19 @@
     "unavailableMessage": "We could not load the order details. Please try again later or contact support with your order ID.",
     "priceUnavailable": "Price unavailable"
   },
+  "OrderSummary": {
+    "itemsSubtotal": "Items subtotal",
+    "deliveryFee": "Delivery fee",
+    "feePending": "Awaiting confirmation",
+    "feeConfirmed": "{amount} (confirmed)",
+    "feeLegacyUnknown": "Confirmation information unavailable",
+    "feeDependsOnMethod": "Depends on delivery method",
+    "total": "Total amount payable",
+    "totalPending": "To be confirmed. Our manager will contact you.",
+    "recordedTotal": "Recorded order total",
+    "priceUnavailable": "Price unavailable",
+    "courierNotice": "The courier delivery fee will be agreed upon after you place your order."
+  },
   "MyOrders": {
     "title": "My orders",
     "loading": "Loading your orders...",
@@ -212,7 +235,35 @@
   "Empty": {
     "message": "Failed to load data. Please try refreshing the page later."
   },
+  "Favorites": {
+    "removeError": "Could not remove this favorite.",
+    "saveError": "Could not update favorites.",
+    "mergeError": "Some guest favorites could not be synced.",
+    "sessionExpired": "Your favorites session expired.",
+    "pagination": "Favorites pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageNumber": "Page {page} of {total}",
+    "title": "Favorites",
+    "toggle": "Favorite {name}",
+    "loading": "Loading favorites...",
+    "accountUnavailable": "Favorites for signed-in accounts are currently unavailable.",
+    "empty": "You have no favorite products yet.",
+    "browseCatalog": "Browse catalog",
+    "unavailable": "This product is unavailable.",
+    "productLoadError": "Could not load this product.",
+    "loadError": "Some favorites could not be loaded.",
+    "rateLimited": "Too many requests. Try again later.",
+    "retry": "Try again",
+    "remove": "Remove",
+    "removeNamed": "Remove {name} from favorites",
+    "addingToCart": "Adding to cart...",
+    "addedToCart": "Added to cart.",
+    "addToCartError": "Could not add this product to the cart."
+  },
   "Nav": {
+    "favorites": "Favorites",
+    "favoritesCount": "Favorites: {count, number}",
     "search": "Search",
     "brandName": "Baha",
     "language": "Language",
@@ -580,16 +631,21 @@
       "forgotPasswordLink": "Forgot password?"
     },
     "google": {
-      "passwordRequired": "Enter your existing account password to link Google.",
+      "passwordRequired": "Enter the account password.",
+      "unauthorized": "Unable to sign in. Check your credentials or try again.",
       "password": "Account password",
-      "confirm": "Confirm",
       "cancel": "Cancel",
       "loading": "Signing in...",
-      "staff": "Staff members must sign in with a password.",
-      "unauthorized": "Unable to verify your account. Check your password or try signing in again.",
       "rateLimit": "Too many attempts. Please try again later.",
       "network": "Unable to connect to Google or the server. Please try again.",
-      "error": "Unable to sign in with Google."
+      "error": "Unable to sign in with Google.",
+      "linkTitle": "Account already exists",
+      "linkDescription": "<strong>{email}</strong> is already registered. Enter the password of this account to link Google to it. You only need to do this once.",
+      "linkDescriptionNoEmail": "An account with this email is already registered. Enter its password to link Google to it. You only need to do this once.",
+      "linkSubmit": "Link Google",
+      "forgotPassword": "Forgot password?",
+      "passwordInvalid": "Wrong password. Try again or reset it.",
+      "or": "or"
     },
     "validation": {
       "email": "Enter a valid email",
@@ -654,7 +710,8 @@
       "users": "Users",
       "banners": "Banners",
       "analytics": "Analytics",
-      "contacts": "Contacts"
+      "contacts": "Contacts",
+      "support": "Support"
     },
     "roles": {
       "USER": "Customer",
@@ -736,6 +793,18 @@
     },
     "createUser": "Add user",
     "userCreated": "Created {email} with the {role} role.",
+    "actions": "Actions",
+    "closeDialog": "Close",
+    "revokeStaffAccess": "Revoke access",
+    "revokeForUser": "Revoke access for {name}",
+    "revokeTitle": "Revoke staff access",
+    "revokeDescription": "Revoke staff access for {name} ({email}) with the {role} role?",
+    "revokeWarning": "The employee will lose staff permissions and become a customer. Their staff role cannot be restored through this section.",
+    "revokeSuccess": "Staff access for {email} has been revoked.",
+    "revokeForbidden": "You cannot revoke this employee's staff role. Contact the administrator who created the account.",
+    "revokeNotFound": "The account was not found. Refresh the staff list.",
+    "revokeConflict": "The employee's role has changed. Refresh the list and try again.",
+    "revokeError": "Failed to revoke staff access. Please try again.",
     "createError": "The user could not be created. Check the details and try again.",
     "createConflict": "The email or username is already in use. Choose a different email or username.",
     "createValidation": "Check the form fields. Details: {details}",
@@ -809,7 +878,10 @@
       "expenses": "Expenses",
       "netProfit": "Net profit",
       "totalIncome": "Total income",
-      "points": "{value} pp"
+      "points": "{value} pp",
+      "supportConversations": "Support chats",
+      "supportResponseTime": "Average response time",
+      "supportUnanswered": "Unanswered chats"
     },
     "charts": {
       "metric": "Chart metric",
@@ -905,7 +977,10 @@
       "otherIncome": "Income added manually",
       "expenses": "Expenses added manually",
       "netProfit": "Revenue + other income − expenses",
-      "totalIncome": "Revenue + other income"
+      "totalIncome": "Revenue + other income",
+      "supportConversations": "Visitors who started a support chat",
+      "supportResponseTime": "Average wait for the first manager reply",
+      "supportUnanswered": "Chats of the period nobody has answered yet"
     },
     "widgets": {
       "salesChart": "Sales dynamics",
@@ -1140,7 +1215,30 @@
     "imageNotApproved": "Use an uploaded image or an image from an approved site folder.",
     "animatedImage": "Animated images, including APNG, are not supported.",
     "corruptedImage": "The file is damaged or is not an image. Choose another file.",
-    "imageUnavailable": "The image is no longer available. Upload it again."
+    "imageUnavailable": "The image is no longer available. Upload it again.",
+    "placement": "Placement",
+    "placementSlider": "Slider",
+    "placementSliderHelp": "Banner carousel on the homepage",
+    "placementHero": "Hero banner",
+    "placementHeroHelp": "Large block at the top of the homepage; the first active one is shown",
+    "baseContent": "Base text (Russian) — required",
+    "baseContentHelp": "Shown when there is no translation for the visitor's language.",
+    "subtitleField": "Subtitle",
+    "buttonTextField": "Button text",
+    "buttonTextPlaceholder": "View catalog",
+    "translations": "Translations — optional",
+    "translationsHelp": "Leave a field empty to show the Russian text in that language.",
+    "translationKy": "Kyrgyz",
+    "translationEn": "English",
+    "hasTranslation": "Translated",
+    "translatedField": "{field} ({language})",
+    "listLabel": "Banner list",
+    "listSlider": "Slider banners",
+    "listHero": "Hero banners",
+    "emptyHero": "No hero banners — the site shows the default one.",
+    "orderShort": "Order {order}",
+    "linkShort": "Link: {link}",
+    "activeFor": "Show “{title}”"
   },
   "AdminContacts": {
     "title": "Store contacts",
@@ -1180,5 +1278,149 @@
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
     }
+  },
+  "Seo": {
+    "defaultDescription": "Baha is an online furniture store for home and office: sofas, wardrobes, tables and chairs with delivery.",
+    "home": {
+      "title": "Baha — online furniture store for home and office",
+      "description": "Modern furniture for home and office at the Baha online store: new arrivals, sales and popular categories. Quality materials and thoughtful design."
+    },
+    "catalog": {
+      "description": "Baha furniture catalog: furniture for home and office with photos, prices and availability.",
+      "saleDescription": "Furniture on sale at the Baha online store: current promotions and special prices.",
+      "newDescription": "New furniture at the Baha online store: the latest models for home and office.",
+      "hitTitle": "Best sellers",
+      "hitDescription": "Best sellers at the Baha online store: the furniture customers choose most often.",
+      "categoryDescription": "{category} at the Baha furniture store: models with photos, prices and availability.",
+      "unknownCategory": "Category not found",
+      "pageSuffix": "page {page}"
+    },
+    "product": {
+      "description": "{name} — {category}. Photos, specifications and price at the Baha furniture store.",
+      "descriptionWithoutCategory": "{name}. Photos, specifications and price at the Baha furniture store.",
+      "unavailable": "Product temporarily unavailable"
+    },
+    "contacts": {
+      "description": "Contact the Baha furniture store: phone, address, messengers and social media."
+    },
+    "search": {
+      "title": "Catalog search"
+    },
+    "private": {
+      "cart": "Cart",
+      "checkout": "Checkout",
+      "login": "Sign in",
+      "register": "Sign up",
+      "forgotPassword": "Password recovery",
+      "resetPassword": "New password",
+      "orderConfirmation": "Order placed",
+      "admin": "Admin panel",
+      "favorites": "Favorites"
+    }
+  },
+  "SupportChat": {
+    "open": "Open support chat",
+    "openWithUnread": "Open support chat, {count} new messages",
+    "close": "Close chat",
+    "title": "Chat with the store",
+    "subtitle": "A manager will reply here",
+    "closedStatus": "Conversation closed — write to continue",
+    "intro": "Ask a question and a manager will reply in this window. No account needed.",
+    "nameLabel": "Your name",
+    "messageLabel": "Message",
+    "nameRequired": "Please enter your name (at least 2 characters).",
+    "messageRequired": "Please write a message.",
+    "start": "Start chat",
+    "startError": "Could not send. Please try again.",
+    "tooManyRequests": "Too many attempts. Please wait a few minutes.",
+    "sending": "Sending…",
+    "send": "Send",
+    "placeholder": "Your message",
+    "manager": "Manager",
+    "loading": "Loading…",
+    "loadError": "Could not load the chat.",
+    "retry": "Retry",
+    "discard": "Remove",
+    "notSent": "Not sent.",
+    "loadOlder": "Show earlier messages",
+    "seen": "Seen",
+    "closedNotice": "The manager closed this conversation. A new message reopens it.",
+    "offline": "Reconnecting… Your messages will still be sent.",
+    "writingAs": "You are writing as <strong>{name}</strong>."
+  },
+  "AdminSupport": {
+    "title": "Support",
+    "description": "Customer chats. Any manager can reply; the first to reply becomes responsible.",
+    "listLabel": "Conversations",
+    "threadLabel": "Conversation",
+    "filterLabel": "Conversation status",
+    "filterOpen": "Open",
+    "filterClosed": "Closed",
+    "emptyOpen": "No open conversations.",
+    "emptyClosed": "No closed conversations.",
+    "loading": "Loading…",
+    "loadError": "Could not load.",
+    "retry": "Retry",
+    "loadMore": "Show more",
+    "select": "Select a conversation on the left.",
+    "unread": "New",
+    "unassigned": "Unassigned",
+    "assignedTo": "Responsible: {name}",
+    "managerPrefix": "You:",
+    "back": "← Back",
+    "statusOpen": "open",
+    "statusClosed": "closed",
+    "takeOver": "Take over",
+    "close": "Close",
+    "reopen": "Reopen",
+    "actionError": "Could not update the conversation.",
+    "loadOlder": "Show earlier messages",
+    "managerFallback": "Manager",
+    "closedNotice": "This conversation is closed. Replying reopens it.",
+    "composerLabel": "Reply to the customer",
+    "composerPlaceholder": "Write a reply…",
+    "send": "Send",
+    "sending": "Sending…",
+    "sendError": "Message not sent. Your text is kept — please try again.",
+    "composerHint": "Enter to send, Shift+Enter for a new line",
+    "aboutLabel": "How support works"
+  },
+  "AdminNotifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "openWithUnread": "Notifications, {count} unread",
+    "markAllRead": "Mark all read",
+    "loadError": "Could not load notifications.",
+    "retry": "Retry",
+    "loadMore": "Show more",
+    "loading": "Loading…",
+    "unread": "unread",
+    "orderCreated": "New order",
+    "orderDetails": "{customer} · {total}",
+    "supportConversation": "New chat: {name}",
+    "supportMessage": "Message from {name}",
+    "emptyNew": "No new notifications.",
+    "emptyHistory": "History is empty.",
+    "markRead": "Mark as read",
+    "delete": "Delete from history",
+    "clearHistory": "Clear history",
+    "clearConfirm": "Delete all?",
+    "clearYes": "Yes",
+    "clearNo": "Cancel",
+    "historyHint": "Read notifications. Deleted ones cannot be restored.",
+    "openHistory": "Notification history",
+    "historyTitle": "History",
+    "back": "Back"
+  },
+  "DateTimePicker": {
+    "openCalendar": "Open calendar",
+    "dialogLabel": "Choose date and time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "time": "Time",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "clear": "Clear",
+    "done": "Done"
   }
 }

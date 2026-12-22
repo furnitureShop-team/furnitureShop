@@ -69,3 +69,46 @@ describe('auth survives cart initialization errors (F-12)', () => {
     expect(useAuthStore.getState().isInitialized).toBe(true);
   });
 });
+
+describe('clean logout (Task 159)', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ user, accessToken: 'valid-access-token' });
+    useCartStore.setState({
+      mode: 'authed',
+      items: [{ productId: 'server-product', quantity: 2 }],
+      products: {},
+      isMergeCompleted: true,
+      pendingGuestItems: [],
+    });
+  });
+
+  it('clears local authentication and switches to guest before logout completes', async () => {
+    const response = Promise.withResolvers<AxiosResponse>();
+    vi.mocked(axiosApi.post).mockReturnValueOnce(response.promise);
+    const clearCart = vi.spyOn(useCartStore.getState(), 'clearCart');
+
+    const logout = useAuthStore.getState().logout();
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(useCartStore.getState().mode).toBe('guest');
+    expect(clearCart).not.toHaveBeenCalled();
+    expect(axiosApi.post).toHaveBeenCalledWith('/auth/logout');
+
+    response.resolve({ status: 204 } as AxiosResponse);
+    await logout;
+  });
+
+  it('keeps the local session cleared when server logout fails', async () => {
+    const error = new Error('offline');
+    vi.mocked(axiosApi.post).mockRejectedValueOnce(error);
+    const clearCart = vi.spyOn(useCartStore.getState(), 'clearCart');
+
+    await expect(useAuthStore.getState().logout()).rejects.toBe(error);
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(useCartStore.getState().mode).toBe('guest');
+    expect(clearCart).not.toHaveBeenCalled();
+  });
+});

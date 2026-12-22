@@ -41,6 +41,7 @@ describe('Business request validation over HTTP', () => {
       findUnique: vi.fn().mockResolvedValue({
         id: 'validation-admin',
         role: Role.ADMIN,
+        authVersion: 0,
       }),
     },
   };
@@ -87,6 +88,7 @@ describe('Business request validation over HTTP', () => {
     adminToken = await app.get(JwtService).signAsync({
       sub: 'validation-admin',
       tokenUse: 'access',
+      authVersion: 0,
     });
   });
 

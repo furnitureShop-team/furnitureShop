@@ -48,8 +48,9 @@ export interface GoogleLoginCredentials {
 
 export type GoogleLoginResult =
   | 'success'
+  /** An account with this email exists: its password links Google to it. */
   | 'passwordRequired'
-  | 'staff'
+  | 'passwordInvalid'
   | 'unauthorized'
   | 'rateLimit'
   | 'network'

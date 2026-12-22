@@ -16,6 +16,9 @@ export const ANALYTICS_KPI_IDS = [
   'expenses',
   'netProfit',
   'totalIncome',
+  'supportConversations',
+  'supportResponseTime',
+  'supportUnanswered',
 ] as const;
 
 export const ANALYTICS_WIDGET_IDS = [

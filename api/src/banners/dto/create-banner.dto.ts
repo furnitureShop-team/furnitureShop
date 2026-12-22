@@ -1,5 +1,7 @@
+import { BannerPlacement } from '@prisma/client';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsISO8601,
   IsNotEmpty,
@@ -17,13 +19,42 @@ import {
   IsHttpsUrlOrInternalPath,
   IsPublicBannerImageUrl,
 } from './banner-link.validator.js';
+import { OptionalBannerText } from './banner-text.decorator.js';
 
 export class CreateBannerDto {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsEnum(BannerPlacement)
+  placement?: BannerPlacement;
+
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
   title: string;
+
+  @OptionalBannerText(255)
+  titleKy?: string | null;
+
+  @OptionalBannerText(255)
+  titleEn?: string | null;
+
+  @OptionalBannerText(500)
+  subtitle?: string | null;
+
+  @OptionalBannerText(500)
+  subtitleKy?: string | null;
+
+  @OptionalBannerText(500)
+  subtitleEn?: string | null;
+
+  @OptionalBannerText(60)
+  buttonText?: string | null;
+
+  @OptionalBannerText(60)
+  buttonTextKy?: string | null;
+
+  @OptionalBannerText(60)
+  buttonTextEn?: string | null;
 
   @ValidateIf((_, value) => value !== undefined)
   @Transform(trimString)
@@ -41,6 +72,12 @@ export class CreateBannerDto {
   })
   @MaxLength(255)
   alt?: string;
+
+  @OptionalBannerText(255)
+  altKy?: string | null;
+
+  @OptionalBannerText(255)
+  altEn?: string | null;
 
   @IsOptional()
   @Transform(trimString)

@@ -1,7 +1,13 @@
 import axiosApi from '@/axios';
+import {
+  BANNER_TEXT_FIELDS,
+  type BannerPlacement,
+  type BannerTexts,
+} from './adminBannerTexts';
 
-export interface AdminBanner {
+export interface AdminBanner extends BannerTexts {
   id: string;
+  placement: BannerPlacement;
   title: string;
   image: string;
   alt: string | null;
@@ -14,7 +20,8 @@ export interface AdminBanner {
   updatedAt?: string;
 }
 
-export interface CreateBannerPayload {
+export interface CreateBannerPayload extends Partial<BannerTexts> {
+  placement?: BannerPlacement;
   title: string;
   alt?: string;
   link?: string;
@@ -54,6 +61,15 @@ export const createAdminBanner = async (
 
   formData.append('title', payload.title);
   formData.append('image', image);
+
+  if (payload.placement) {
+    formData.append('placement', payload.placement);
+  }
+
+  for (const field of BANNER_TEXT_FIELDS) {
+    const value = payload[field];
+    if (value) formData.append(field, value);
+  }
 
   if (payload.alt) {
     formData.append('alt', payload.alt);

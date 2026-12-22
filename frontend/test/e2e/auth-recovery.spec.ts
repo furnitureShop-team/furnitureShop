@@ -46,8 +46,21 @@ for (const locale of ['ru', 'ky', 'en']) {
           status: loggedIn ? 200 : 401,
           json: { items: [] },
         });
+      } else if (
+        path === '/api/wishlist' &&
+        route.request().method() === 'GET'
+      ) {
+        const token = route.request().headers().authorization;
+        expect(['Bearer expired-token', 'Bearer new-token']).toContain(token);
+        await route.fulfill({
+          status: token === 'Bearer new-token' ? 200 : 401,
+          json: { data: [], page: 1, limit: 100, total: 0, totalPages: 0 },
+        });
       } else if (path === '/api/contacts') {
         await route.fulfill({ json: { contacts: [], socialLinks: [] } });
+      } else if (path === '/api/auth/google/config') {
+        // The login page asks whether Google sign-in is configured.
+        await route.fulfill({ json: { clientId: null } });
       } else {
         throw new Error(`Unexpected browser API request: ${path}`);
       }

@@ -1,11 +1,17 @@
 import type { Category } from '@/types/category';
 import { Link } from '@/i18n/navigation';
+import {
+  getImageRemotePatterns,
+  prepareBannerImage,
+} from '@/lib/imageRemotePatterns';
 import Image from 'next/image';
 
 interface CategorySectionProps {
   categories: Category[];
   title: string;
 }
+
+const imageRemotePatterns = getImageRemotePatterns();
 
 const DEFAULT_CATEGORY_IMAGES = [
   'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=800',
@@ -34,9 +40,12 @@ export default function CategorySection({
       <h2 className="mb-10 text-center text-3xl font-bold">{title}</h2>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
         {visibleCategories.map((category, index) => {
-          const image =
-            category.image ||
-            DEFAULT_CATEGORY_IMAGES[index % DEFAULT_CATEGORY_IMAGES.length];
+          // Category images may point to any host; next/image throws on hosts
+          // outside the allowlist unless optimization is disabled.
+          const { image, unoptimized } = prepareBannerImage(
+            category.image ?? '',
+            imageRemotePatterns,
+          );
 
           return (
             <Link
@@ -45,9 +54,15 @@ export default function CategorySection({
               className="group relative h-48 cursor-pointer overflow-hidden rounded-2xl shadow-sm transition-all duration-300 hover:shadow-xl sm:h-64"
             >
               <Image
-                src={image}
+                src={
+                  image ??
+                  DEFAULT_CATEGORY_IMAGES[
+                    index % DEFAULT_CATEGORY_IMAGES.length
+                  ]
+                }
                 alt={category.name}
                 fill
+                unoptimized={unoptimized}
                 sizes="(max-width: 768px) 50vw, 25vw"
                 className="object-cover transition-transform duration-500 group-hover:scale-110"
               />

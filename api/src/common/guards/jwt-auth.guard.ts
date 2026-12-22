@@ -8,6 +8,7 @@ type JwtPayload = {
   sub?: unknown;
   exp?: unknown;
   tokenUse?: unknown;
+  authVersion?: unknown;
 };
 
 @Injectable()
@@ -50,14 +51,21 @@ export class JwtAuthGuard implements CanActivate {
       select: {
         id: true,
         role: true,
+        authVersion: true,
       },
     });
 
-    if (!user) {
+    const tokenVersion =
+      payload.authVersion === undefined ? 0 : payload.authVersion;
+
+    if (!user || user.authVersion !== tokenVersion) {
       throw new UnauthorizedException();
     }
 
-    request.user = user;
+    request.user = {
+      id: user.id,
+      role: user.role,
+    };
 
     return true;
   }

@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GoogleSignIn from '@/components/GoogleSignIn';
+import { getGoogleClientId } from '@/lib/googleConfig';
 
 const mocks = vi.hoisted(() => ({
   login:
@@ -48,12 +49,25 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => key,
+  useTranslations: () =>
+    Object.assign((key: string) => key, {
+      rich: (key: string, values: Record<string, unknown>) =>
+        `${key}:${String(values.email)}`,
+    }),
 }));
 
-vi.mock('@/providers/StorefrontThemeProvider', () => ({
-  useStorefrontTheme: () => ({ theme: 'light' }),
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
+
+// A Google ID token whose payload carries the account email.
+const tokenFor = (email: string) =>
+  `header.${btoa(JSON.stringify({ email }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')}.signature`;
 
 vi.mock('@/store/useAuthStore', () => ({
   useAuthStore: (
@@ -61,10 +75,14 @@ vi.mock('@/store/useAuthStore', () => ({
   ) => selector({ loginWithGoogle: mocks.login }),
 }));
 
+vi.mock('@/lib/googleConfig', () => ({
+  getGoogleClientId: vi.fn(),
+}));
+
 beforeEach(() => {
   vi.resetAllMocks();
 
-  vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-client-id');
+  vi.mocked(getGoogleClientId).mockResolvedValue('test-client-id');
 
   vi.stubGlobal('google', {
     accounts: {
@@ -95,13 +113,29 @@ async function sendCredential(credential?: string) {
 }
 
 describe('GoogleSignIn', () => {
-  it('hides the button without a client ID', () => {
-    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', '');
+  it('hides the button when the API has no client ID', async () => {
+    vi.mocked(getGoogleClientId).mockResolvedValue(null);
 
     const { container } = render(<GoogleSignIn />);
 
+    await waitFor(() => expect(getGoogleClientId).toHaveBeenCalled());
     expect(container.firstChild).toBeNull();
     expect(mocks.initialize).not.toHaveBeenCalled();
+  });
+
+  it('uses the client ID the API reports', async () => {
+    render(<GoogleSignIn />);
+
+    await waitFor(() => {
+      expect(mocks.initialize).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'test-client-id' }),
+      );
+    });
+    // The light button is used on both storefront themes.
+    expect(mocks.renderButton).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ theme: 'outline' }),
+    );
   });
 
   it('signs in and redirects to the safe return path', async () => {
@@ -140,7 +174,7 @@ describe('GoogleSignIn', () => {
     expect((email as HTMLInputElement).value).toBe('test@example.com');
   });
 
-  it.each(['staff', 'unauthorized', 'rateLimit', 'network', 'error'] as const)(
+  it.each(['unauthorized', 'rateLimit', 'network', 'error'] as const)(
     'shows the localized %s error',
     async (result) => {
       mocks.login.mockResolvedValueOnce(result);
@@ -154,46 +188,73 @@ describe('GoogleSignIn', () => {
     },
   );
 
-  it('requests the existing password before linking', async () => {
+  it('asks for the password in a dialog, without an error, when the account exists', async () => {
+    const idToken = tokenFor('owner@gmail.com');
     mocks.login
       .mockResolvedValueOnce('passwordRequired')
       .mockResolvedValueOnce('success');
 
     render(<GoogleSignIn />);
 
-    await sendCredential('google-id-token');
+    await sendCredential(idToken);
 
-    const password = await screen.findByLabelText('password');
+    const dialog = await screen.findByRole('dialog', { name: 'linkTitle' });
+    expect(dialog.textContent).toContain('linkDescription:owner@gmail.com');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'forgotPassword' }).getAttribute('href'),
+    ).toBe('/forgot-password');
 
-    fireEvent.change(password, {
+    fireEvent.change(screen.getByLabelText('password'), {
       target: { value: 'existing-password' },
     });
-
-    fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'linkSubmit' }));
 
     await waitFor(() => {
       expect(mocks.login).toHaveBeenLastCalledWith({
-        idToken: 'google-id-token',
+        idToken,
         password: 'existing-password',
       });
       expect(mocks.router.replace).toHaveBeenCalledWith('/en/catalog');
     });
   });
 
-  it('renders the Google button again after cancelling password entry', async () => {
+  it('shows a wrong password inside the dialog and keeps it open', async () => {
+    mocks.login
+      .mockResolvedValueOnce('passwordRequired')
+      .mockResolvedValueOnce('passwordInvalid');
+
+    render(<GoogleSignIn />);
+    await sendCredential(tokenFor('owner@gmail.com'));
+
+    fireEvent.change(await screen.findByLabelText('password'), {
+      target: { value: 'wrong' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'linkSubmit' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('passwordInvalid');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(mocks.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('renders the Google button again after cancelling the dialog', async () => {
     mocks.login.mockResolvedValueOnce('passwordRequired');
 
     render(<GoogleSignIn />);
 
     await sendCredential('google-id-token');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'cancel' }));
+    const dialog = await screen.findByRole('dialog');
+    // Without a readable email the generic text is used.
+    expect(dialog.textContent).toContain('linkDescriptionNoEmail');
+    fireEvent.click(screen.getAllByRole('button', { name: 'cancel' })[0]);
 
     await waitFor(() => {
       expect(mocks.renderButton).toHaveBeenCalledTimes(2);
     });
 
-    expect(screen.queryByLabelText('password')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
