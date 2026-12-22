@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmationDialog } from '@/components/useConfirmationDialog';
+
 import { AdminIconButton } from '@/components/AdminIconAction';
 
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
@@ -87,6 +89,7 @@ export default function AdminBannersPage() {
 
   const accessT = useTranslations('CatalogAccess');
   const t = useTranslations('AdminBanners');
+  const { ask, dialog } = useConfirmationDialog();
   const locale = useLocale();
   const getBannerMutationError = (error: unknown, fallback: string) =>
     getCatalogMutationErrorMessage(
@@ -348,15 +351,7 @@ export default function AdminBannersPage() {
     }
   };
 
-  const handleDelete = async (banner: AdminBanner) => {
-    const confirmed = window.confirm(
-      t('deleteConfirm', { title: banner.title }),
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
+  const performDelete = async (banner: AdminBanner) => {
     try {
       setError('');
       setSuccess('');
@@ -384,8 +379,15 @@ export default function AdminBannersPage() {
     }
   };
 
+  const handleDelete = (banner: AdminBanner) => {
+    ask(t('deleteConfirm', { title: banner.title }), () =>
+      performDelete(banner),
+    );
+  };
+
   return (
     <div className="space-y-8">
+      {dialog}
       <div>
         <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
 
@@ -674,7 +676,11 @@ export default function AdminBannersPage() {
           </p>
         )}
 
-        {success && <p className="mt-4 text-sm text-green-600">{success}</p>}
+        {success && (
+          <p role="status" className="mt-4 text-sm text-green-600">
+            {success}
+          </p>
+        )}
 
         <div className="mt-6 flex gap-3">
           <button

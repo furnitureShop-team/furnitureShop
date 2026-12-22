@@ -1,11 +1,13 @@
 'use client';
 
+import { useConfirmationDialog } from '@/components/useConfirmationDialog';
+
 import { AdminEditLink, AdminIconButton } from '@/components/AdminIconAction';
 import { primaryButtonClass } from '@/components/adminButtonStyles';
 
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import {
@@ -49,6 +51,7 @@ export default function AdminProductsPage() {
 function AdminProductsList() {
   const t = useTranslations('AdminProducts');
   const accessT = useTranslations('CatalogAccess');
+  const { ask, dialog, successText } = useConfirmationDialog();
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -59,6 +62,8 @@ function AdminProductsList() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [loadResult, setLoadResult] = useState<ProductsLoadResult | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [mutationSuccess, setMutationSuccess] = useState<string | null>(null);
+  const statusMutationInFlight = useRef(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const requestKey = `${page}:${limit}:${status}:${refreshVersion}`;
@@ -104,6 +109,7 @@ function AdminProductsList() {
   }, [page, limit, status, requestKey, router, t, accessT]);
 
   const navigate = (update: Partial<AdminProductsQuery>) => {
+    setMutationSuccess(null);
     setMutationError(null);
 
     router.push(
@@ -121,15 +127,11 @@ function AdminProductsList() {
     product: AdminProduct,
     nextActive: boolean,
   ) => {
-    if (
-      !nextActive &&
-      !window.confirm(t('deleteConfirm', { name: product.name }))
-    ) {
-      return;
-    }
-
+    if (statusMutationInFlight.current) return;
+    statusMutationInFlight.current = true;
     setProcessingId(product.id);
     setMutationError(null);
+    setMutationSuccess(null);
 
     try {
       if (nextActive) {
@@ -139,6 +141,7 @@ function AdminProductsList() {
       }
 
       loadProducts();
+      setMutationSuccess(successText);
     } catch (error) {
       setMutationError(
         getCatalogMutationErrorMessage(
@@ -148,18 +151,24 @@ function AdminProductsList() {
         ),
       );
     } finally {
+      statusMutationInFlight.current = false;
       setProcessingId(null);
     }
   };
 
-  const handleDelete = (product: AdminProduct) =>
-    changeProductStatus(product, false);
+  const handleDelete = (product: AdminProduct) => {
+    if (statusMutationInFlight.current) return;
+    ask(t('deleteConfirm', { name: product.name }), () =>
+      changeProductStatus(product, false),
+    );
+  };
 
   const handleRestore = (product: AdminProduct) =>
     changeProductStatus(product, true);
 
   return (
     <div>
+      {dialog}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
@@ -217,6 +226,14 @@ function AdminProductsList() {
         )}
       </div>
 
+      {mutationSuccess && (
+        <p
+          role="status"
+          className="mt-6 rounded-xl bg-green-50 p-4 text-green-700"
+        >
+          {mutationSuccess}
+        </p>
+      )}
       {mutationError && (
         <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">
           {mutationError}
