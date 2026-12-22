@@ -18,6 +18,7 @@ import axios, {
 import axiosApi from '@/axios';
 import FavoritesPage from '@/app/[locale]/favorites/page';
 import { FavoriteToggle } from '@/components/FavoriteToggle';
+import { cartApi } from '@/lib/cartApi';
 import { getPublicProductById } from '@/lib/cartProductApi';
 import en from '@/messages/en.json';
 import ky from '@/messages/ky.json';
@@ -76,9 +77,16 @@ function setWishlistAdapter(
   axiosApi.defaults.adapter = handler as AxiosAdapter;
 }
 
-function localized(children: React.ReactNode) {
+function localized(
+  children: React.ReactNode,
+  locale: keyof typeof messages = 'en',
+) {
   return (
-    <NextIntlClientProvider locale="en" messages={messages.en} timeZone="UTC">
+    <NextIntlClientProvider
+      locale={locale}
+      messages={messages[locale]}
+      timeZone="UTC"
+    >
       {children}
     </NextIntlClientProvider>
   );
@@ -266,6 +274,7 @@ it('gates account add until cart initialization and prevents duplicate account a
       })
     ).disabled,
   ).toBe(true);
+  expect(screen.getByText(en.Product.cartNotReady)).toBeTruthy();
 
   useCartStore.setState({
     status: 'ready',
@@ -278,6 +287,7 @@ it('gates account add until cart initialization and prevents duplicate account a
       useCartStore.setState({
         items: [{ productId: product.id, quantity: 1 }],
       });
+      return { status: 'added', quantity: 1 };
     });
   const add = await screen.findByRole<HTMLButtonElement>('button', {
     name: en.Product.addToCart,
@@ -581,7 +591,9 @@ it('rehydrates guest favorites after a storage event', async () => {
 it('reports Add to Cart failure when quantity stays unchanged', async () => {
   useFavoritesStore.setState({ productIds: [chair.id] });
   await useCartStore.getState().setMode('guest');
-  vi.spyOn(useCartStore.getState(), 'addToCart').mockResolvedValue();
+  vi.spyOn(useCartStore.getState(), 'addToCart').mockResolvedValue({
+    status: 'not-added',
+  });
   useCartStore.setState({ items: [] });
   render(localized(<FavoritesPage />));
   fireEvent.click(
@@ -589,6 +601,187 @@ it('reports Add to Cart failure when quantity stays unchanged', async () => {
   );
   await screen.findByText(en.Favorites.addToCartError);
   expect(useCartStore.getState().items).toEqual([]);
+});
+
+it.each([
+  { mode: 'guest', locale: 'en' },
+  { mode: 'guest', locale: 'ru' },
+  { mode: 'guest', locale: 'ky' },
+  { mode: 'account', locale: 'en' },
+  { mode: 'account', locale: 'ru' },
+  { mode: 'account', locale: 'ky' },
+] as const)(
+  'reports a missing product before adding in $mode favorites ($locale)',
+  async ({ mode, locale }) => {
+    if (mode === 'account') {
+      useAuthStore.setState({
+        user: { id: 'cart-account', role: 'USER' } as AuthUser,
+        accessToken: 'cart-token',
+      });
+      useCartStore.setState({
+        mode: 'authed',
+        isMergeCompleted: true,
+        status: 'ready',
+      });
+    } else {
+      useFavoritesStore.setState({ productIds: [chair.id] });
+    }
+    const copy = messages[locale];
+    render(localized(<FavoritesPage />, locale));
+    const add = await screen.findByRole<HTMLButtonElement>('button', {
+      name: copy.Product.addToCart,
+    });
+    const addToCart = vi.spyOn(useCartStore.getState(), 'addToCart');
+    const pending = Promise.withResolvers<Product | null>();
+    lookup.mockReturnValueOnce(pending.promise);
+
+    fireEvent.click(add);
+    expect(add.disabled).toBe(true);
+    await act(async () => pending.resolve(null));
+
+    expect(addToCart).not.toHaveBeenCalled();
+    expect(useCartStore.getState().items).toEqual([]);
+    expect(screen.queryByText(copy.Favorites.addedToCart)).toBeNull();
+    expect(add.disabled).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe(
+      copy.Favorites.unavailable,
+    );
+  },
+);
+
+it('ignores a missing guest product returned after cancellation', async () => {
+  useFavoritesStore.setState({ productIds: [chair.id] });
+  render(localized(<FavoritesPage />));
+  const add = await screen.findByRole<HTMLButtonElement>('button', {
+    name: en.Product.addToCart,
+  });
+  const addToCart = vi.spyOn(useCartStore.getState(), 'addToCart');
+  const pending = Promise.withResolvers<Product | null>();
+  lookup.mockReturnValueOnce(pending.promise);
+  fireEvent.click(add);
+  const signal = lookup.mock.lastCall?.[2];
+  expect(signal?.aborted).toBe(false);
+  act(() => useFavoritesStore.setState({ productIds: [] }));
+  expect(signal?.aborted).toBe(true);
+  await act(async () => pending.resolve(null));
+  expect(addToCart).not.toHaveBeenCalled();
+  expect(useCartStore.getState().items).toEqual([]);
+  expect(screen.queryByText(en.Favorites.unavailable)).toBeNull();
+  expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+});
+
+it('ignores a missing account product returned after switching users', async () => {
+  useAuthStore.setState({
+    user: { id: 'account-a', role: 'USER' } as AuthUser,
+    accessToken: 'token-a',
+  });
+  useCartStore.setState({
+    mode: 'authed',
+    isMergeCompleted: true,
+    status: 'ready',
+  });
+  render(localized(<FavoritesPage />));
+  const add = await screen.findByRole<HTMLButtonElement>('button', {
+    name: en.Product.addToCart,
+  });
+  const addToCart = vi.spyOn(useCartStore.getState(), 'addToCart');
+  const pending = Promise.withResolvers<Product | null>();
+  lookup.mockReturnValueOnce(pending.promise);
+  fireEvent.click(add);
+  act(() =>
+    useAuthStore.setState({
+      user: { id: 'account-b', role: 'USER' } as AuthUser,
+      accessToken: 'token-other',
+    }),
+  );
+  await act(async () => pending.resolve(null));
+  const newAdd = await screen.findByRole<HTMLButtonElement>('button', {
+    name: en.Product.addToCart,
+  });
+  expect(newAdd.disabled).toBe(false);
+  expect(addToCart).not.toHaveBeenCalled();
+  expect(useCartStore.getState().items).toEqual([]);
+  expect(screen.queryByText(en.Favorites.unavailable)).toBeNull();
+  expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+});
+
+it('rechecks guest cart hydration after the fresh stock lookup', async () => {
+  useFavoritesStore.setState({ productIds: [chair.id] });
+  render(localized(<FavoritesPage />));
+  const add = await screen.findByRole<HTMLButtonElement>('button', {
+    name: en.Product.addToCart,
+  });
+  const pending = Promise.withResolvers<Product>();
+  lookup.mockReturnValueOnce(pending.promise);
+  const addToCart = vi.spyOn(useCartStore.getState(), 'addToCart');
+  fireEvent.click(add);
+  const hydration = vi
+    .spyOn(useCartStore.persist, 'hasHydrated')
+    .mockReturnValue(false);
+  await act(async () => pending.resolve(chair));
+  expect(addToCart).not.toHaveBeenCalled();
+  expect(useCartStore.getState().items).toEqual([]);
+  expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+  expect(screen.getByText(en.Product.cartNotReady)).toBeTruthy();
+  hydration.mockReturnValue(true);
+  await act(async () => useCartStore.persist.rehydrate());
+  await waitFor(() => expect(add.disabled).toBe(false));
+  expect(addToCart).not.toHaveBeenCalled();
+  fireEvent.click(add);
+  await screen.findByText(en.Favorites.addedToCart);
+  expect(useCartStore.getState().items).toEqual([
+    { productId: chair.id, quantity: 1 },
+  ]);
+});
+
+it('rechecks authenticated cart readiness after the fresh stock lookup', async () => {
+  useAuthStore.setState({
+    user: { id: 'cart-account', role: 'USER' } as AuthUser,
+    accessToken: 'cart-token',
+  });
+  useCartStore.setState({
+    mode: 'authed',
+    isMergeCompleted: true,
+    status: 'ready',
+  });
+  const cartAdd = vi
+    .spyOn(cartApi, 'add')
+    .mockResolvedValue({ productId: chair.id, product: chair, quantity: 1 });
+  render(localized(<FavoritesPage />));
+  const add = await screen.findByRole<HTMLButtonElement>('button', {
+    name: en.Product.addToCart,
+  });
+  const pending = Promise.withResolvers<Product>();
+  lookup.mockReturnValueOnce(pending.promise);
+  fireEvent.click(add);
+  act(() =>
+    useCartStore.setState({
+      isMergeCompleted: false,
+      isMergePending: true,
+      status: 'loading',
+    }),
+  );
+  await act(async () => pending.resolve(chair));
+  expect(cartAdd).not.toHaveBeenCalled();
+  expect(useCartStore.getState().items).toEqual([]);
+  expect(screen.queryByText(en.Favorites.addedToCart)).toBeNull();
+  expect(screen.getByText(en.Product.cartNotReady)).toBeTruthy();
+  expect(add.disabled).toBe(true);
+  act(() =>
+    useCartStore.setState({
+      isMergeCompleted: true,
+      isMergePending: false,
+      status: 'ready',
+    }),
+  );
+  expect(cartAdd).not.toHaveBeenCalled();
+  expect(add.disabled).toBe(false);
+  fireEvent.click(add);
+  await screen.findByText(en.Favorites.addedToCart);
+  expect(cartAdd).toHaveBeenCalledOnce();
+  expect(useCartStore.getState().items).toEqual([
+    { productId: chair.id, quantity: 1 },
+  ]);
 });
 
 it('does not apply refresh token returned for a different account', async () => {

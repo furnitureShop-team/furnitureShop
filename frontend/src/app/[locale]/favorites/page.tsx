@@ -13,7 +13,11 @@ import {
   FAVORITES_PAGE_SIZE,
 } from '@/store/useAccountFavorites';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useCartHydrated, useCartStore } from '@/store/useCartStore';
+import {
+  isCartReadyForAdd,
+  useCartHydrated,
+  useCartStore,
+} from '@/store/useCartStore';
 import {
   useFavoritesStore,
   useGuestFavoritesStatus,
@@ -38,7 +42,7 @@ function GuestProduct({
   const [product, setProduct] = useState<Product | null | undefined>(undefined);
   const [isAdding, setIsAdding] = useState(false);
   const [feedback, setFeedback] = useState<
-    'addedToCart' | 'addToCartError' | null
+    'addedToCart' | 'addToCartError' | 'cartNotReady' | 'unavailable' | null
   >(null);
   const request = useRef<AbortController | null>(null);
   const cartHydrated = useCartHydrated();
@@ -47,6 +51,8 @@ function GuestProduct({
       state.items.find((item) => item.productId === productId)?.quantity ?? 0,
   );
   const cartMode = useCartStore((state) => state.mode);
+  const mergeReady = useCartStore(isCartReadyForAdd);
+  const cartReady = cartHydrated && cartMode === 'guest' && mergeReady;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,12 +72,7 @@ function GuestProduct({
   );
 
   const remaining = Math.max(0, (product?.stock ?? 0) - cartQuantity);
-  const canAdd =
-    !!product &&
-    cartHydrated &&
-    cartMode === 'guest' &&
-    remaining > 0 &&
-    !isAdding;
+  const canAdd = !!product && cartReady && remaining > 0 && !isAdding;
 
   async function addToCart() {
     if (!canAdd || request.current) return;
@@ -85,21 +86,36 @@ function GuestProduct({
         locale,
         controller.signal,
       );
-      if (!fresh || controller.signal.aborted) return;
+      if (controller.signal.aborted) return;
+      if (!fresh) {
+        if (useAuthStore.getState().user === null) setFeedback('unavailable');
+        return;
+      }
       const cart = useCartStore.getState();
+      if (
+        !useCartStore.persist.hasHydrated() ||
+        cart.mode !== 'guest' ||
+        !isCartReadyForAdd(cart) ||
+        useAuthStore.getState().user !== null
+      ) {
+        setFeedback('cartNotReady');
+        return;
+      }
       const quantity =
         cart.items.find((item) => item.productId === productId)?.quantity ?? 0;
       if (fresh.stock <= quantity) {
         setFeedback('addToCartError');
         return;
       }
-      await cart.addToCart(fresh, 1);
+      const result = await cart.addToCart(fresh, 1);
       if (controller.signal.aborted) return;
-      const updated =
-        useCartStore
-          .getState()
-          .items.find((item) => item.productId === productId)?.quantity ?? 0;
-      setFeedback(updated > quantity ? 'addedToCart' : 'addToCartError');
+      setFeedback(
+        result.status === 'added'
+          ? 'addedToCart'
+          : result.status === 'not-ready'
+            ? 'cartNotReady'
+            : 'addToCartError',
+      );
     } catch {
       if (!controller.signal.aborted) setFeedback('addToCartError');
     } finally {
@@ -166,15 +182,21 @@ function GuestProduct({
             </button>
           )}
         </div>
-        {feedback && (
-          <p
-            className={
-              feedback === 'addedToCart' ? 'text-sm' : 'text-sm text-red-600'
-            }
-            role={feedback === 'addedToCart' ? 'status' : 'alert'}
-          >
-            {t(feedback)}
+        {product && !cartReady && feedback !== 'unavailable' ? (
+          <p role="status" className="text-sm text-gray-600">
+            {productT('cartNotReady')}
           </p>
+        ) : (
+          feedback && (
+            <p
+              className={
+                feedback === 'addedToCart' ? 'text-sm' : 'text-sm text-red-600'
+              }
+              role={feedback === 'addedToCart' ? 'status' : 'alert'}
+            >
+              {feedback === 'cartNotReady' ? productT(feedback) : t(feedback)}
+            </p>
+          )
         )}
       </div>
     </li>
@@ -254,27 +276,20 @@ function AccountProduct({
   const formatPrice = usePriceFormatter();
   const [isAdding, setIsAdding] = useState(false);
   const [feedback, setFeedback] = useState<
-    'addedToCart' | 'addToCartError' | null
+    'addedToCart' | 'addToCartError' | 'cartNotReady' | 'unavailable' | null
   >(null);
   const [stock, setStock] = useState(product.stock);
   const userId = useAuthStore((state) => state.user?.id);
   const cartHydrated = useCartHydrated();
   const cartMode = useCartStore((state) => state.mode);
-  const cartReady = useCartStore(
-    (state) => state.isMergeCompleted && !state.isMergePending,
-  );
+  const mergeReady = useCartStore(isCartReadyForAdd);
+  const cartReady = cartHydrated && cartMode === 'authed' && mergeReady;
   const cartQuantity = useCartStore(
     (state) =>
       state.items.find((item) => item.productId === product.id)?.quantity ?? 0,
   );
   const remaining = stock - cartQuantity;
-  const canAdd =
-    !!userId &&
-    cartHydrated &&
-    cartMode === 'authed' &&
-    cartReady &&
-    remaining > 0 &&
-    !isAdding;
+  const canAdd = !!userId && cartReady && remaining > 0 && !isAdding;
 
   async function addToCart() {
     if (!canAdd) return;
@@ -283,26 +298,37 @@ function AccountProduct({
     setFeedback(null);
     try {
       const fresh = await getPublicProductById(product.id, locale);
-      if (!fresh || useAuthStore.getState().user?.id !== accountId) {
+      if (useAuthStore.getState().user?.id !== accountId) {
+        return;
+      }
+      if (!fresh) {
+        setFeedback('unavailable');
         return;
       }
       setStock(fresh.stock);
+      const cart = useCartStore.getState();
+      if (
+        !useCartStore.persist.hasHydrated() ||
+        cart.mode !== 'authed' ||
+        !isCartReadyForAdd(cart)
+      ) {
+        setFeedback('cartNotReady');
+        return;
+      }
       const quantity =
-        useCartStore
-          .getState()
-          .items.find((item) => item.productId === fresh.id)?.quantity ?? 0;
+        cart.items.find((item) => item.productId === fresh.id)?.quantity ?? 0;
       if (fresh.stock <= quantity) {
         setFeedback('addToCartError');
         return;
       }
-      await useCartStore.getState().addToCart(fresh, 1);
+      const result = await cart.addToCart(fresh, 1);
       if (useAuthStore.getState().user?.id !== accountId) return;
-      const updatedQuantity =
-        useCartStore
-          .getState()
-          .items.find((item) => item.productId === fresh.id)?.quantity ?? 0;
       setFeedback(
-        updatedQuantity > quantity ? 'addedToCart' : 'addToCartError',
+        result.status === 'added'
+          ? 'addedToCart'
+          : result.status === 'not-ready'
+            ? 'cartNotReady'
+            : 'addToCartError',
       );
     } catch {
       if (useAuthStore.getState().user?.id === accountId) {
@@ -360,15 +386,21 @@ function AccountProduct({
                 : productT('addToCart')}
           </button>
         </div>
-        {feedback && (
-          <p
-            className={
-              feedback === 'addedToCart' ? 'text-sm' : 'text-sm text-red-600'
-            }
-            role={feedback === 'addedToCart' ? 'status' : 'alert'}
-          >
-            {t(feedback)}
+        {!cartReady && feedback !== 'unavailable' ? (
+          <p role="status" className="text-sm text-gray-600">
+            {productT('cartNotReady')}
           </p>
+        ) : (
+          feedback && (
+            <p
+              className={
+                feedback === 'addedToCart' ? 'text-sm' : 'text-sm text-red-600'
+              }
+              role={feedback === 'addedToCart' ? 'status' : 'alert'}
+            >
+              {feedback === 'cartNotReady' ? productT(feedback) : t(feedback)}
+            </p>
+          )
         )}
       </div>
     </li>
