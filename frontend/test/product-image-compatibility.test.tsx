@@ -16,7 +16,7 @@ vi.mock('@/store/useCartStore', () => ({
   useCartStore: (select: (state: unknown) => unknown) =>
     select({
       items: [],
-      addToCart: vi.fn(),
+      addToCart: vi.fn().mockResolvedValue({ status: 'added', quantity: 1 }),
       updateQuantity: vi.fn(),
       removeFromCart: vi.fn(),
     }),
