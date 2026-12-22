@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { createOrder } from '@/services/orders.service';
@@ -24,6 +24,7 @@ type CheckoutValues = {
 type CheckoutErrors = Partial<Record<keyof CheckoutValues, string>>;
 
 export default function CheckoutPage() {
+  const locale = useLocale();
   const t = useTranslations('Cart');
   const router = useRouter();
   const formatPrice = usePriceFormatter();
@@ -50,9 +51,9 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (hydrated) {
-      void refreshCart();
+      void refreshCart(locale);
     }
-  }, [hydrated, refreshCart]);
+  }, [hydrated, refreshCart, locale]);
 
   const items = entries.flatMap((entry) => {
     const product = products[entry.productId];

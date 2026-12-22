@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { cartProductName } from '@/lib/cartProductName';
 import { CartItem, useCartStore } from '@/store/useCartStore';
 import { usePriceFormatter } from '@/lib/format';
 import { getProductMainImage } from '@/lib/product';
@@ -8,6 +9,7 @@ import Image from 'next/image';
 
 export const CartItemRow = ({ item }: { item: CartItem }) => {
   const t = useTranslations('CartItem');
+  const name = cartProductName(item, useLocale());
   const td = useTranslations('ProductDetails');
   const formatPrice = usePriceFormatter();
   const updateQuantity = useCartStore((state) => state.updateQuantity);
@@ -25,7 +27,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         <Image
           src={mainImage}
           unoptimized
-          alt={item.name}
+          alt={name}
           width={80}
           height={80}
           sizes="80px"
@@ -34,7 +36,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
 
         <div className="min-w-0">
           <h4 className="break-words text-base font-semibold text-charcoal">
-            {item.name}
+            {name}
           </h4>
           <p className="mt-1 text-xs text-gray-500">
             {formatPrice(numPrice)} / {t('perItem')}
@@ -47,7 +49,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
           <button
             type="button"
             onClick={() => updateQuantity(item.id, item.quantity - 1)}
-            aria-label={td('decrease', { name: item.name })}
+            aria-label={td('decrease', { name: name })}
             className={`min-h-11 min-w-11 text-lg text-charcoal transition hover:bg-gray-100 ${focusClass}`}
           >
             −
@@ -61,7 +63,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
             type="button"
             onClick={() => updateQuantity(item.id, item.quantity + 1)}
             disabled={item.quantity >= item.stock}
-            aria-label={td('increase', { name: item.name })}
+            aria-label={td('increase', { name: name })}
             title={item.quantity >= item.stock ? td('cartLimit') : undefined}
             className={`min-h-11 min-w-11 text-lg text-charcoal transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`}
           >
@@ -76,7 +78,7 @@ export const CartItemRow = ({ item }: { item: CartItem }) => {
         <button
           type="button"
           onClick={() => removeFromCart(item.id)}
-          aria-label={t('remove', { name: item.name })}
+          aria-label={t('remove', { name: name })}
           className={`min-h-11 min-w-11 rounded-lg text-xl text-gray-500 transition hover:bg-red-50 hover:text-red-600 ${focusClass}`}
         >
           ×

@@ -86,6 +86,35 @@ Express доверяет той же подсети через `TRUST_PROXY`.
 
 ## Проверка в CI
 
+### SSR-каталог (Task-240)
+
+Перед первым deploy этой версии добавьте в серверный `.env` отдельный
+`SSR_CATALOG_SECRET`: `openssl rand -hex 32`. Compose требует непустое значение
+и передаёт его только API и Next.js. API проверяет минимум 32 байта.
+Ротация: обновите `.env` и пересоздайте `api` и `frontend` вместе.
+Секрет не является build arg и не использует префикс `NEXT_PUBLIC_`.
+
+SSR-каталог идёт напрямую `Next.js → http://api:3001` по внутренней сети,
+а браузерный `/api` сохраняет маршрут через публичный API-домен.
+Next.js проверяет `X-Ingress-Proxy-Secret` и передаёт подтверждённый одиночный
+`X-Real-IP` через отдельные серверные заголовки. nginx удаляет клиентские
+`X-SSR-Catalog-Secret` и `X-SSR-Client-IP` на обоих публичных доменах;
+Next.js также удаляет их перед `/api` rewrite.
+
+API применяет отдельную ограниченную квоту для каждого SSR-посетителя на
+публичных GET товаров (список/карточка), категорий (список) и баннеров.
+Лимит остаётся `60 запросов / 60 секунд` на обработчик с обычной нормализацией
+IPv6. Недоверенные запросы используют обычную IP-квоту; авторизация, admin
+и операции записи сохраняют прежние правила. При добавлении CDN сначала
+настройте получение реального IP в nginx и повторите ingress-тесты.
+
+Для будущего standalone-образа (Task-249) сохраните runtime-переменные
+`SSR_API_URL`, `SSR_CATALOG_SECRET`, `INGRESS_SHARED_SECRET` и приватную сеть.
+Проверка runtime-маршрута: после `npm run build` в `frontend` запустите
+`TASK_240_SSR_TEST=1 node --test test/ssr-catalog.integration.test.mjs`.
+
+### Production ingress
+
 Job `Ingress rate limits (nginx)` в `docker-ci.yml` запускает
 [ci/ingress-rate-limit.sh](ci/ingress-rate-limit.sh): production Compose,
 настоящий nginx с тестовым сертификатом и четыре клиента с разными IP в
@@ -96,6 +125,9 @@ Job `Ingress rate limits (nginx)` в `docker-ci.yml` запускает
 - поддельные `X-Forwarded-For`, `X-Real-IP`, `Forwarded` и
   `X-Ingress-Proxy-Secret` от клиента не меняют IP, который видит API;
 - `frontend:3000` и `api:3001` недоступны снаружи Compose-сети;
+- SSR-каталог работает после исчерпания обычной квоты Next.js; исчерпание
+  SSR-квоты одного посетителя не блокирует другого, публичный API удаляет
+  подставленные SSR-заголовки даже с известным тестовым секретом;
 - после пересоздания `api` с новым IP nginx продолжает отвечать без reload.
 
 Job `Deploy script scenarios` запускает сам `deploy.sh` на настоящем Docker и
