@@ -46,6 +46,7 @@ services:
       FRONTEND_BASE_URL: https://${SITE_DOMAIN}
       DEMO_ASSET_BASE_URL: https://${API_DOMAIN}/static/demo
       TRUST_PROXY: 172.28.0.0/24
+      SSR_CATALOG_SECRET: ${SSR_CATALOG_SECRET:?Set SSR_CATALOG_SECRET}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
@@ -82,6 +83,8 @@ services:
       NODE_ENV: production
       API_URL_SERVER: https://${API_DOMAIN}
       INGRESS_SHARED_SECRET: ${INGRESS_SHARED_SECRET}
+      SSR_API_URL: http://api:3001
+      SSR_CATALOG_SECRET: ${SSR_CATALOG_SECRET:?Set SSR_CATALOG_SECRET}
     depends_on:
       api:
         condition: service_healthy
