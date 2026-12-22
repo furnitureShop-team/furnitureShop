@@ -8,6 +8,12 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useTranslations, useLocale, hasLocale } from 'next-intl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HeaderSearch } from '@/components/search/HeaderSearch';
+import { FavoriteIcon } from '@/components/FavoriteToggle';
+import { useAccountFavorites } from '@/store/useAccountFavorites';
+import {
+  useFavoritesStore,
+  useGuestFavoritesStatus,
+} from '@/store/useFavoritesStore';
 import { useEffect, useRef, useState } from 'react';
 import { CustomSelect } from '@/components/CustomSelect';
 
@@ -15,6 +21,11 @@ export const Header = () => {
   const t = useTranslations('Nav');
   const totalCount = useCartStore((state) => state.getTotalCount());
   const hydrated = useCartHydrated();
+  const favoritesStatus = useGuestFavoritesStatus();
+  const savedCount = useFavoritesStore((state) => state.productIds.length);
+  const accountFavorites = useAccountFavorites(favoritesStatus === 'account');
+  const favoritesCount =
+    favoritesStatus === 'guest' ? savedCount : (accountFavorites.total ?? 0);
 
   const locale = useLocale();
   const pathname = usePathname();
@@ -153,6 +164,28 @@ export const Header = () => {
           </div>
 
           <Link
+            href="/favorites"
+            onClick={closeMobileMenu}
+            aria-label={
+              favoritesCount > 0
+                ? t('favoritesCount', { count: favoritesCount })
+                : t('favorites')
+            }
+            aria-current={pathname === '/favorites' ? 'page' : undefined}
+            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center transition hover:text-brand ${focusClass}`}
+          >
+            <FavoriteIcon />
+            {favoritesCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-charcoal"
+              >
+                {favoritesCount > 99 ? '99+' : favoritesCount}
+              </span>
+            )}
+          </Link>
+
+          <Link
             href="/cart"
             className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center transition hover:text-brand ${focusClass}`}
             aria-label={
@@ -263,22 +296,23 @@ export const Header = () => {
           ))}
         </nav>
         <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 border-t border-gray-100 pt-3 min-[400px]:grid-cols-2">
-          <div className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700">
-            <span>{t('language')}:</span>
+          {isMobileMenuOpen && (
             <CustomSelect
               variant="storefront"
               menuMinWidth={120}
               value={locale}
+              triggerPrefix={`${t('language')}:`}
               options={routing.locales.map((availableLocale) => ({
                 value: availableLocale,
                 label: availableLocale.toUpperCase(),
               }))}
               onChange={handleLocaleChange}
               ariaLabel={t('language')}
-              className="min-w-0 flex-1"
-              buttonClassName={`min-w-0 cursor-pointer rounded bg-transparent py-1 ${focusClass}`}
+              className="min-w-0"
+              buttonClassName="min-h-[44px] min-w-0 cursor-pointer gap-2 px-3 py-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             />
-          </div>
+          )}
+
           <ThemeToggle showLabel />
         </div>
         <div className="mt-2">

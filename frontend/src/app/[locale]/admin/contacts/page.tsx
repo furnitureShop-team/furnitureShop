@@ -16,6 +16,7 @@ import {
   type StoreSocialLink,
 } from '@/lib/contactsApi';
 import { CustomSelect } from '@/components/CustomSelect';
+import { primaryButtonClass } from '@/components/adminButtonStyles';
 
 const contactTypes: StoreContactType[] = [
   'PHONE',
@@ -253,6 +254,18 @@ export default function AdminContactsPage() {
     );
   }
 
+  const orderedContacts = [...contacts].sort(
+    (first, second) =>
+      contactTypes.indexOf(first.type) - contactTypes.indexOf(second.type) ||
+      first.sortOrder - second.sortOrder,
+  );
+
+  const orderedSocialLinks = [...socialLinks].sort(
+    (first, second) =>
+      socialPlatforms.indexOf(first.platform) -
+      socialPlatforms.indexOf(second.platform),
+  );
+
   return (
     <div className="space-y-8">
       <header>
@@ -337,11 +350,11 @@ export default function AdminContactsPage() {
             />
           </div>
 
-          <div className="flex gap-3 md:col-span-3">
+          <div className="flex flex-wrap gap-3 md:col-span-3">
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl bg-gray-900 px-5 py-3 font-medium text-white disabled:opacity-60"
+              className={primaryButtonClass}
             >
               {isSaving ? t('saving') : t('save')}
             </button>
@@ -362,7 +375,7 @@ export default function AdminContactsPage() {
           {contacts.length === 0 ? (
             <p className="text-gray-500">{t('emptyContacts')}</p>
           ) : (
-            contacts.map((contact) => (
+            orderedContacts.map((contact) => (
               <div
                 key={contact.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-4"
@@ -449,11 +462,11 @@ export default function AdminContactsPage() {
             />
           </div>
 
-          <div className="flex gap-3 md:col-span-2">
+          <div className="flex flex-wrap gap-3 md:col-span-2">
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl bg-gray-900 px-5 py-3 font-medium text-white disabled:opacity-60"
+              className={primaryButtonClass}
             >
               {isSaving ? t('saving') : t('save')}
             </button>
@@ -474,7 +487,7 @@ export default function AdminContactsPage() {
           {socialLinks.length === 0 ? (
             <p className="text-gray-500">{t('emptySocialLinks')}</p>
           ) : (
-            socialLinks.map((link) => (
+            orderedSocialLinks.map((link) => (
               <div
                 key={link.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-4"

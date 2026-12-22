@@ -666,14 +666,13 @@ html[data-storefront-theme='dark']
   background-color: var(--admin-border);
 }
 
-/* Admin analytics (brand colors from @theme) */
-.analytics-primary-button {
-  background-color: #f0b429;
-  color: #1a1a1a;
+.admin-primary-button {
+  background-color: var(--color-brand);
+  color: var(--color-charcoal);
 }
 
-.analytics-primary-button:not(:disabled):hover {
-  background-color: #de9e1f;
+.admin-primary-button:not(:disabled):hover {
+  background-color: var(--color-brand-hover);
 }
 
 .analytics-chip-active {
