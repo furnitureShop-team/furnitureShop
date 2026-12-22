@@ -67,6 +67,7 @@ describe('BannersService', () => {
 
     expect(prismaMock.banner.create).toHaveBeenCalledWith({
       data: {
+        placement: undefined,
         title: 'Banner',
         image: imageUrl,
         alt: undefined,
@@ -372,6 +373,7 @@ describe('BannersService', () => {
         expect.objectContaining({
           where: {
             isActive: true,
+            placement: 'SLIDER',
             AND: [
               {
                 OR: [{ startsAt: null }, { startsAt: { lte: now } }],
@@ -386,6 +388,95 @@ describe('BannersService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  const storedBanner = {
+    id: 'banner-1',
+    placement: 'SLIDER',
+    title: 'Диваны',
+    titleKy: 'Дивандар',
+    titleEn: null,
+    subtitle: 'Скидки',
+    subtitleKy: '   ',
+    subtitleEn: 'Sale',
+    buttonText: null,
+    buttonTextKy: null,
+    buttonTextEn: null,
+    image: 'http://localhost:3001/static/uploads/banners/a.webp',
+    alt: 'Фото',
+    altKy: null,
+    altEn: 'Photo',
+    link: '/catalog',
+    sortOrder: 0,
+    startsAt: null,
+    endsAt: null,
+  };
+
+  it('returns public banner texts in the requested language with Russian fallback', async () => {
+    prismaMock.banner.findMany.mockResolvedValue([storedBanner]);
+
+    const [ky] = await service.findActive('ky');
+    expect(ky).toMatchObject({
+      title: 'Дивандар',
+      subtitle: 'Скидки', // blank translation falls back to Russian
+      alt: 'Фото',
+      buttonText: null,
+    });
+    expect(ky).not.toHaveProperty('titleKy');
+
+    const [en] = await service.findActive('en');
+    expect(en).toMatchObject({
+      title: 'Диваны',
+      subtitle: 'Sale',
+      alt: 'Photo',
+    });
+  });
+
+  it('returns the first scheduled hero banner or null', async () => {
+    prismaMock.banner.findMany.mockResolvedValueOnce([
+      { ...storedBanner, placement: 'HERO', buttonText: 'Каталог' },
+    ]);
+    await expect(service.findHero('en')).resolves.toMatchObject({
+      placement: 'HERO',
+      buttonText: 'Каталог',
+    });
+    expect(prismaMock.banner.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        take: 1,
+        where: expect.objectContaining({ isActive: true, placement: 'HERO' }),
+      }),
+    );
+
+    prismaMock.banner.findMany.mockResolvedValueOnce([]);
+    await expect(service.findHero('ru')).resolves.toBeNull();
+  });
+
+  it('stores placement and optional translations on create', async () => {
+    prismaMock.banner.create.mockResolvedValue({ id: 'banner-1' });
+    const imageUrl = 'http://localhost:3001/static/uploads/banners/banner.webp';
+
+    await service.create(
+      {
+        placement: 'HERO',
+        title: 'Уют',
+        titleEn: 'Comfort',
+        subtitle: null,
+        buttonText: 'В каталог',
+      },
+      imageUrl,
+    );
+
+    expect(prismaMock.banner.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        placement: 'HERO',
+        title: 'Уют',
+        titleEn: 'Comfort',
+        subtitle: null,
+        buttonText: 'В каталог',
+      }),
+    });
+    const { data } = prismaMock.banner.create.mock.calls[0][0];
+    expect(data).not.toHaveProperty('titleKy');
   });
 
   it('rejects an external URL for a new banner', async () => {

@@ -200,10 +200,23 @@ model Review {
 }
 
 model Banner {
-  id        String    @id @default(uuid())
+  id        String          @id @default(uuid())
+  // SLIDER: homepage carousel; HERO: the large top block of the homepage.
+  placement BannerPlacement @default(SLIDER)
+  // Base texts are Russian; Ky/En are optional translations (fallback: Russian).
   title     String
+  titleKy   String?
+  titleEn   String?
+  subtitle   String?
+  subtitleKy String?
+  subtitleEn String?
+  buttonText   String?
+  buttonTextKy String?
+  buttonTextEn String?
   image     String
   alt       String?
+  altKy     String?
+  altEn     String?
   link      String?
   isActive  Boolean   @default(false)
   sortOrder Int       @default(0)
@@ -213,6 +226,12 @@ model Banner {
   updatedAt DateTime  @updatedAt
 
   @@index([isActive, sortOrder])
+  @@index([placement, isActive, sortOrder])
+}
+
+enum BannerPlacement {
+  SLIDER
+  HERO
 }
 
 // Committed before unlink: UUID filenames must never be referenced again.
