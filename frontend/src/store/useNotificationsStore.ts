@@ -84,15 +84,17 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => {
     try {
       const page = await getNotifications(list);
       if (current !== generations[key]) return;
+      // Tolerate an unexpected answer (a proxy page, an old API).
       set({
         [key]: {
-          items: page.items,
-          nextCursor: page.nextCursor,
+          items: Array.isArray(page?.items) ? page.items : [],
+          nextCursor: page?.nextCursor ?? null,
           isLoading: false,
           hasError: false,
           isLoaded: true,
         },
-        unreadCount: page.unreadCount,
+        unreadCount:
+          typeof page?.unreadCount === 'number' ? page.unreadCount : 0,
       });
     } catch {
       if (current === generations[key]) {
