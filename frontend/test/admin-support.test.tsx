@@ -93,6 +93,9 @@ describe('admin support page', () => {
     renderPage();
     expect(await screen.findByText('Aidar')).toBeTruthy();
     expect(screen.getByText('New')).toBeTruthy();
+    // Let the page finish its effects (socket listener, loaded list) before
+    // the push: on a slow runner the message could otherwise arrive first.
+    await act(async () => {});
 
     await act(async () => {
       emit('support:message', {
@@ -107,7 +110,7 @@ describe('admin support page', () => {
         },
       });
     });
-    expect(screen.getByText('Hello?')).toBeTruthy();
+    expect(await screen.findByText('Hello?')).toBeTruthy();
   });
 
   it('opens a conversation, marks it read and sends a reply', async () => {
