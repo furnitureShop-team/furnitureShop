@@ -96,12 +96,21 @@ function isTrue(value: SearchParamValue): boolean {
   return item === 'true' || item === '1';
 }
 
+/**
+ * A catalog flag as the API receives it: absent means "no filter", any present
+ * value is true for true/1 and false otherwise (sale=false lists non-sale items).
+ */
+function readFlag(value: SearchParamValue): boolean | undefined {
+  return first(value) === undefined ? undefined : isTrue(value);
+}
+
 export interface CatalogQuery {
   categorySlug?: string;
   categoryId?: string;
-  sale: boolean;
-  new: boolean;
-  hit: boolean;
+  /** undefined: filter not set; false: explicitly excluded (sale=false). */
+  sale?: boolean;
+  new?: boolean;
+  hit?: boolean;
   page: number;
 }
 
@@ -113,17 +122,18 @@ export function readCatalogQuery(
   return {
     categorySlug: first(params.categorySlug) ?? first(params.category),
     categoryId: first(params.categoryId),
-    sale: isTrue(params.sale),
-    new: isTrue(params.new),
-    hit: isTrue(params.hit),
+    sale: readFlag(params.sale),
+    new: readFlag(params.new),
+    hit: readFlag(params.hit),
     page: Number.isSafeInteger(page) && page >= 1 ? page : 1,
   };
 }
 
 /**
  * The canonical catalog query: only parameters that change the content, in a
- * fixed order (categorySlug, sale, new, hit, page > 1). Tracking and unknown
- * parameters, aliases (category, categoryId) and page=1 are dropped.
+ * fixed order (categorySlug, sale, new, hit, page > 1). Filters keep explicit
+ * true and false values; tracking and unknown parameters, aliases (category,
+ * categoryId) and page=1 are dropped.
  */
 export function canonicalCatalogQuery(
   query: CatalogQuery,
@@ -131,9 +141,11 @@ export function canonicalCatalogQuery(
 ): URLSearchParams {
   const result = new URLSearchParams();
   if (categorySlug) result.set('categorySlug', categorySlug);
-  if (query.sale) result.set('sale', 'true');
-  if (query.new) result.set('new', 'true');
-  if (query.hit) result.set('hit', 'true');
+  // Explicit false changes the product list, so it stays (normalized to "false").
+  for (const key of ['sale', 'new', 'hit'] as const) {
+    const value = query[key];
+    if (value !== undefined) result.set(key, String(value));
+  }
   if (query.page > 1) result.set('page', String(query.page));
   return result;
 }

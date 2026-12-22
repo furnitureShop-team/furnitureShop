@@ -126,6 +126,7 @@ export type PrivatePage =
   | 'forgotPassword'
   | 'resetPassword'
   | 'orderConfirmation'
+  | 'favorites'
   | 'admin';
 
 /**

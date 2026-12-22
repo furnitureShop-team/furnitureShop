@@ -29,7 +29,8 @@ interface CatalogPageProps {
 
 // The catalog is also the category page (?categorySlug=...). Metadata follows
 // the same filters as the page; the canonical URL keeps only categorySlug,
-// sale, new, hit and page > 1, so aliases and tracking parameters collapse.
+// sale, new, hit (true or explicit false) and page > 1, so aliases and
+// tracking parameters collapse.
 export async function generateMetadata({
   params,
   searchParams,
@@ -135,9 +136,11 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const activeCategorySlug = params.categorySlug || params.category;
   const categoryId = params.categoryId;
 
-  const isSale = params.sale === 'true' || params.sale === '1';
-  const isNewParam = params.new === 'true' || params.new === '1';
-  const isHit = params.hit === 'true' || params.hit === '1';
+  // Same flag parsing as generateMetadata: absent, true or explicit false.
+  const flags = readCatalogQuery(params);
+  const isSale = flags.sale === true;
+  const isNewParam = flags.new === true;
+  const isHit = flags.hit === true;
 
   const parsedPage = Number(params.page ?? '1');
   const requestedPage =
@@ -150,9 +153,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     productPage = await getProductsPage({
       categoryId,
       categorySlug: activeCategorySlug,
-      sale: params.sale !== undefined ? isSale : undefined,
-      new: params.new !== undefined ? isNewParam : undefined,
-      hit: params.hit !== undefined ? isHit : undefined,
+      sale: flags.sale,
+      new: flags.new,
+      hit: flags.hit,
       page: requestedPage,
       locale: locale as 'ru' | 'ky' | 'en',
     });

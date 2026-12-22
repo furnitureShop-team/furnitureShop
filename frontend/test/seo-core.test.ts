@@ -73,19 +73,62 @@ test('catalog canonical query keeps content filters only, in a fixed order', () 
   );
 });
 
-test('catalog canonical query drops page 1, invalid pages and false filters', () => {
+test('catalog canonical query drops page 1, invalid pages and omitted filters', () => {
   for (const params of [
+    {},
     { page: '1' },
     { page: '0' },
     { page: 'abc' },
     { page: '1.5' },
-    { sale: 'false', new: 'no', hit: '' },
+    { sale: undefined, new: [], hit: undefined },
   ]) {
     assert.equal(
       canonicalCatalogQuery(readCatalogQuery(params), undefined).toString(),
       '',
     );
   }
+});
+
+test('catalog canonical query keeps explicit false filters', () => {
+  // /catalog?sale=false lists non-sale products: it is not the same page as /catalog
+  const query = readCatalogQuery({ sale: 'false' });
+  assert.equal(query.sale, false);
+  assert.equal(readCatalogQuery({}).sale, undefined);
+  assert.equal(
+    canonicalCatalogQuery(query, undefined).toString(),
+    'sale=false',
+  );
+  assert.equal(
+    canonicalCatalogQuery(
+      readCatalogQuery({
+        hit: '0',
+        new: 'no',
+        sale: '1',
+        categorySlug: 'sofas',
+      }),
+      'sofas',
+    ).toString(),
+    'categorySlug=sofas&sale=true&new=false&hit=false',
+  );
+});
+
+test('explicit false filters are kept in canonical and every hreflang', () => {
+  const query = canonicalCatalogQuery(
+    readCatalogQuery({ sale: 'false', page: '2', utm_source: 'tg' }),
+    undefined,
+  );
+  const result = buildAlternates(site, 'en', '/catalog', locales, query);
+  assert.equal(result.canonical, `${site}/en/catalog?sale=false&page=2`);
+  for (const locale of ['ru', 'ky', 'en'] as const) {
+    assert.equal(
+      result.languages[locale],
+      `${site}/${locale}/catalog?sale=false&page=2`,
+    );
+  }
+  assert.equal(
+    result.languages['x-default'],
+    `${site}/ru/catalog?sale=false&page=2`,
+  );
 });
 
 test('catalog query uses the first of repeated values and the resolved slug', () => {

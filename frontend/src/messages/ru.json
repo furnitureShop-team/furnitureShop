@@ -1256,7 +1256,8 @@
       "forgotPassword": "Восстановление пароля",
       "resetPassword": "Новый пароль",
       "orderConfirmation": "Заказ оформлен",
-      "admin": "Панель управления"
+      "admin": "Панель управления",
+      "favorites": "Избранное"
     }
   }
 }

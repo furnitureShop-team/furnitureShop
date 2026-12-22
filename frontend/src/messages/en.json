@@ -1256,7 +1256,8 @@
       "forgotPassword": "Password recovery",
       "resetPassword": "New password",
       "orderConfirmation": "Order placed",
-      "admin": "Admin panel"
+      "admin": "Admin panel",
+      "favorites": "Favorites"
     }
   }
 }
