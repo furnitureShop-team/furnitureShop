@@ -1,6 +1,9 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '@/i18n/navigation';
 import { ResetPasswordForm } from './ResetPasswordForm';
+import { privateSegmentMetadata } from '@/lib/seo/metadata';
+
+export const generateMetadata = privateSegmentMetadata('resetPassword');
 
 export default async function ResetPasswordPage({
   searchParams,
