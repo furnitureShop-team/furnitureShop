@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useCartHydrated, useCartStore } from '@/store/useCartStore';
 import { createOrder } from '@/services/orders.service';
-import { usePriceFormatter } from '@/lib/format';
 import {
   buildCreateOrderPayload,
   getOrderApiErrorMessage,
 } from '@/lib/checkoutContract';
 import type { DeliveryMethod, PaymentMethod } from '@/types/order';
+import { CustomSelect } from '@/components/CustomSelect';
+import { OrderPriceSummary } from '@/components/OrderPriceSummary';
 
 type CheckoutValues = {
   name: string;
@@ -23,9 +24,9 @@ type CheckoutValues = {
 type CheckoutErrors = Partial<Record<keyof CheckoutValues, string>>;
 
 export default function CheckoutPage() {
+  const locale = useLocale();
   const t = useTranslations('Cart');
   const router = useRouter();
-  const formatPrice = usePriceFormatter();
   const hydrated = useCartHydrated();
 
   const entries = useCartStore((state) => state.items);
@@ -49,9 +50,9 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (hydrated) {
-      void refreshCart();
+      void refreshCart(locale);
     }
-  }, [hydrated, refreshCart]);
+  }, [hydrated, refreshCart, locale]);
 
   const items = entries.flatMap((entry) => {
     const product = products[entry.productId];
@@ -156,6 +157,9 @@ export default function CheckoutPage() {
     );
   }
 
+  const subtotal = getTotalPrice();
+  const isCourier = formData.deliveryMethod === 'COURIER';
+
   const fieldClass =
     'w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-base text-charcoal focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand';
 
@@ -181,10 +185,6 @@ export default function CheckoutPage() {
         >
           {t('checkoutModalTitle')}
         </h1>
-
-        <p className="mt-2 text-gray-600">
-          {t('total')}: {formatPrice(getTotalPrice())}
-        </p>
 
         {submitError && (
           <p
@@ -273,22 +273,25 @@ export default function CheckoutPage() {
             >
               {t('deliveryMethodLabel')}
             </label>
-            <select
+            <CustomSelect
               id="checkout-delivery"
+              variant="storefront"
               value={formData.deliveryMethod}
-              onChange={(event) => {
-                const method = event.target.value as DeliveryMethod;
+              options={[
+                { value: 'COURIER', label: t('courier') },
+                { value: 'PICKUP', label: t('pickup') },
+              ]}
+              ariaLabel={t('deliveryMethodLabel')}
+              onChange={(value) => {
+                const method = value as DeliveryMethod;
                 updateField('deliveryMethod', method);
 
                 if (method === 'PICKUP') {
                   setErrors((current) => ({ ...current, address: undefined }));
                 }
               }}
-              className={fieldClass}
-            >
-              <option value="COURIER">{t('courier')}</option>
-              <option value="PICKUP">{t('pickup')}</option>
-            </select>
+              buttonClassName={fieldClass}
+            />
           </div>
 
           {formData.deliveryMethod === 'COURIER' && (
@@ -333,31 +336,34 @@ export default function CheckoutPage() {
             >
               {t('paymentMethodLabel')}
             </label>
-            <select
+            <CustomSelect
               id="checkout-payment"
+              variant="storefront"
               value={formData.paymentMethod}
-              onChange={(event) =>
-                updateField(
-                  'paymentMethod',
-                  event.target.value as PaymentMethod,
-                )
+              options={[
+                { value: 'CASH_ON_DELIVERY', label: t('cashOnDelivery') },
+                { value: 'MBANK', label: t('mbank') },
+                { value: 'O_DENGI', label: t('oDengi') },
+                { value: 'ELKART', label: t('elkart') },
+                { value: 'BANK_TRANSFER', label: t('bankTransfer') },
+              ]}
+              ariaLabel={t('paymentMethodLabel')}
+              onChange={(value) =>
+                updateField('paymentMethod', value as PaymentMethod)
               }
-              className={fieldClass}
-            >
-              <option value="CASH_ON_DELIVERY">{t('cashOnDelivery')}</option>
-              <option value="MBANK">{t('mbank')}</option>
-              <option value="O_DENGI">{t('oDengi')}</option>
-              <option value="ELKART">{t('elkart')}</option>
-              <option value="BANK_TRANSFER">{t('bankTransfer')}</option>
-            </select>
+              buttonClassName={fieldClass}
+            />
           </div>
 
-          <div className="border-t border-gray-100 pt-5">
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <span className="font-semibold text-charcoal">{t('total')}</span>
-              <span className="text-xl font-bold text-brand-dark">
-                {formatPrice(getTotalPrice())}
-              </span>
+          <div className="space-y-4 border-t border-gray-100 pt-5">
+            <div aria-live="polite">
+              <OrderPriceSummary
+                subtotal={subtotal}
+                deliveryFee={isCourier ? null : 0}
+                deliveryFeeStatus={isCourier ? 'PENDING' : 'CONFIRMED'}
+                totalAmount={isCourier ? null : subtotal}
+                showCourierNotice
+              />
             </div>
 
             <button

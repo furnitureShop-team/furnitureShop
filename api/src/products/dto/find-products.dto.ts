@@ -4,8 +4,10 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Length,
   Max,
   Min,
+  NotContains,
   ValidateIf,
 } from 'class-validator';
 import { LocaleQueryDto } from '../../common/dto/locale-query.dto.js';
@@ -17,6 +19,19 @@ function normalizeBooleanQuery({ value }: TransformFnParams): unknown {
 }
 
 export class FindProductsDto extends LocaleQueryDto {
+  @Transform(
+    ({ value }: TransformFnParams) =>
+      typeof value === 'string' ? value.trim() : value,
+    { toClassOnly: true },
+  )
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString({ message: 'search must be a string' })
+  @NotContains('\u0000', { message: 'search must not contain a NUL character' })
+  @Length(2, 100, {
+    message: 'search must contain between 2 and 100 characters',
+  })
+  search?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'page must be an integer' })

@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, setRequestLocale } from 'next-intl/server';
+import {
+  getMessages,
+  getTranslations,
+  setRequestLocale,
+} from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { isLocale, routing } from '@/i18n/routing';
 import '../globals.css';
+import '../storefront-search.css';
 import AuthProvider from '@/providers/AuthProvider';
 import SiteLayout from '@/providers/SiteLayout';
 import { inter } from '@/app/fonts';
@@ -10,6 +16,27 @@ import { STOREFRONT_THEME_INIT_SCRIPT } from '@/lib/storefrontTheme';
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
+}
+
+// Defaults for every page; pages add their own title, canonical, hreflang and
+// Open Graph through buildPageMetadata (src/lib/seo).
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const [nav, seo] = await Promise.all([
+    getTranslations({ locale, namespace: 'Nav' }),
+    getTranslations({ locale, namespace: 'Seo' }),
+  ]);
+  const brand = nav('brandName');
+  return {
+    title: { default: brand, template: `%s | ${brand}` },
+    description: seo('defaultDescription'),
+    applicationName: brand,
+  };
 }
 
 export default async function RootLayout({

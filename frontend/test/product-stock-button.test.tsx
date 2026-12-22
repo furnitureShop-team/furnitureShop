@@ -252,9 +252,13 @@ describe.each([
     await act(async () => {
       reject(new Error('Add failed'));
     });
-    expect(screen.getByRole(errorRole).textContent).toBe(
-      'Could not add product to cart',
-    );
+    const error =
+      errorRole === 'button'
+        ? screen.getByRole('button', {
+            name: 'Could not add product to cart',
+          })
+        : screen.getByRole('alert');
+    expect(error.textContent).toBe('Could not add product to cart');
   });
 });
 

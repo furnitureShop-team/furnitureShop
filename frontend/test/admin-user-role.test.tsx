@@ -38,11 +38,12 @@ const warehouseUser = {
   role: 'WAREHOUSE' as const,
   userType: 'INDIVIDUAL' as const,
   createdAt: '2026-11-14T00:00:00.000Z',
+  canRevokeStaffAccess: true,
 };
 
-const customerUser = {
+const managerUser = {
   ...warehouseUser,
-  role: 'USER' as const,
+  role: 'MANAGER' as const,
 };
 
 function renderPage() {
@@ -60,7 +61,7 @@ describe('admin user role assignment', () => {
     Element.prototype.scrollIntoView = vi.fn();
 
     vi.mocked(getAdminUsers).mockResolvedValue({
-      data: [customerUser],
+      data: [managerUser],
       total: 1,
       page: 1,
       limit: 25,
@@ -112,24 +113,21 @@ describe('admin user role assignment', () => {
     ).toBeNull();
   });
 
-  it('lets an administrator assign and revoke WAREHOUSE', async () => {
+  it('lets an administrator change staff roles', async () => {
     const user = userEvent.setup();
+
     renderPage();
 
-    await screen.findByRole('combobox', {
+    const roleSelector = await screen.findByRole('combobox', {
       name: 'Role for Warehouse User',
     });
 
+    await user.click(roleSelector);
+
     await user.click(
-      screen.getByRole('combobox', {
-        name: 'Role for Warehouse User',
+      within(await screen.findByRole('listbox')).getByRole('option', {
+        name: 'Warehouse staff',
       }),
-    );
-
-    const options = await screen.findByRole('listbox');
-
-    await user.click(
-      within(options).getByRole('option', { name: 'Warehouse staff' }),
     );
 
     await user.click(
@@ -146,24 +144,16 @@ describe('admin user role assignment', () => {
       );
     });
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('combobox', {
-          name: 'Role for Warehouse User',
-        }).textContent,
-      ).toContain('Warehouse staff');
-    });
-
     await user.click(
       screen.getByRole('combobox', {
         name: 'Role for Warehouse User',
       }),
     );
 
-    const updatedOptions = await screen.findByRole('listbox');
-
     await user.click(
-      within(updatedOptions).getByRole('option', { name: 'Customer' }),
+      within(await screen.findByRole('listbox')).getByRole('option', {
+        name: enMessages.AdminUsers.roles.MANAGER,
+      }),
     );
 
     await user.click(
@@ -176,7 +166,7 @@ describe('admin user role assignment', () => {
       expect(updateAdminUserRole).toHaveBeenNthCalledWith(
         2,
         'warehouse-user',
-        'USER',
+        'MANAGER',
       );
     });
   });

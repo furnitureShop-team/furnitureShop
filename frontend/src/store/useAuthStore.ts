@@ -8,6 +8,8 @@ import type {
   LoginResponse,
   RefreshResponse,
   RegisterCredentials,
+  GoogleLoginCredentials,
+  GoogleLoginResult,
 } from '@/types/auth';
 
 interface AuthState {
@@ -18,6 +20,9 @@ interface AuthState {
   error: string | null;
 
   login: (credentials: LoginCredentials) => Promise<boolean>;
+  loginWithGoogle: (
+    credentials: GoogleLoginCredentials,
+  ) => Promise<GoogleLoginResult>;
   register: (credentials: RegisterCredentials) => Promise<boolean>;
   restoreSession: () => Promise<void>;
   logout: () => Promise<void>;
@@ -52,6 +57,19 @@ async function initializeAuthenticatedCart(): Promise<void> {
   } catch (error) {
     console.error('Cart initialization failed', error);
   }
+}
+
+function getGoogleLoginError(error: unknown): GoogleLoginResult {
+  if (!axios.isAxiosError(error) || !error.response) {
+    return 'network';
+  }
+
+  const status = error.response.status;
+
+  if (status === 429) return 'rateLimit';
+  if (status === 401) return 'unauthorized';
+
+  return 'error';
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -94,6 +112,40 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     await initializeAuthenticatedCart();
     return true;
+  },
+
+  loginWithGoogle: async (credentials) => {
+    set({ isLoading: true, error: null });
+
+    let data: LoginResponse;
+
+    try {
+      const response = await axiosApi.post<LoginResponse>(
+        '/auth/google',
+        credentials,
+      );
+
+      data = response.data;
+    } catch (error) {
+      set({
+        isLoading: false,
+        error: null,
+      });
+
+      return getGoogleLoginError(error);
+    }
+
+    set({
+      user: data.user,
+      accessToken: data.accessToken,
+      isLoading: false,
+      isInitialized: true,
+      error: null,
+    });
+
+    await initializeAuthenticatedCart();
+
+    return 'success';
   },
 
   register: async (credentials) => {

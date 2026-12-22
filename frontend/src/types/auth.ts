@@ -40,3 +40,11 @@ export interface RefreshResponse {
   accessToken: string;
   tokenType: 'Bearer';
 }
+
+export interface GoogleLoginCredentials {
+  idToken: string;
+  password?: string;
+}
+
+export type GoogleLoginResult =
+  'success' | 'unauthorized' | 'rateLimit' | 'network' | 'error';

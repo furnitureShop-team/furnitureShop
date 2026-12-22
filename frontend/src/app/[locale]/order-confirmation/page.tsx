@@ -9,9 +9,10 @@ import {
 } from '@/services/orders.service';
 import { usePriceFormatter } from '@/lib/format';
 import {
-  getFiniteOrderAmount,
   getOrderLineTotal,
+  getOrderPriceSummary,
 } from '@/lib/checkoutContract';
+import { OrderPriceSummary } from '@/components/OrderPriceSummary';
 import type { OrderStatus } from '@/types/order';
 
 interface OrderConfirmationPageProps {
@@ -23,7 +24,7 @@ export default function OrderConfirmationPage({
 }: OrderConfirmationPageProps) {
   const t = useTranslations('OrderConfirmation');
   const statusT = useTranslations('MyOrders');
-  const formatPrice = usePriceFormatter();
+  const formatPrice = usePriceFormatter(2);
   const params = use(searchParams);
   const orderId = params.orderId;
 
@@ -92,7 +93,6 @@ export default function OrderConfirmationPage({
     );
   }
 
-  const finalTotal = getFiniteOrderAmount(order.totalAmount);
   const statusLabels: Record<OrderStatus, string> = {
     NEW: statusT('statusNew'),
     PROCESSING: statusT('statusProcessing'),
@@ -143,7 +143,7 @@ export default function OrderConfirmationPage({
                     <span className="shrink-0 font-semibold text-charcoal">
                       {lineTotal === null
                         ? t('priceUnavailable')
-                        : formatPrice(lineTotal)}
+                        : formatPrice(lineTotal, order.currency)}
                     </span>
                   </div>
                 );
@@ -152,13 +152,8 @@ export default function OrderConfirmationPage({
           </div>
         )}
 
-        <div className="flex justify-between items-center mb-8">
-          <span className="text-gray-600 font-medium">{t('total')}</span>
-          <span className="text-2xl font-bold text-brand-dark">
-            {finalTotal === null
-              ? t('priceUnavailable')
-              : formatPrice(finalTotal)}
-          </span>
+        <div className="mb-8">
+          <OrderPriceSummary {...getOrderPriceSummary(order)} />
         </div>
 
         <div className="text-center">

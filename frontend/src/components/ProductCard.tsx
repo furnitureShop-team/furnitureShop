@@ -8,12 +8,18 @@ import { getProductMainImage, calculateProductDiscount } from '@/lib/product';
 import type { Product } from '@/types/product';
 import Image from 'next/image';
 import { useState } from 'react';
+import { SearchHighlight } from './SearchHighlight';
+import { FavoriteToggle } from './FavoriteToggle';
 
 interface ProductCardProps {
   product: Product;
+  searchQuery?: string;
 }
 
-export const ProductCard = ({ product }: ProductCardProps) => {
+export const ProductCard = ({
+  product,
+  searchQuery = '',
+}: ProductCardProps) => {
   const t = useTranslations('Product');
   const td = useTranslations('ProductDetails');
   const tc = useTranslations('ProductCard');
@@ -65,6 +71,10 @@ export const ProductCard = ({ product }: ProductCardProps) => {
             />
           </Link>
 
+          <div className="absolute right-3 top-3">
+            <FavoriteToggle productId={product.id} productName={product.name} />
+          </div>
+
           <div className="absolute left-3 top-3 flex flex-col gap-1">
             {product.isNew && (
               <span className="rounded bg-brand px-2 py-1 text-[10px] font-bold text-charcoal shadow">
@@ -82,7 +92,7 @@ export const ProductCard = ({ product }: ProductCardProps) => {
 
         <Link href={`/catalog/${product.id}`}>
           <h3 className="break-words text-lg font-semibold text-charcoal transition hover:text-brand-dark">
-            {product.name}
+            <SearchHighlight text={product.name} query={searchQuery} />
           </h3>
         </Link>
 

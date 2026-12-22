@@ -14,6 +14,12 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+html[data-storefront-theme='dark']:has(.storefront) {
+  color-scheme: dark;
+  background-color: var(--dark-page);
 }
 
 :root {
@@ -303,6 +309,59 @@ html[data-storefront-theme='dark']
 .storefront footer .text-brand,
 .storefront footer .text-brand-dark {
   color: #f0b429;
+}
+
+.storefront .storefront-pagination-link {
+  transition: background-color 150ms ease;
+}
+
+.storefront .storefront-pagination-link:hover {
+  background-color: var(--sf-surface-soft);
+}
+
+.storefront .storefront-select-trigger {
+  background-color: var(--sf-surface);
+  border-color: var(--sf-border-strong);
+  color: var(--sf-text-strong);
+}
+
+.storefront .storefront-select-trigger:hover:not(:disabled) {
+  background-color: var(--sf-surface-soft);
+  border-color: var(--sf-border-strong);
+}
+
+.storefront .storefront-select-trigger:focus-visible {
+  border-color: var(--sf-focus);
+  --tw-ring-color: var(--sf-focus);
+}
+
+.storefront .storefront-select-trigger:disabled {
+  background-color: var(--sf-surface-soft);
+  color: var(--sf-text-subtle);
+}
+
+.storefront .storefront-select-menu {
+  background-color: var(--sf-surface);
+  border-color: var(--sf-border);
+  color: var(--sf-text);
+}
+
+.storefront .storefront-select-option {
+  color: var(--sf-text);
+}
+
+.storefront .storefront-select-option:hover:not([aria-disabled='true']),
+.storefront .storefront-select-option[aria-selected='true'] {
+  background-color: var(--sf-warning-bg);
+  color: var(--sf-brand-text);
+}
+
+.storefront
+  .storefront-select-option[data-focused='true']:not(
+    [aria-selected='true']
+  ):not([aria-disabled='true']) {
+  background-color: var(--sf-surface-muted);
+  color: var(--sf-text-strong);
 }
 
 .admin-dark {
@@ -607,14 +666,13 @@ html[data-storefront-theme='dark']
   background-color: var(--admin-border);
 }
 
-/* Admin analytics (brand colors from @theme) */
-.analytics-primary-button {
-  background-color: #f0b429;
-  color: #1a1a1a;
+.admin-primary-button {
+  background-color: var(--color-brand);
+  color: var(--color-charcoal);
 }
 
-.analytics-primary-button:not(:disabled):hover {
-  background-color: #de9e1f;
+.admin-primary-button:not(:disabled):hover {
+  background-color: var(--color-brand-hover);
 }
 
 .analytics-chip-active {

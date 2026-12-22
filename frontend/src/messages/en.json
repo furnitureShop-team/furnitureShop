@@ -1,4 +1,49 @@
 {
+  "ConfirmationDialog": {
+    "refreshError": "The action succeeded, but the list could not be refreshed. Reload the page.",
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "pending": "Processing…",
+    "success": "Action completed.",
+    "error": "Unable to complete the action. Please try again."
+  },
+  "StorefrontSearch": {
+    "title": "Search furniture",
+    "resultsTitle": "Search results",
+    "inputLabel": "Product search",
+    "placeholder": "Product name or slug",
+    "find": "Find",
+    "clear": "Clear search",
+    "close": "Close",
+    "tooShort": "Enter at least 2 characters",
+    "tooLong": "Enter no more than 100 characters",
+    "invalid": "Check the search query and filters",
+    "initial": "Enter a product name to start searching",
+    "loading": "Searching for products…",
+    "emptyTitle": "No products found",
+    "emptyDescription": "Try a different name or clear the filters.",
+    "validation": "The search query could not be accepted. Check the text and filters.",
+    "rateLimit": "Too many requests. Please wait before trying again.",
+    "server": "Search is temporarily unavailable. Please try again.",
+    "network": "Could not connect. Check your connection and try again.",
+    "retry": "Try again",
+    "wait": "Try again in {seconds}s",
+    "matches": "Matching products",
+    "found": "Found: {count}",
+    "query": "Results for “{query}”",
+    "allResults": "Show all results",
+    "enterHint": "All results",
+    "pagination": "Search result pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}",
+    "outOfRange": "There are no products on this page.",
+    "firstPage": "Go to the first page",
+    "breadcrumb": "Breadcrumbs",
+    "home": "Home",
+    "catalog": "Browse the catalogue"
+  },
   "CatalogAccess": {
     "unauthorized": "Your session has expired or is invalid. Please sign in again.",
     "forbidden": "Access denied. Administrator permissions are required to modify the catalog."
@@ -159,6 +204,19 @@
     "unavailableMessage": "We could not load the order details. Please try again later or contact support with your order ID.",
     "priceUnavailable": "Price unavailable"
   },
+  "OrderSummary": {
+    "itemsSubtotal": "Items subtotal",
+    "deliveryFee": "Delivery fee",
+    "feePending": "Awaiting confirmation",
+    "feeConfirmed": "{amount} (confirmed)",
+    "feeLegacyUnknown": "Confirmation information unavailable",
+    "feeDependsOnMethod": "Depends on delivery method",
+    "total": "Total amount payable",
+    "totalPending": "To be confirmed. Our manager will contact you.",
+    "recordedTotal": "Recorded order total",
+    "priceUnavailable": "Price unavailable",
+    "courierNotice": "The courier delivery fee will be agreed upon after you place your order."
+  },
   "MyOrders": {
     "title": "My orders",
     "loading": "Loading your orders...",
@@ -176,7 +234,36 @@
   "Empty": {
     "message": "Failed to load data. Please try refreshing the page later."
   },
+  "Favorites": {
+    "removeError": "Could not remove this favorite.",
+    "saveError": "Could not update favorites.",
+    "mergeError": "Some guest favorites could not be synced.",
+    "sessionExpired": "Your favorites session expired.",
+    "pagination": "Favorites pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageNumber": "Page {page} of {total}",
+    "title": "Favorites",
+    "toggle": "Favorite {name}",
+    "loading": "Loading favorites...",
+    "accountUnavailable": "Favorites for signed-in accounts are currently unavailable.",
+    "empty": "You have no favorite products yet.",
+    "browseCatalog": "Browse catalog",
+    "unavailable": "This product is unavailable.",
+    "productLoadError": "Could not load this product.",
+    "loadError": "Some favorites could not be loaded.",
+    "rateLimited": "Too many requests. Try again later.",
+    "retry": "Try again",
+    "remove": "Remove",
+    "removeNamed": "Remove {name} from favorites",
+    "addingToCart": "Adding to cart...",
+    "addedToCart": "Added to cart.",
+    "addToCartError": "Could not add this product to the cart."
+  },
   "Nav": {
+    "favorites": "Favorites",
+    "favoritesCount": "Favorites: {count, number}",
+    "search": "Search",
     "brandName": "Baha",
     "language": "Language",
     "catalog": "Catalog",
@@ -256,7 +343,7 @@
     "loading": "Loading orders...",
     "empty": "There are no orders yet",
     "emptyFiltered": "No orders match the selected filters",
-    "refresh": "Refresh",
+    "retry": "Retry loading",
     "loadError": "Failed to load orders",
     "updateError": "Failed to update order status",
     "order": "Order",
@@ -428,7 +515,6 @@
     "description": "Manage products, prices and stock",
     "loading": "Loading products...",
     "empty": "There are no products yet",
-    "refresh": "Refresh",
     "loadError": "Failed to load products",
     "deleteError": "Failed to delete product",
     "restoreError": "Failed to restore product",
@@ -508,8 +594,7 @@
     "login": "Login",
     "register": "Register",
     "logout": "Logout",
-    "admin": "Admin",
-    "warehouse": "Warehouse"
+    "admin": "Admin panel"
   },
   "Errors": {
     "title": "Oops, something went wrong",
@@ -543,6 +628,17 @@
       "noAccount": "Don't have an account?",
       "registerLink": "Register",
       "forgotPasswordLink": "Forgot password?"
+    },
+    "google": {
+      "passwordRequired": "If you already have an account, try confirming sign-in with your password.",
+      "unauthorized": "Unable to sign in. Check your credentials or try again.",
+      "password": "Account password",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "loading": "Signing in...",
+      "rateLimit": "Too many attempts. Please try again later.",
+      "network": "Unable to connect to Google or the server. Please try again.",
+      "error": "Unable to sign in with Google."
     },
     "validation": {
       "email": "Enter a valid email",
@@ -597,6 +693,7 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "logout": "Logout",
+    "goToStore": "Go to store",
     "items": {
       "dashboard": "Dashboard",
       "warehouse": "Warehouse",
@@ -688,6 +785,18 @@
     },
     "createUser": "Add user",
     "userCreated": "Created {email} with the {role} role.",
+    "actions": "Actions",
+    "closeDialog": "Close",
+    "revokeStaffAccess": "Revoke access",
+    "revokeForUser": "Revoke access for {name}",
+    "revokeTitle": "Revoke staff access",
+    "revokeDescription": "Revoke staff access for {name} ({email}) with the {role} role?",
+    "revokeWarning": "The employee will lose staff permissions and become a customer. Their staff role cannot be restored through this section.",
+    "revokeSuccess": "Staff access for {email} has been revoked.",
+    "revokeForbidden": "You cannot revoke this employee's staff role. Contact the administrator who created the account.",
+    "revokeNotFound": "The account was not found. Refresh the staff list.",
+    "revokeConflict": "The employee's role has changed. Refresh the list and try again.",
+    "revokeError": "Failed to revoke staff access. Please try again.",
     "createError": "The user could not be created. Check the details and try again.",
     "createConflict": "The email or username is already in use. Choose a different email or username.",
     "createValidation": "Check the form fields. Details: {details}",
@@ -1131,6 +1240,45 @@
       "INSTAGRAM": "Instagram",
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
+    }
+  },
+  "Seo": {
+    "defaultDescription": "Baha is an online furniture store for home and office: sofas, wardrobes, tables and chairs with delivery.",
+    "home": {
+      "title": "Baha — online furniture store for home and office",
+      "description": "Modern furniture for home and office at the Baha online store: new arrivals, sales and popular categories. Quality materials and thoughtful design."
+    },
+    "catalog": {
+      "description": "Baha furniture catalog: furniture for home and office with photos, prices and availability.",
+      "saleDescription": "Furniture on sale at the Baha online store: current promotions and special prices.",
+      "newDescription": "New furniture at the Baha online store: the latest models for home and office.",
+      "hitTitle": "Best sellers",
+      "hitDescription": "Best sellers at the Baha online store: the furniture customers choose most often.",
+      "categoryDescription": "{category} at the Baha furniture store: models with photos, prices and availability.",
+      "unknownCategory": "Category not found",
+      "pageSuffix": "page {page}"
+    },
+    "product": {
+      "description": "{name} — {category}. Photos, specifications and price at the Baha furniture store.",
+      "descriptionWithoutCategory": "{name}. Photos, specifications and price at the Baha furniture store.",
+      "unavailable": "Product temporarily unavailable"
+    },
+    "contacts": {
+      "description": "Contact the Baha furniture store: phone, address, messengers and social media."
+    },
+    "search": {
+      "title": "Catalog search"
+    },
+    "private": {
+      "cart": "Cart",
+      "checkout": "Checkout",
+      "login": "Sign in",
+      "register": "Sign up",
+      "forgotPassword": "Password recovery",
+      "resetPassword": "New password",
+      "orderConfirmation": "Order placed",
+      "admin": "Admin panel",
+      "favorites": "Favorites"
     }
   }
 }
