@@ -29,6 +29,7 @@ export default function AdminSupportPage() {
     SupportConversationSummary[]
   >([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [showInfo, setShowInfo] = useState(false);
   const [listState, setListState] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
@@ -163,12 +164,33 @@ export default function AdminSupportPage() {
           }`}
         >
           <div className="border-b border-gray-100 px-4 pb-3 pt-4">
-            <h1 className="text-lg font-semibold text-gray-900">
-              {t('title')}
-            </h1>
-            <p className="mt-0.5 text-xs leading-snug text-gray-500">
-              {t('description')}
-            </p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold text-gray-900">
+                {t('title')}
+              </h1>
+              <button
+                type="button"
+                onClick={() => setShowInfo((current) => !current)}
+                aria-expanded={showInfo}
+                aria-controls="support-info"
+                aria-label={t('aboutLabel')}
+                className={`flex size-7 items-center justify-center rounded-full border text-xs font-semibold transition ${
+                  showInfo
+                    ? 'border-gray-400 bg-gray-100 text-gray-900'
+                    : 'border-gray-200 text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                i
+              </button>
+            </div>
+            {showInfo && (
+              <p
+                id="support-info"
+                className="mt-2 rounded-xl bg-gray-50 px-3 py-2 text-xs leading-snug text-gray-600"
+              >
+                {t('description')}
+              </p>
+            )}
             <div
               role="tablist"
               aria-label={t('filterLabel')}

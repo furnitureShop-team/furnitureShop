@@ -850,7 +850,10 @@
       "expenses": "Чыгашалар",
       "netProfit": "Таза пайда",
       "totalIncome": "Жалпы киреше",
-      "points": "{value} п.п."
+      "points": "{value} п.п.",
+      "supportConversations": "Чатка кайрылуулар",
+      "supportResponseTime": "Орточо жооп берүү убактысы",
+      "supportUnanswered": "Жооп берилбеген чаттар"
     },
     "charts": {
       "metric": "Графиктин көрсөткүчү",
@@ -946,7 +949,10 @@
       "otherIncome": "Кол менен кошулган кирешелер",
       "expenses": "Кол менен кошулган чыгашалар",
       "netProfit": "Киреше + башка кирешелер − чыгашалар",
-      "totalIncome": "Киреше + башка кирешелер"
+      "totalIncome": "Киреше + башка кирешелер",
+      "supportConversations": "Колдоо кызматы менен чат баштаган келүүчүлөр",
+      "supportResponseTime": "Менеджердин биринчи жообун орточо канча күтүштү",
+      "supportUnanswered": "Мезгилдеги азырынча жооп берилбеген чаттар"
     },
     "widgets": {
       "salesChart": "Сатуулардын динамикасы",
@@ -1304,10 +1310,12 @@
     "managerFallback": "Менеджер",
     "closedNotice": "Диалог жабык. Жооп аны кайра ачат.",
     "composerLabel": "Сатып алуучуга жооп",
-    "composerPlaceholder": "Жооп… (Enter — жөнөтүү, Shift+Enter — жаңы сап)",
+    "composerPlaceholder": "Жооп жазыңыз…",
     "send": "Жөнөтүү",
     "sending": "Жөнөтүлүүдө…",
-    "sendError": "Билдирүү жөнөтүлгөн жок. Текст сакталды — кайра аракет кылыңыз."
+    "sendError": "Билдирүү жөнөтүлгөн жок. Текст сакталды — кайра аракет кылыңыз.",
+    "composerHint": "Enter — жөнөтүү, Shift+Enter — жаңы сап",
+    "aboutLabel": "Колдоо кантип иштейт"
   },
   "AdminNotifications": {
     "title": "Билдирмелер",

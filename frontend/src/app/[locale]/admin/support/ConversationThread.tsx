@@ -192,39 +192,74 @@ export default function ConversationThread({
 
   return (
     <>
-      <header className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
+      <header className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
         <button
           type="button"
           onClick={onBack}
-          className="rounded-lg border border-gray-200 px-2 py-1 text-sm lg:hidden"
+          aria-label={t('back')}
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 lg:hidden"
         >
-          {t('back')}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
         </button>
         <span
           aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700 sm:size-10"
         >
           {initials(conversation.visitorName)}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold text-gray-900">
+          <h2 className="truncate text-sm font-semibold text-gray-900 sm:text-base">
             {conversation.visitorName}
           </h2>
-          <p className="text-xs text-gray-500">
-            {conversation.assignedManager
-              ? t('assignedTo', { name: conversation.assignedManager.name })
-              : t('unassigned')}
-            {' · '}
-            {t(conversation.status === 'OPEN' ? 'statusOpen' : 'statusClosed')}
+          <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-500">
+            <span
+              aria-hidden="true"
+              className={`size-1.5 shrink-0 rounded-full ${
+                conversation.status === 'OPEN' ? 'bg-green-500' : 'bg-gray-400'
+              }`}
+            />
+            <span className="shrink-0">
+              {t(
+                conversation.status === 'OPEN' ? 'statusOpen' : 'statusClosed',
+              )}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">
+              {conversation.assignedManager
+                ? conversation.assignedManager.name
+                : t('unassigned')}
+            </span>
           </p>
         </div>
         {conversation.assignedManager?.id !== userId && (
           <button
             type="button"
             onClick={() => void update({ assignedToMe: true })}
-            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            aria-label={t('takeOver')}
+            title={t('takeOver')}
+            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 px-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
-            {t('takeOver')}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21a8 8 0 0 1 16 0" />
+            </svg>
+            <span className="hidden sm:inline">{t('takeOver')}</span>
           </button>
         )}
         <button
@@ -234,9 +269,27 @@ export default function ConversationThread({
               status: conversation.status === 'OPEN' ? 'CLOSED' : 'OPEN',
             })
           }
-          className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          aria-label={t(conversation.status === 'OPEN' ? 'close' : 'reopen')}
+          title={t(conversation.status === 'OPEN' ? 'close' : 'reopen')}
+          className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gray-300 px-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
         >
-          {t(conversation.status === 'OPEN' ? 'close' : 'reopen')}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            {conversation.status === 'OPEN' ? (
+              <path d="M5 12l5 5 9-11" />
+            ) : (
+              <path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" />
+            )}
+          </svg>
+          <span className="hidden sm:inline">
+            {t(conversation.status === 'OPEN' ? 'close' : 'reopen')}
+          </span>
         </button>
       </header>
       {actionError && (
@@ -246,7 +299,7 @@ export default function ConversationThread({
       )}
 
       <div
-        className="flex-1 space-y-4 overflow-y-auto bg-gray-50 px-3 py-4 sm:px-5"
+        className="flex-1 space-y-4 overflow-y-auto bg-gray-50 px-3 py-3 sm:px-5 sm:py-4"
         aria-live="polite"
       >
         {hasMore && (
@@ -309,7 +362,7 @@ export default function ConversationThread({
 
       <form
         onSubmit={(event) => void send(event)}
-        className="border-t border-gray-100 p-3"
+        className="border-t border-gray-100 p-2 sm:p-3"
       >
         {conversation.status === 'CLOSED' && (
           <p className="mb-2 text-xs text-gray-500">{t('closedNotice')}</p>
@@ -349,6 +402,9 @@ export default function ConversationThread({
             </span>
           </button>
         </div>
+        <p className="mt-1.5 hidden text-[11px] text-gray-400 sm:block">
+          {t('composerHint')}
+        </p>
         {sendError && (
           <p role="alert" className="mt-2 text-sm text-red-600">
             {t('sendError')}

@@ -850,7 +850,10 @@
       "expenses": "Расходы",
       "netProfit": "Чистая прибыль",
       "totalIncome": "Общий доход",
-      "points": "{value} п.п."
+      "points": "{value} п.п.",
+      "supportConversations": "Обращения в чат",
+      "supportResponseTime": "Среднее время ответа",
+      "supportUnanswered": "Чаты без ответа"
     },
     "charts": {
       "metric": "Показатель графика",
@@ -946,7 +949,10 @@
       "otherIncome": "Доходы, добавленные вручную",
       "expenses": "Расходы, добавленные вручную",
       "netProfit": "Выручка + прочие доходы − расходы",
-      "totalIncome": "Выручка + прочие доходы"
+      "totalIncome": "Выручка + прочие доходы",
+      "supportConversations": "Сколько посетителей начали чат с поддержкой",
+      "supportResponseTime": "Сколько в среднем ждали первого ответа менеджера",
+      "supportUnanswered": "Чаты периода, на которые ещё никто не ответил"
     },
     "widgets": {
       "salesChart": "Динамика продаж",
@@ -1304,10 +1310,12 @@
     "managerFallback": "Менеджер",
     "closedNotice": "Диалог закрыт. Ответ откроет его снова.",
     "composerLabel": "Ответ покупателю",
-    "composerPlaceholder": "Ответ… (Enter — отправить, Shift+Enter — новая строка)",
+    "composerPlaceholder": "Напишите ответ…",
     "send": "Отправить",
     "sending": "Отправка…",
-    "sendError": "Сообщение не отправлено. Текст сохранён — попробуйте ещё раз."
+    "sendError": "Сообщение не отправлено. Текст сохранён — попробуйте ещё раз.",
+    "composerHint": "Enter — отправить, Shift+Enter — новая строка",
+    "aboutLabel": "Как работает поддержка"
   },
   "AdminNotifications": {
     "title": "Уведомления",

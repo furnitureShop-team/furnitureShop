@@ -850,7 +850,10 @@
       "expenses": "Expenses",
       "netProfit": "Net profit",
       "totalIncome": "Total income",
-      "points": "{value} pp"
+      "points": "{value} pp",
+      "supportConversations": "Support chats",
+      "supportResponseTime": "Average response time",
+      "supportUnanswered": "Unanswered chats"
     },
     "charts": {
       "metric": "Chart metric",
@@ -946,7 +949,10 @@
       "otherIncome": "Income added manually",
       "expenses": "Expenses added manually",
       "netProfit": "Revenue + other income − expenses",
-      "totalIncome": "Revenue + other income"
+      "totalIncome": "Revenue + other income",
+      "supportConversations": "Visitors who started a support chat",
+      "supportResponseTime": "Average wait for the first manager reply",
+      "supportUnanswered": "Chats of the period nobody has answered yet"
     },
     "widgets": {
       "salesChart": "Sales dynamics",
@@ -1304,10 +1310,12 @@
     "managerFallback": "Manager",
     "closedNotice": "This conversation is closed. Replying reopens it.",
     "composerLabel": "Reply to the customer",
-    "composerPlaceholder": "Reply… (Enter to send, Shift+Enter for a new line)",
+    "composerPlaceholder": "Write a reply…",
     "send": "Send",
     "sending": "Sending…",
-    "sendError": "Message not sent. Your text is kept — please try again."
+    "sendError": "Message not sent. Your text is kept — please try again.",
+    "composerHint": "Enter to send, Shift+Enter for a new line",
+    "aboutLabel": "How support works"
   },
   "AdminNotifications": {
     "title": "Notifications",
