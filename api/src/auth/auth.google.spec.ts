@@ -170,20 +170,15 @@ describe('AuthService Google sign-in', () => {
   it.each([undefined, 'wrong-password'])(
     'rejects trusted Google linking without a valid password',
     async (password) => {
-      const passwordHash = await bcrypt.hash(
-        'existing-password',
-        10,
-      );
+      const passwordHash = await bcrypt.hash('existing-password', 10);
 
-      userModel.findUnique
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({
-          id: 'existing-user-id',
-          role: Role.USER,
-          googleId: null,
-          password: passwordHash,
-          authVersion: 0,
-        });
+      userModel.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        id: 'existing-user-id',
+        role: Role.USER,
+        googleId: null,
+        password: passwordHash,
+        authVersion: 0,
+      });
 
       await expect(
         service.loginWithGoogle(
