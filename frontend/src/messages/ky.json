@@ -1331,8 +1331,6 @@
     "orderDetails": "{customer} · {total}",
     "supportConversation": "Жаңы чат: {name}",
     "supportMessage": "{name} жазды",
-    "tabNew": "Жаңы",
-    "tabHistory": "Тарых",
     "emptyNew": "Жаңы билдирмелер жок.",
     "emptyHistory": "Тарых бош.",
     "markRead": "Окулду деп белгилөө",
@@ -1341,7 +1339,10 @@
     "clearConfirm": "Баарын өчүрөбүзбү?",
     "clearYes": "Ооба",
     "clearNo": "Жокко чыгаруу",
-    "historyHint": "Окулган билдирмелер. Өчүрүлгөндөрдү калыбына келтирүүгө болбойт."
+    "historyHint": "Окулган билдирмелер. Өчүрүлгөндөрдү калыбына келтирүүгө болбойт.",
+    "openHistory": "Билдирмелердин тарыхы",
+    "historyTitle": "Тарых",
+    "back": "Артка"
   },
   "DateTimePicker": {
     "openCalendar": "Календарды ачуу",

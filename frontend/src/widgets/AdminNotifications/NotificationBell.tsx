@@ -9,7 +9,7 @@ import {
   type StaffNotification,
 } from '@/lib/notificationsApi';
 
-type Tab = 'new' | 'history';
+type View = 'new' | 'history';
 
 function NotificationIcon({ type }: { type: StaffNotification['type'] }) {
   return (
@@ -102,7 +102,7 @@ export default function NotificationBell() {
   const router = useRouter();
   const panelId = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>('new');
+  const [view, setView] = useState<View>('new');
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -119,8 +119,8 @@ export default function NotificationBell() {
     clearHistory,
   } = useNotificationsStore.getState();
 
-  const list = tab === 'new' ? unread : history;
-  const isNew = tab === 'new';
+  const list = view === 'new' ? unread : history;
+  const isNew = view === 'new';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -141,13 +141,15 @@ export default function NotificationBell() {
     };
   }, [isOpen]);
 
+  // The bell always opens on the new notifications.
   const toggle = () => {
     setIsOpen((current) => !current);
+    setView('new');
     setIsConfirmingClear(false);
   };
 
-  const selectTab = (next: Tab) => {
-    setTab(next);
+  const showView = (next: View) => {
+    setView(next);
     setIsConfirmingClear(false);
     if (next === 'history') void openHistory();
   };
@@ -168,11 +170,6 @@ export default function NotificationBell() {
 
   const retry = () => void (isNew ? load() : openHistory());
   const badge = unreadCount > 99 ? '99+' : String(unreadCount);
-
-  const tabClass = (active: boolean) =>
-    `flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-      active ? 'notification-tab-active' : 'text-gray-600 hover:text-gray-900'
-    }`;
 
   return (
     <div ref={containerRef} className="relative">
@@ -213,80 +210,106 @@ export default function NotificationBell() {
           aria-label={t('title')}
           className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
         >
-          <div className="space-y-3 border-b border-gray-100 px-4 pb-3 pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-semibold text-gray-900">{t('title')}</p>
-              {isNew ? (
-                <button
-                  type="button"
-                  onClick={() => void markAllRead()}
-                  disabled={unreadCount === 0}
-                  className="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
-                >
-                  {t('markAllRead')}
-                </button>
-              ) : isConfirmingClear ? (
-                <span className="flex items-center gap-2 text-sm">
-                  <span className="text-gray-600">{t('clearConfirm')}</span>
+          <div className="flex min-h-14 items-center justify-between gap-2 border-b border-gray-100 py-2 pl-4 pr-2">
+            {isNew ? (
+              <>
+                <p className="font-semibold text-gray-900">{t('title')}</p>
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={confirmClear}
-                    className="font-semibold text-red-600"
+                    onClick={() => void markAllRead()}
+                    disabled={unreadCount === 0}
+                    className="rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
                   >
-                    {t('clearYes')}
+                    {t('markAllRead')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsConfirmingClear(false)}
-                    className="font-medium text-gray-600 hover:text-gray-900"
+                    onClick={() => showView('history')}
+                    aria-label={t('openHistory')}
+                    title={t('openHistory')}
+                    className={iconButtonClass}
                   >
-                    {t('clearNo')}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="size-[18px]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M12 7v5l3 2" />
+                    </svg>
                   </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsConfirmingClear(true)}
-                  disabled={history.items.length === 0}
-                  className="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
-                >
-                  {t('clearHistory')}
-                </button>
-              )}
-            </div>
-
-            <div
-              role="tablist"
-              aria-label={t('title')}
-              className="flex gap-1 rounded-lg bg-gray-100 p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isNew}
-                onClick={() => selectTab('new')}
-                className={tabClass(isNew)}
-              >
-                {t('tabNew')}
-                {unreadCount > 0 && (
-                  <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-4 text-white">
-                    {badge}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => showView('new')}
+                    aria-label={t('back')}
+                    title={t('back')}
+                    className={`-ml-2 ${iconButtonClass}`}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="size-[18px]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <p className="truncate font-semibold text-gray-900">
+                    {t('historyTitle')}
+                  </p>
+                </div>
+                {isConfirmingClear ? (
+                  <span className="flex shrink-0 items-center gap-1 text-sm">
+                    <span className="text-gray-600">{t('clearConfirm')}</span>
+                    <button
+                      type="button"
+                      onClick={confirmClear}
+                      className="rounded-md px-2 py-1.5 font-semibold text-red-600"
+                    >
+                      {t('clearYes')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsConfirmingClear(false)}
+                      className="rounded-md px-2 py-1.5 font-medium text-gray-600 hover:text-gray-900"
+                    >
+                      {t('clearNo')}
+                    </button>
                   </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsConfirmingClear(true)}
+                    disabled={history.items.length === 0}
+                    className="shrink-0 rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
+                  >
+                    {t('clearHistory')}
+                  </button>
                 )}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isNew}
-                onClick={() => selectTab('history')}
-                className={tabClass(!isNew)}
-              >
-                {t('tabHistory')}
-              </button>
-            </div>
+              </>
+            )}
           </div>
 
-          <ul role="tabpanel" className="max-h-[26rem] overflow-y-auto">
+          <ul
+            aria-label={isNew ? t('title') : t('historyTitle')}
+            className="max-h-[26rem] overflow-y-auto"
+          >
             {list.items.map((item) => (
               <li
                 key={item.id}
@@ -386,7 +409,15 @@ export default function NotificationBell() {
               {list.isLoading ? t('loading') : t('loadMore')}
             </button>
           )}
-          {!isNew && (
+          {isNew ? (
+            <button
+              type="button"
+              onClick={() => showView('history')}
+              className="w-full border-t border-gray-100 px-4 py-2.5 text-center text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+            >
+              {t('openHistory')}
+            </button>
+          ) : (
             <p className="border-t border-gray-100 px-4 py-2 text-center text-xs text-gray-500">
               {t('historyHint')}
             </p>

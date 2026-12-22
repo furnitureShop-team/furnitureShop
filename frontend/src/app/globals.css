@@ -1019,12 +1019,6 @@ html[data-storefront-theme='dark'] .chat-launcher {
   color: #2563eb;
 }
 
-.notification-tab-active {
-  background-color: #ffffff;
-  color: #111827;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-
 .admin-dark .notification-unread {
   background-color: rgb(96 165 250 / 0.08);
   box-shadow: inset 3px 0 0 #60a5fa;
@@ -1038,10 +1032,4 @@ html[data-storefront-theme='dark'] .chat-launcher {
 .admin-dark .notification-unread .notification-icon {
   background-color: rgb(96 165 250 / 0.16);
   color: var(--admin-info-text);
-}
-
-.admin-dark .notification-tab-active {
-  background-color: var(--admin-surface);
-  color: var(--admin-foreground);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }

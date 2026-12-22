@@ -96,7 +96,7 @@ describe('admin notification bell', () => {
     await user.click(
       screen.getByRole('button', { name: 'Notifications, 2 unread' }),
     );
-    expect(screen.getByRole('tab', { name: /New/ }).ariaSelected).toBe('true');
+    expect(screen.getByRole('list', { name: 'Notifications' })).toBeTruthy();
     expect(screen.getByText('New order')).toBeTruthy();
     expect(screen.getByText('Message from Aigul')).toBeTruthy();
     expect(screen.getByText('Hello')).toBeTruthy();
@@ -123,10 +123,12 @@ describe('admin notification bell', () => {
 
   it('keeps read notifications in the history and deletes them', async () => {
     const user = await openBell();
-    await user.click(screen.getByRole('tab', { name: 'History' }));
+    await user.click(
+      screen.getAllByRole('button', { name: 'Notification history' })[0],
+    );
 
     expect(api.getNotifications).toHaveBeenCalledWith('read');
-    const panel = screen.getByRole('tabpanel');
+    const panel = screen.getByRole('list', { name: 'History' });
     expect(await within(panel).findByText('New chat: Bakyt')).toBeTruthy();
 
     await user.click(
@@ -138,7 +140,9 @@ describe('admin notification bell', () => {
 
   it('asks before clearing the whole history', async () => {
     const user = await openBell();
-    await user.click(screen.getByRole('tab', { name: 'History' }));
+    await user.click(
+      screen.getAllByRole('button', { name: 'Notification history' })[0],
+    );
     await screen.findByText('New chat: Bakyt');
 
     await user.click(screen.getByRole('button', { name: 'Clear history' }));
@@ -151,5 +155,8 @@ describe('admin notification bell', () => {
     expect(screen.getByText('History is empty.')).toBeTruthy();
     // Unread notifications are not touched.
     expect(useNotificationsStore.getState().unreadCount).toBe(2);
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('New order')).toBeTruthy();
   });
 });

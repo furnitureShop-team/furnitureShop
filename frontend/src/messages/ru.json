@@ -1331,8 +1331,6 @@
     "orderDetails": "{customer} · {total}",
     "supportConversation": "Новый чат: {name}",
     "supportMessage": "Сообщение от {name}",
-    "tabNew": "Новые",
-    "tabHistory": "История",
     "emptyNew": "Новых уведомлений нет.",
     "emptyHistory": "История пуста.",
     "markRead": "Отметить прочитанным",
@@ -1341,7 +1339,10 @@
     "clearConfirm": "Удалить всё?",
     "clearYes": "Да",
     "clearNo": "Отмена",
-    "historyHint": "Прочитанные уведомления. Удалённые восстановить нельзя."
+    "historyHint": "Прочитанные уведомления. Удалённые восстановить нельзя.",
+    "openHistory": "История уведомлений",
+    "historyTitle": "История",
+    "back": "Назад"
   },
   "DateTimePicker": {
     "openCalendar": "Открыть календарь",

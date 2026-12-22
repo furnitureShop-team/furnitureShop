@@ -1331,8 +1331,6 @@
     "orderDetails": "{customer} · {total}",
     "supportConversation": "New chat: {name}",
     "supportMessage": "Message from {name}",
-    "tabNew": "New",
-    "tabHistory": "History",
     "emptyNew": "No new notifications.",
     "emptyHistory": "History is empty.",
     "markRead": "Mark as read",
@@ -1341,7 +1339,10 @@
     "clearConfirm": "Delete all?",
     "clearYes": "Yes",
     "clearNo": "Cancel",
-    "historyHint": "Read notifications. Deleted ones cannot be restored."
+    "historyHint": "Read notifications. Deleted ones cannot be restored.",
+    "openHistory": "Notification history",
+    "historyTitle": "History",
+    "back": "Back"
   },
   "DateTimePicker": {
     "openCalendar": "Open calendar",
