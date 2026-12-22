@@ -1,4 +1,13 @@
 {
+  "ConfirmationDialog": {
+    "refreshError": "The action succeeded, but the list could not be refreshed. Reload the page.",
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "pending": "Processing…",
+    "success": "Action completed.",
+    "error": "Unable to complete the action. Please try again."
+  },
   "StorefrontSearch": {
     "title": "Search furniture",
     "resultsTitle": "Search results",

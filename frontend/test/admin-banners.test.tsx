@@ -448,12 +448,22 @@ describe('admin banner form', () => {
 
   it('deletes through the existing admin icon action', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(window, 'confirm');
     vi.mocked(axiosApi.delete).mockResolvedValue({ status: 204 });
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', {
+      name: enMessages.ConfirmationDialog.title,
+    });
+    expect(axiosApi.delete).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain('Delete banner “Existing banner”?');
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: enMessages.ConfirmationDialog.confirm,
+      }),
+    );
     await screen.findByText('Banner deleted successfully.');
-    expect(confirm).toHaveBeenCalledWith('Delete banner “Existing banner”?');
+    expect(confirm).not.toHaveBeenCalled();
     expect(axiosApi.delete).toHaveBeenCalledExactlyOnceWith(
       '/banners/banner-1',
     );
