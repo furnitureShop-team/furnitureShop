@@ -12,6 +12,8 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useStaffRealtime } from '@/providers/StaffRealtimeProvider';
 import { RealtimeEvent } from '@/lib/realtime/socket';
+import { groupMessagesByDay, initials } from '@/lib/chatDays';
+import { primaryButtonClass } from '@/components/adminButtonStyles';
 import {
   SUPPORT_MESSAGE_MAX_LENGTH,
   getSupportConversation,
@@ -169,14 +171,6 @@ export default function ConversationThread({
     }
   };
 
-  const formatTime = (value: string) =>
-    format.dateTime(new Date(value), {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
   if (state === 'error') {
     return (
       <div className="m-auto p-6 text-center text-sm text-red-600">
@@ -206,6 +200,12 @@ export default function ConversationThread({
         >
           {t('back')}
         </button>
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700"
+        >
+          {initials(conversation.visitorName)}
+        </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold text-gray-900">
             {conversation.visitorName}
@@ -246,7 +246,7 @@ export default function ConversationThread({
       )}
 
       <div
-        className="flex-1 space-y-3 overflow-y-auto bg-gray-50 px-4 py-4"
+        className="flex-1 space-y-4 overflow-y-auto bg-gray-50 px-3 py-4 sm:px-5"
         aria-live="polite"
       >
         {hasMore && (
@@ -260,36 +260,50 @@ export default function ConversationThread({
             </button>
           </div>
         )}
-        {messages.map((message) => {
-          const own = message.sender === 'MANAGER';
-          return (
-            <div
-              key={message.id}
-              className={`flex ${own ? 'justify-end' : 'justify-start'}`}
-            >
-              <div
-                className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
-                  own
-                    ? 'bg-gray-900 text-white'
-                    : 'border border-gray-200 bg-white text-gray-900'
-                }`}
-              >
-                <p className="text-xs opacity-70">
-                  {own
-                    ? message.authorName || t('managerFallback')
-                    : conversation.visitorName}
-                  {' · '}
-                  <time dateTime={message.createdAt}>
-                    {formatTime(message.createdAt)}
-                  </time>
-                </p>
-                <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {message.body}
-                </p>
-              </div>
-            </div>
-          );
-        })}
+        {groupMessagesByDay(messages).map((group) => (
+          <div key={group.day} className="space-y-2">
+            <p className="flex justify-center">
+              <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-500">
+                {format.dateTime(group.date, { dateStyle: 'medium' })}
+              </span>
+            </p>
+            {group.messages.map((message) => {
+              const own = message.sender === 'MANAGER';
+              return (
+                <div
+                  key={message.id}
+                  className={`flex ${own ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[85%] px-4 py-2 text-sm shadow-sm sm:max-w-[70%] ${
+                      own
+                        ? 'chat-bubble-own rounded-2xl rounded-br-md'
+                        : 'rounded-2xl rounded-bl-md border border-gray-200 bg-white text-gray-900'
+                    }`}
+                  >
+                    {own && (
+                      <p className="text-xs font-semibold opacity-70">
+                        {message.authorName || t('managerFallback')}
+                      </p>
+                    )}
+                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {message.body}
+                    </p>
+                    <time
+                      dateTime={message.createdAt}
+                      className="mt-0.5 block text-right text-[11px] opacity-60"
+                    >
+                      {format.dateTime(new Date(message.createdAt), {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </time>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
         <div ref={endRef} />
       </div>
 
@@ -310,16 +324,29 @@ export default function ConversationThread({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onKeyDown}
             maxLength={SUPPORT_MESSAGE_MAX_LENGTH}
-            rows={2}
+            rows={1}
             placeholder={t('composerPlaceholder')}
-            className="min-h-11 flex-1 resize-y rounded-xl border border-gray-300 px-3 py-2 text-sm"
+            className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl border border-gray-300 px-4 py-2.5 text-sm"
           />
           <button
             type="submit"
             disabled={isSending || !draft.trim()}
-            className="rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            aria-label={isSending ? t('sending') : t('send')}
+            className={`${primaryButtonClass} !px-3`}
           >
-            {isSending ? t('sending') : t('send')}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+            <span className="hidden sm:inline">
+              {isSending ? t('sending') : t('send')}
+            </span>
           </button>
         </div>
         {sendError && (

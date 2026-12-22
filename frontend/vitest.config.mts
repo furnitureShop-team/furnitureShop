@@ -43,6 +43,7 @@ export default defineConfig({
       'test/support-chat.test.tsx',
       'test/admin-notification-bell.test.tsx',
       'test/admin-support.test.tsx',
+      'test/date-time-picker.test.tsx',
       'test/favorites-clean.test.tsx',
       'test/pr211-regressions.test.tsx',
     ],

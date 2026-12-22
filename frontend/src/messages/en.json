@@ -682,7 +682,8 @@
       "users": "Users",
       "banners": "Banners",
       "analytics": "Analytics",
-      "contacts": "Contacts"
+      "contacts": "Contacts",
+      "support": "Support"
     },
     "roles": {
       "USER": "Customer",
@@ -690,8 +691,7 @@
       "ADMIN": "Administrator",
       "WAREHOUSE": "Warehouse staff"
     },
-    "language": "Language",
-    "support": "Support"
+    "language": "Language"
   },
   "AdminUsers": {
     "title": "Users",
@@ -1197,7 +1197,14 @@
     "translationKy": "Kyrgyz",
     "translationEn": "English",
     "hasTranslation": "Translated",
-    "translatedField": "{field} ({language})"
+    "translatedField": "{field} ({language})",
+    "listLabel": "Banner list",
+    "listSlider": "Slider banners",
+    "listHero": "Hero banners",
+    "emptyHero": "No hero banners — the site shows the default one.",
+    "orderShort": "Order {order}",
+    "linkShort": "Link: {link}",
+    "activeFor": "Show “{title}”"
   },
   "AdminContacts": {
     "title": "Store contacts",
@@ -1317,5 +1324,16 @@
     "orderDetails": "{customer} · {total}",
     "supportConversation": "New chat: {name}",
     "supportMessage": "Message from {name}"
+  },
+  "DateTimePicker": {
+    "openCalendar": "Open calendar",
+    "dialogLabel": "Choose date and time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "time": "Time",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "clear": "Clear",
+    "done": "Done"
   }
 }

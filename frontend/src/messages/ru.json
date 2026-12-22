@@ -682,7 +682,8 @@
       "users": "Пользователи",
       "banners": "Баннеры",
       "analytics": "Аналитика",
-      "contacts": "Контакты"
+      "contacts": "Контакты",
+      "support": "Поддержка"
     },
     "roles": {
       "USER": "Покупатель",
@@ -690,8 +691,7 @@
       "ADMIN": "Администратор",
       "WAREHOUSE": "Кладовщик"
     },
-    "language": "Язык",
-    "support": "Поддержка"
+    "language": "Язык"
   },
   "AdminUsers": {
     "title": "Пользователи",
@@ -1197,7 +1197,14 @@
     "translationKy": "Кыргызский",
     "translationEn": "Английский",
     "hasTranslation": "Есть перевод",
-    "translatedField": "{field} ({language})"
+    "translatedField": "{field} ({language})",
+    "listLabel": "Список баннеров",
+    "listSlider": "Баннеры слайдера",
+    "listHero": "Главные баннеры",
+    "emptyHero": "Главных баннеров нет — на сайте показывается стандартный.",
+    "orderShort": "Порядок {order}",
+    "linkShort": "Ссылка: {link}",
+    "activeFor": "Показывать «{title}»"
   },
   "AdminContacts": {
     "title": "Контакты магазина",
@@ -1317,5 +1324,16 @@
     "orderDetails": "{customer} · {total}",
     "supportConversation": "Новый чат: {name}",
     "supportMessage": "Сообщение от {name}"
+  },
+  "DateTimePicker": {
+    "openCalendar": "Открыть календарь",
+    "dialogLabel": "Выбор даты и времени",
+    "previousMonth": "Предыдущий месяц",
+    "nextMonth": "Следующий месяц",
+    "time": "Время",
+    "hours": "Часы",
+    "minutes": "Минуты",
+    "clear": "Очистить",
+    "done": "Готово"
   }
 }

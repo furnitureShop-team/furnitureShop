@@ -698,3 +698,9 @@ html[data-storefront-theme='dark']
 .admin-dark .hover\:border-gray-300:hover {
   border-color: var(--admin-border-strong);
 }
+
+/* Support chat: own messages in the brand colour, readable in both themes. */
+.chat-bubble-own {
+  background-color: var(--color-brand);
+  color: var(--color-charcoal);
+}

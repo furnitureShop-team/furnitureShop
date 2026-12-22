@@ -15,6 +15,7 @@ import {
   type SupportStatus,
 } from '@/lib/supportApi';
 import ConversationThread from './ConversationThread';
+import { initials } from '@/lib/chatDays';
 
 export default function AdminSupportPage() {
   const t = useTranslations('AdminSupport');
@@ -155,8 +156,10 @@ export default function AdminSupportPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
-        <p className="mt-2 text-gray-600">{t('description')}</p>
+        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
+          {t('title')}
+        </h1>
+        <p className="mt-1 text-sm text-gray-600">{t('description')}</p>
       </div>
 
       <div className="grid h-[min(44rem,calc(100svh-14rem))] min-h-[28rem] overflow-hidden rounded-2xl border border-gray-200 bg-white lg:grid-cols-[22rem_1fr]">
@@ -196,39 +199,49 @@ export default function AdminSupportPage() {
                   type="button"
                   onClick={() => select(item.id)}
                   aria-current={item.id === selectedId || undefined}
-                  className={`flex w-full flex-col gap-1 border-b border-gray-100 px-4 py-3 text-left hover:bg-gray-50 ${
+                  className={`flex w-full gap-3 border-b border-gray-100 px-4 py-3 text-left hover:bg-gray-50 ${
                     item.id === selectedId ? 'bg-gray-100' : ''
                   }`}
                 >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium text-gray-900">
-                      {item.visitorName}
+                  <span className="relative shrink-0" aria-hidden="true">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700">
+                      {initials(item.visitorName)}
                     </span>
-                    <span className="shrink-0 text-xs text-gray-500">
-                      {format.dateTime(new Date(item.lastMessageAt), {
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  </span>
-                  {item.lastMessage && (
-                    <span className="line-clamp-2 text-sm text-gray-600">
-                      {item.lastMessage.sender === 'MANAGER' &&
-                        `${t('managerPrefix')} `}
-                      {item.lastMessage.body}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-2 text-xs text-gray-500">
                     {item.unread && (
-                      <span className="rounded-full bg-blue-600 px-2 py-0.5 font-semibold text-white">
-                        {t('unread')}
+                      <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-blue-600" />
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium text-gray-900">
+                        {item.visitorName}
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-500">
+                        {format.dateTime(new Date(item.lastMessageAt), {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </span>
+                    {item.lastMessage && (
+                      <span className="line-clamp-2 text-sm text-gray-600">
+                        {item.lastMessage.sender === 'MANAGER' &&
+                          `${t('managerPrefix')} `}
+                        {item.lastMessage.body}
                       </span>
                     )}
-                    {item.assignedManager
-                      ? t('assignedTo', { name: item.assignedManager.name })
-                      : t('unassigned')}
+                    <span className="flex items-center gap-2 text-xs text-gray-500">
+                      {item.unread && (
+                        <span className="rounded-full bg-blue-600 px-2 py-0.5 font-semibold text-white">
+                          {t('unread')}
+                        </span>
+                      )}
+                      {item.assignedManager
+                        ? t('assignedTo', { name: item.assignedManager.name })
+                        : t('unassigned')}
+                    </span>
                   </span>
                 </button>
               </li>

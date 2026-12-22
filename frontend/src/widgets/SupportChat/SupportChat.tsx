@@ -16,6 +16,7 @@ import {
   SUPPORT_NAME_LIMITS,
 } from '@/lib/supportApi';
 import { useSupportChat } from './useSupportChat';
+import { groupMessagesByDay } from '@/lib/chatDays';
 
 function StartForm({
   onStart,
@@ -101,7 +102,7 @@ function StartForm({
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full rounded-xl bg-charcoal px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+        className="chat-bubble-own w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
       >
         {isSubmitting ? t('sending') : t('start')}
       </button>
@@ -211,6 +212,23 @@ export default function SupportChat() {
           className="fixed inset-0 z-50 flex flex-col bg-white text-gray-900 shadow-2xl sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[34rem] sm:max-h-[calc(100svh-8rem)] sm:w-96 sm:rounded-2xl sm:border sm:border-gray-200"
         >
           <header className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
+            <span
+              aria-hidden="true"
+              className="chat-bubble-own relative flex size-10 shrink-0 items-center justify-center rounded-full"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+              >
+                <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" />
+              </svg>
+              {chat.connection === 'online' && (
+                <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-green-500" />
+              )}
+            </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold">{t('title')}</h2>
               <p className="text-xs text-gray-500">
@@ -266,7 +284,7 @@ export default function SupportChat() {
           {chat.state === 'ready' && chat.conversation && (
             <>
               <div
-                className="flex-1 space-y-2 overflow-y-auto bg-gray-50 px-3 py-3"
+                className="flex-1 space-y-4 overflow-y-auto bg-gray-50 px-3 py-3"
                 aria-live="polite"
               >
                 {chat.hasMore && (
@@ -282,44 +300,53 @@ export default function SupportChat() {
                     </button>
                   </div>
                 )}
-                {chat.messages.map((message) => {
-                  const own = message.sender === 'CUSTOMER';
-                  return (
-                    <div
-                      key={message.id}
-                      className={`flex ${own ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
-                          own
-                            ? 'bg-charcoal text-white'
-                            : 'border border-gray-200 bg-white'
-                        }`}
-                      >
-                        {!own && (
-                          <p className="text-xs font-medium text-gray-500">
-                            {message.authorName || t('manager')}
-                          </p>
-                        )}
-                        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {message.body}
-                        </p>
-                        <time
-                          dateTime={message.createdAt}
-                          className="mt-0.5 block text-right text-[11px] opacity-60"
+                {groupMessagesByDay(chat.messages).map((group) => (
+                  <div key={group.day} className="space-y-2">
+                    <p className="flex justify-center">
+                      <span className="rounded-full bg-gray-100 px-3 py-0.5 text-[11px] text-gray-500">
+                        {format.dateTime(group.date, { dateStyle: 'medium' })}
+                      </span>
+                    </p>
+                    {group.messages.map((message) => {
+                      const own = message.sender === 'CUSTOMER';
+                      return (
+                        <div
+                          key={message.id}
+                          className={`flex ${own ? 'justify-end' : 'justify-start'}`}
                         >
-                          {format.dateTime(new Date(message.createdAt), {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </time>
-                      </div>
-                    </div>
-                  );
-                })}
+                          <div
+                            className={`max-w-[85%] px-3 py-2 text-sm shadow-sm ${
+                              own
+                                ? 'chat-bubble-own rounded-2xl rounded-br-md'
+                                : 'rounded-2xl rounded-bl-md border border-gray-200 bg-white'
+                            }`}
+                          >
+                            {!own && (
+                              <p className="text-xs font-semibold text-gray-500">
+                                {message.authorName || t('manager')}
+                              </p>
+                            )}
+                            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                              {message.body}
+                            </p>
+                            <time
+                              dateTime={message.createdAt}
+                              className="mt-0.5 block text-right text-[11px] opacity-60"
+                            >
+                              {format.dateTime(new Date(message.createdAt), {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </time>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
                 {chat.pending.map((item) => (
                   <div key={item.tempId} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl bg-charcoal/70 px-3 py-2 text-sm text-white">
+                    <div className="chat-bubble-own max-w-[85%] rounded-2xl rounded-br-md px-3 py-2 text-sm opacity-70">
                       <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                         {item.body}
                       </p>
@@ -375,14 +402,24 @@ export default function SupportChat() {
                     maxLength={SUPPORT_MESSAGE_MAX_LENGTH}
                     rows={1}
                     placeholder={t('placeholder')}
-                    className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-gray-900"
+                    className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-gray-300 px-4 py-2.5 text-sm text-gray-900"
                   />
                   <button
                     type="submit"
                     disabled={!draft.trim()}
-                    className="rounded-xl bg-charcoal px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+                    aria-label={t('send')}
+                    className="chat-bubble-own flex size-11 shrink-0 items-center justify-center rounded-full transition hover:opacity-90 disabled:opacity-40"
                   >
-                    {t('send')}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="size-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
                   </button>
                 </div>
                 {chat.connection === 'offline' && (

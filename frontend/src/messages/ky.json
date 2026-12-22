@@ -682,7 +682,8 @@
       "users": "Колдонуучулар",
       "banners": "Баннерлер",
       "analytics": "Аналитика",
-      "contacts": "Байланыштар"
+      "contacts": "Байланыштар",
+      "support": "Колдоо"
     },
     "roles": {
       "USER": "Кардар",
@@ -690,8 +691,7 @@
       "ADMIN": "Администратор",
       "WAREHOUSE": "Кампа кызматкери"
     },
-    "language": "Тил",
-    "support": "Колдоо"
+    "language": "Тил"
   },
   "AdminUsers": {
     "title": "Колдонуучулар",
@@ -1197,7 +1197,14 @@
     "translationKy": "Кыргызча",
     "translationEn": "Англисче",
     "hasTranslation": "Котормосу бар",
-    "translatedField": "{field} ({language})"
+    "translatedField": "{field} ({language})",
+    "listLabel": "Баннерлердин тизмеси",
+    "listSlider": "Слайдер баннерлери",
+    "listHero": "Башкы баннерлер",
+    "emptyHero": "Башкы баннер жок — сайтта стандарттуусу көрсөтүлөт.",
+    "orderShort": "Тартиби {order}",
+    "linkShort": "Шилтеме: {link}",
+    "activeFor": "«{title}» көрсөтүү"
   },
   "AdminContacts": {
     "title": "Дүкөндүн байланыштары",
@@ -1317,5 +1324,16 @@
     "orderDetails": "{customer} · {total}",
     "supportConversation": "Жаңы чат: {name}",
     "supportMessage": "{name} жазды"
+  },
+  "DateTimePicker": {
+    "openCalendar": "Календарды ачуу",
+    "dialogLabel": "Күндү жана убакытты тандоо",
+    "previousMonth": "Мурунку ай",
+    "nextMonth": "Кийинки ай",
+    "time": "Убакыт",
+    "hours": "Саат",
+    "minutes": "Мүнөт",
+    "clear": "Тазалоо",
+    "done": "Даяр"
   }
 }
