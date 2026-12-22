@@ -167,9 +167,13 @@ describe('AuthService Google sign-in', () => {
     );
   });
 
-  it.each([undefined, 'wrong-password'])(
-    'rejects trusted Google linking without a valid password',
-    async (password) => {
+  it.each([
+    [undefined, 'GOOGLE_LINK_PASSWORD_REQUIRED'],
+    ['wrong-password', 'GOOGLE_LINK_PASSWORD_INVALID'],
+    ['x'.repeat(73), 'GOOGLE_LINK_PASSWORD_INVALID'],
+  ])(
+    'rejects trusted Google linking without a valid password (%#)',
+    async (password, code) => {
       const passwordHash = await bcrypt.hash('existing-password', 10);
 
       userModel.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
@@ -190,12 +194,44 @@ describe('AuthService Google sign-in', () => {
           },
           password,
         ),
-      ).rejects.toThrow('Google sign-in failed');
+      ).rejects.toSatisfy(
+        (error: unknown) =>
+          error instanceof UnauthorizedException &&
+          error.message === 'Google sign-in failed' &&
+          (error.getResponse() as { code?: string }).code === code,
+      );
 
       expect(userModel.updateMany).not.toHaveBeenCalled();
       expect(prismaService.refreshToken.create).not.toHaveBeenCalled();
     },
   );
+
+  it('gives no reason when the account is linked to another Google account', async () => {
+    userModel.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'existing-user-id',
+      role: Role.USER,
+      googleId: 'another-google-sub',
+      password: 'stored-password-hash',
+      authVersion: 0,
+    });
+
+    const error = await service
+      .loginWithGoogle(
+        {
+          googleId: 'google-sub-123',
+          email: 'person@gmail.com',
+          emailTrusted: true,
+          displayName: null,
+        },
+        'any-password',
+      )
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(UnauthorizedException);
+    expect((error as UnauthorizedException).getResponse()).not.toHaveProperty(
+      'code',
+    );
+  });
 
   it('requires the existing password before linking an untrusted email', async () => {
     userModel.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({

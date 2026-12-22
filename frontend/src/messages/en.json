@@ -630,15 +630,20 @@
       "forgotPasswordLink": "Forgot password?"
     },
     "google": {
-      "passwordRequired": "If you already have an account, try confirming sign-in with your password.",
+      "passwordRequired": "Enter the account password.",
       "unauthorized": "Unable to sign in. Check your credentials or try again.",
       "password": "Account password",
-      "confirm": "Confirm",
       "cancel": "Cancel",
       "loading": "Signing in...",
       "rateLimit": "Too many attempts. Please try again later.",
       "network": "Unable to connect to Google or the server. Please try again.",
-      "error": "Unable to sign in with Google."
+      "error": "Unable to sign in with Google.",
+      "linkTitle": "Account already exists",
+      "linkDescription": "<strong>{email}</strong> is already registered. Enter the password of this account to link Google to it. You only need to do this once.",
+      "linkDescriptionNoEmail": "An account with this email is already registered. Enter its password to link Google to it. You only need to do this once.",
+      "linkSubmit": "Link Google",
+      "forgotPassword": "Forgot password?",
+      "passwordInvalid": "Wrong password. Try again or reset it."
     },
     "validation": {
       "email": "Enter a valid email",

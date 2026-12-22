@@ -67,7 +67,12 @@ function getGoogleLoginError(error: unknown): GoogleLoginResult {
   const status = error.response.status;
 
   if (status === 429) return 'rateLimit';
-  if (status === 401) return 'unauthorized';
+  if (status === 401) {
+    const code = (error.response.data as { code?: unknown } | undefined)?.code;
+    if (code === 'GOOGLE_LINK_PASSWORD_REQUIRED') return 'passwordRequired';
+    if (code === 'GOOGLE_LINK_PASSWORD_INVALID') return 'passwordInvalid';
+    return 'unauthorized';
+  }
 
   return 'error';
 }
