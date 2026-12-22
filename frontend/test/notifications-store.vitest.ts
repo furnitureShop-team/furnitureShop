@@ -8,6 +8,8 @@ vi.mock('@/lib/notificationsApi', async (importOriginal) => ({
   getNotifications: vi.fn(),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
+  deleteNotification: vi.fn(),
+  clearNotificationHistory: vi.fn(),
 }));
 
 const item = (
@@ -23,76 +25,144 @@ const item = (
   createdAt,
 });
 
+const page = (items: StaffNotification[], unreadCount = 0) => ({
+  items,
+  nextCursor: null,
+  unreadCount,
+});
+
+const store = () => useNotificationsStore.getState();
+const ids = (items: StaffNotification[]) => items.map(({ id }) => id);
+
 describe('notifications store', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useNotificationsStore.getState().reset();
+    store().reset();
   });
 
-  it('loads the first page and the unread counter', async () => {
+  it('loads the new tab and the unread counter', async () => {
     vi.mocked(api.getNotifications).mockResolvedValue({
       items: [item('a', '2026-12-22T10:00:00Z')],
       nextCursor: 'a',
       unreadCount: 7,
     });
-    await useNotificationsStore.getState().load();
-    expect(useNotificationsStore.getState()).toMatchObject({
-      unreadCount: 7,
-      nextCursor: 'a',
-    });
+    await store().load();
+    expect(api.getNotifications).toHaveBeenCalledWith('unread');
+    expect(store().unreadCount).toBe(7);
+    expect(store().unread).toMatchObject({ nextCursor: 'a', isLoaded: true });
+    // The history is loaded only when its tab is opened.
+    expect(store().history.isLoaded).toBe(false);
+  });
+
+  it('loads the history once, when its tab is opened', async () => {
+    vi.mocked(api.getNotifications).mockResolvedValue(
+      page([item('old', '2026-12-20T10:00:00Z', '2026-12-21T10:00:00Z')]),
+    );
+    await store().openHistory();
+    await store().openHistory();
+    expect(api.getNotifications).toHaveBeenCalledTimes(1);
+    expect(api.getNotifications).toHaveBeenCalledWith('read');
+    expect(ids(store().history.items)).toEqual(['old']);
   });
 
   it('adds pushed notifications on top and counts them once', () => {
-    const { receive } = useNotificationsStore.getState();
-    receive(item('a', '2026-12-22T10:00:00Z'));
-    receive(item('b', '2026-12-22T11:00:00Z'));
-    receive(item('a', '2026-12-22T10:00:00Z')); // duplicate after reconnect
-    const state = useNotificationsStore.getState();
-    expect(state.items.map(({ id }) => id)).toEqual(['b', 'a']);
-    expect(state.unreadCount).toBe(2);
+    store().receive(item('a', '2026-12-22T10:00:00Z'));
+    store().receive(item('b', '2026-12-22T11:00:00Z'));
+    store().receive(item('a', '2026-12-22T10:00:00Z')); // after reconnect
+    expect(ids(store().unread.items)).toEqual(['b', 'a']);
+    expect(store().unreadCount).toBe(2);
   });
 
   it('moves a refreshed chat notification to the top without counting it again', () => {
-    const { receive } = useNotificationsStore.getState();
-    receive(item('chat', '2026-12-22T10:00:00Z'));
-    receive(item('order', '2026-12-22T11:00:00Z'));
-    receive(item('chat', '2026-12-22T12:00:00Z'));
-    const state = useNotificationsStore.getState();
-    expect(state.items.map(({ id }) => id)).toEqual(['chat', 'order']);
-    expect(state.unreadCount).toBe(2);
+    store().receive(item('chat', '2026-12-22T10:00:00Z'));
+    store().receive(item('order', '2026-12-22T11:00:00Z'));
+    store().receive(item('chat', '2026-12-22T12:00:00Z'));
+    expect(ids(store().unread.items)).toEqual(['chat', 'order']);
+    expect(store().unreadCount).toBe(2);
   });
 
-  it('applies reads from other tabs, also for items not loaded', () => {
+  it('moves read notifications from the new tab to the top of the history', async () => {
+    vi.mocked(api.getNotifications).mockResolvedValue(
+      page([item('old', '2026-12-20T10:00:00Z', '2026-12-21T10:00:00Z')]),
+    );
+    await store().openHistory();
     useNotificationsStore.setState({
-      items: [item('a', '2026-12-22T10:00:00Z')],
+      unread: {
+        ...store().unread,
+        items: [item('a', '2026-12-22T10:00:00Z')],
+      },
       unreadCount: 3,
     });
-    useNotificationsStore.getState().applyRead({ ids: ['a', 'not-loaded'] });
-    expect(useNotificationsStore.getState().unreadCount).toBe(1);
-    expect(useNotificationsStore.getState().items[0].readAt).not.toBeNull();
 
-    useNotificationsStore.getState().applyRead({ all: true });
-    expect(useNotificationsStore.getState().unreadCount).toBe(0);
+    store().applyRead({ ids: ['a', 'not-loaded'] });
+
+    expect(store().unread.items).toEqual([]);
+    expect(store().unreadCount).toBe(1);
+    expect(ids(store().history.items)).toEqual(['a', 'old']);
+    expect(store().history.items[0].readAt).not.toBeNull();
+
+    store().applyRead({ all: true });
+    expect(store().unreadCount).toBe(0);
   });
 
   it('marks read optimistically and reloads the true state on failure', async () => {
     useNotificationsStore.setState({
-      items: [item('a', '2026-12-22T10:00:00Z')],
+      unread: {
+        ...store().unread,
+        items: [item('a', '2026-12-22T10:00:00Z')],
+      },
       unreadCount: 1,
     });
     vi.mocked(api.markNotificationRead).mockRejectedValue(new Error('offline'));
-    vi.mocked(api.getNotifications).mockResolvedValue({
-      items: [item('a', '2026-12-22T10:00:00Z')],
-      nextCursor: null,
-      unreadCount: 1,
-    });
-
-    const pending = useNotificationsStore.getState().markRead('a');
-    expect(useNotificationsStore.getState().unreadCount).toBe(0);
-    await pending;
-    await vi.waitFor(() =>
-      expect(useNotificationsStore.getState().unreadCount).toBe(1),
+    vi.mocked(api.getNotifications).mockResolvedValue(
+      page([item('a', '2026-12-22T10:00:00Z')], 1),
     );
+
+    const pending = store().markRead('a');
+    expect(store().unreadCount).toBe(0);
+    await pending;
+    await vi.waitFor(() => expect(store().unreadCount).toBe(1));
+    expect(ids(store().unread.items)).toEqual(['a']);
+  });
+
+  it('deletes one notification from the history', async () => {
+    vi.mocked(api.getNotifications).mockResolvedValue(
+      page([
+        item('x', '2026-12-20T10:00:00Z', '2026-12-21T10:00:00Z'),
+        item('y', '2026-12-19T10:00:00Z', '2026-12-20T10:00:00Z'),
+      ]),
+    );
+    await store().openHistory();
+    vi.mocked(api.deleteNotification).mockResolvedValue(undefined);
+
+    await store().deleteFromHistory('x');
+
+    expect(api.deleteNotification).toHaveBeenCalledWith('x');
+    expect(ids(store().history.items)).toEqual(['y']);
+  });
+
+  it('clears the history and keeps the new tab', async () => {
+    vi.mocked(api.getNotifications).mockResolvedValue(
+      page([item('x', '2026-12-20T10:00:00Z', '2026-12-21T10:00:00Z')]),
+    );
+    await store().openHistory();
+    store().receive(item('fresh', '2026-12-22T10:00:00Z'));
+    vi.mocked(api.clearNotificationHistory).mockResolvedValue(undefined);
+
+    await store().clearHistory();
+
+    expect(store().history.items).toEqual([]);
+    expect(ids(store().unread.items)).toEqual(['fresh']);
+    expect(store().unreadCount).toBe(1);
+  });
+
+  it('applies a history cleared in another tab', async () => {
+    vi.mocked(api.getNotifications).mockResolvedValue(
+      page([item('x', '2026-12-20T10:00:00Z', '2026-12-21T10:00:00Z')]),
+    );
+    await store().openHistory();
+    store().applyDeleted({ read: true });
+    expect(store().history.items).toEqual([]);
   });
 
   it('ignores a response of a load that was reset (logout)', async () => {
@@ -100,14 +170,11 @@ describe('notifications store', () => {
     vi.mocked(api.getNotifications).mockReturnValue(
       new Promise((done) => (resolve = done)),
     );
-    const pending = useNotificationsStore.getState().load();
-    useNotificationsStore.getState().reset();
-    resolve({
-      items: [item('a', '2026-12-22T10:00:00Z')],
-      nextCursor: null,
-      unreadCount: 1,
-    });
+    const pending = store().load();
+    store().reset();
+    resolve(page([item('a', '2026-12-22T10:00:00Z')], 1));
     await pending;
-    expect(useNotificationsStore.getState().items).toEqual([]);
+    expect(store().unread.items).toEqual([]);
+    expect(store().unreadCount).toBe(0);
   });
 });

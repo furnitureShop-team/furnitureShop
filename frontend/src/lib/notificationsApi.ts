@@ -25,9 +25,15 @@ export interface NotificationPage {
   unreadCount: number;
 }
 
-export async function getNotifications(cursor?: string) {
+/** unread: the "New" tab; read: the history. */
+export type NotificationList = 'unread' | 'read';
+
+export async function getNotifications(
+  status: NotificationList,
+  cursor?: string,
+) {
   const { data } = await axiosApi.get<NotificationPage>('/notifications', {
-    params: cursor ? { cursor } : undefined,
+    params: cursor ? { status, cursor } : { status },
   });
   return data;
 }
@@ -38,6 +44,16 @@ export async function markNotificationRead(id: string) {
 
 export async function markAllNotificationsRead() {
   await axiosApi.post('/notifications/read-all');
+}
+
+/** Deletes one notification from the history. */
+export async function deleteNotification(id: string) {
+  await axiosApi.delete(`/notifications/${encodeURIComponent(id)}`);
+}
+
+/** Clears the history; unread notifications stay. */
+export async function clearNotificationHistory() {
+  await axiosApi.delete('/notifications/read');
 }
 
 /** Where a notification leads in the admin panel. */

@@ -8,6 +8,7 @@ export const SUPPORT_NAMESPACE = '/support';
 export const RealtimeEvent = {
   NotificationNew: 'notification:new',
   NotificationRead: 'notification:read',
+  NotificationDeleted: 'notification:deleted',
   SupportMessage: 'support:message',
   SupportConversation: 'support:conversation',
   SupportRead: 'support:read',

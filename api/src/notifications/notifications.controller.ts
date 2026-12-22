@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -28,7 +29,11 @@ export class NotificationsController {
 
   @Get()
   list(@Req() request: AuthRequest, @Query() query: ListNotificationsQueryDto) {
-    return this.notifications.list(request.user!.id, query.cursor, query.limit);
+    return this.notifications.list(request.user!.id, {
+      status: query.status,
+      cursor: query.cursor,
+      limit: query.limit,
+    });
   }
 
   @Get('unread-count')
@@ -49,5 +54,20 @@ export class NotificationsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   markAllRead(@Req() request: AuthRequest) {
     return this.notifications.markAllRead(request.user!.id);
+  }
+
+  // Declared before ':id' so that "read" is not taken for an id.
+  @Delete('read')
+  clearRead(@Req() request: AuthRequest) {
+    return this.notifications.clearRead(request.user!.id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @Req() request: AuthRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.notifications.remove(request.user!.id, id);
   }
 }

@@ -5,6 +5,7 @@ import { io, type Socket } from 'socket.io-client';
 export const RealtimeEvent = {
   NotificationNew: 'notification:new',
   NotificationRead: 'notification:read',
+  NotificationDeleted: 'notification:deleted',
   SupportMessage: 'support:message',
   SupportConversation: 'support:conversation',
   SupportRead: 'support:read',

@@ -9,9 +9,48 @@ import {
   type StaffNotification,
 } from '@/lib/notificationsApi';
 
-function NotificationText({ item }: { item: StaffNotification }) {
+type Tab = 'new' | 'history';
+
+function NotificationIcon({ type }: { type: StaffNotification['type'] }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="notification-icon flex size-9 shrink-0 items-center justify-center rounded-full"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-[18px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {type === 'ORDER_CREATED' ? (
+          <>
+            <path d="M6 7h12l-1 13H7L6 7Z" />
+            <path d="M9 7a3 3 0 0 1 6 0" />
+          </>
+        ) : (
+          <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12Z" />
+        )}
+      </svg>
+    </span>
+  );
+}
+
+function NotificationText({
+  item,
+  isUnread,
+}: {
+  item: StaffNotification;
+  isUnread: boolean;
+}) {
   const t = useTranslations('AdminNotifications');
   const locale = useLocale();
+  const titleClass = `block truncate text-gray-900 ${
+    isUnread ? 'font-semibold' : 'font-medium'
+  }`;
 
   if (item.type === 'ORDER_CREATED') {
     const amount = Number(item.data.totalAmount);
@@ -24,10 +63,8 @@ function NotificationText({ item }: { item: StaffNotification }) {
       : '';
     return (
       <>
-        <span className="block font-medium text-gray-900">
-          {t('orderCreated')}
-        </span>
-        <span className="block text-gray-600">
+        <span className={titleClass}>{t('orderCreated')}</span>
+        <span className="block truncate text-gray-600">
           {t('orderDetails', {
             customer: item.data.customerName ?? '—',
             total,
@@ -39,7 +76,7 @@ function NotificationText({ item }: { item: StaffNotification }) {
 
   return (
     <>
-      <span className="block font-medium text-gray-900">
+      <span className={titleClass}>
         {t(
           item.type === 'SUPPORT_CONVERSATION_CREATED'
             ? 'supportConversation'
@@ -56,21 +93,34 @@ function NotificationText({ item }: { item: StaffNotification }) {
   );
 }
 
+const iconButtonClass =
+  'flex size-8 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900';
+
 export default function NotificationBell() {
   const t = useTranslations('AdminNotifications');
   const format = useFormatter();
   const router = useRouter();
   const panelId = useId();
   const [isOpen, setIsOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>('new');
+  const [isConfirmingClear, setIsConfirmingClear] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const items = useNotificationsStore((state) => state.items);
+  const unread = useNotificationsStore((state) => state.unread);
+  const history = useNotificationsStore((state) => state.history);
   const unreadCount = useNotificationsStore((state) => state.unreadCount);
-  const nextCursor = useNotificationsStore((state) => state.nextCursor);
-  const isLoading = useNotificationsStore((state) => state.isLoading);
-  const hasError = useNotificationsStore((state) => state.hasError);
-  const { markRead, markAllRead, loadMore, load } =
-    useNotificationsStore.getState();
+  const {
+    markRead,
+    markAllRead,
+    loadMore,
+    load,
+    openHistory,
+    deleteFromHistory,
+    clearHistory,
+  } = useNotificationsStore.getState();
+
+  const list = tab === 'new' ? unread : history;
+  const isNew = tab === 'new';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -91,8 +141,19 @@ export default function NotificationBell() {
     };
   }, [isOpen]);
 
+  const toggle = () => {
+    setIsOpen((current) => !current);
+    setIsConfirmingClear(false);
+  };
+
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    setIsConfirmingClear(false);
+    if (next === 'history') void openHistory();
+  };
+
   const open = (item: StaffNotification) => {
-    void markRead(item.id);
+    if (!item.readAt) void markRead(item.id);
     const href = notificationHref(item);
     if (href) {
       setIsOpen(false);
@@ -100,13 +161,24 @@ export default function NotificationBell() {
     }
   };
 
+  const confirmClear = () => {
+    setIsConfirmingClear(false);
+    void clearHistory();
+  };
+
+  const retry = () => void (isNew ? load() : openHistory());
   const badge = unreadCount > 99 ? '99+' : String(unreadCount);
+
+  const tabClass = (active: boolean) =>
+    `flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+      active ? 'notification-tab-active' : 'text-gray-600 hover:text-gray-900'
+    }`;
 
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setIsOpen((current) => !current)}
+        onClick={toggle}
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-label={
@@ -139,76 +211,185 @@ export default function NotificationBell() {
           id={panelId}
           role="dialog"
           aria-label={t('title')}
-          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
+          className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
         >
-          <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-            <p className="font-semibold text-gray-900">{t('title')}</p>
-            <button
-              type="button"
-              onClick={() => void markAllRead()}
-              disabled={unreadCount === 0}
-              className="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
+          <div className="space-y-3 border-b border-gray-100 px-4 pb-3 pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-semibold text-gray-900">{t('title')}</p>
+              {isNew ? (
+                <button
+                  type="button"
+                  onClick={() => void markAllRead()}
+                  disabled={unreadCount === 0}
+                  className="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
+                >
+                  {t('markAllRead')}
+                </button>
+              ) : isConfirmingClear ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <span className="text-gray-600">{t('clearConfirm')}</span>
+                  <button
+                    type="button"
+                    onClick={confirmClear}
+                    className="font-semibold text-red-600"
+                  >
+                    {t('clearYes')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsConfirmingClear(false)}
+                    className="font-medium text-gray-600 hover:text-gray-900"
+                  >
+                    {t('clearNo')}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingClear(true)}
+                  disabled={history.items.length === 0}
+                  className="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
+                >
+                  {t('clearHistory')}
+                </button>
+              )}
+            </div>
+
+            <div
+              role="tablist"
+              aria-label={t('title')}
+              className="flex gap-1 rounded-lg bg-gray-100 p-1"
             >
-              {t('markAllRead')}
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isNew}
+                onClick={() => selectTab('new')}
+                className={tabClass(isNew)}
+              >
+                {t('tabNew')}
+                {unreadCount > 0 && (
+                  <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-4 text-white">
+                    {badge}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isNew}
+                onClick={() => selectTab('history')}
+                className={tabClass(!isNew)}
+              >
+                {t('tabHistory')}
+              </button>
+            </div>
           </div>
 
-          <ul className="max-h-96 overflow-y-auto">
-            {items.map((item) => (
-              <li key={item.id}>
+          <ul role="tabpanel" className="max-h-[26rem] overflow-y-auto">
+            {list.items.map((item) => (
+              <li
+                key={item.id}
+                className={`group relative flex items-center gap-1 border-b border-gray-100 pr-2 last:border-b-0 ${
+                  isNew ? 'notification-unread' : ''
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => open(item)}
-                  className={`flex w-full gap-3 px-4 py-3 text-left text-sm hover:bg-gray-50 ${
-                    item.readAt ? '' : 'bg-blue-50/60'
-                  }`}
+                  className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left text-sm hover:bg-gray-50"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`mt-1.5 size-2 shrink-0 rounded-full ${
-                      item.readAt ? 'bg-transparent' : 'bg-blue-600'
-                    }`}
-                  />
+                  <NotificationIcon type={item.type} />
                   <span className="min-w-0 flex-1">
-                    <NotificationText item={item} />
+                    <NotificationText item={item} isUnread={isNew} />
                     <span className="mt-1 block text-xs text-gray-500">
                       {format.relativeTime(new Date(item.createdAt))}
                     </span>
                   </span>
-                  {!item.readAt && (
-                    <span className="sr-only">{t('unread')}</span>
-                  )}
+                  {isNew && <span className="sr-only">{t('unread')}</span>}
                 </button>
+                {isNew ? (
+                  <button
+                    type="button"
+                    onClick={() => void markRead(item.id)}
+                    aria-label={t('markRead')}
+                    title={t('markRead')}
+                    className={iconButtonClass}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m5 12 5 5 9-10" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void deleteFromHistory(item.id)}
+                    aria-label={t('delete')}
+                    title={t('delete')}
+                    className={iconButtonClass}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                    >
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                )}
               </li>
             ))}
           </ul>
 
-          {items.length === 0 && !isLoading && !hasError && (
-            <p className="px-4 py-6 text-center text-sm text-gray-500">
-              {t('empty')}
+          {list.items.length === 0 && !list.isLoading && !list.hasError && (
+            <p className="px-4 py-8 text-center text-sm text-gray-500">
+              {isNew ? t('emptyNew') : t('emptyHistory')}
             </p>
           )}
-          {hasError && (
+          {list.items.length === 0 && list.isLoading && (
+            <p className="px-4 py-8 text-center text-sm text-gray-500">
+              {t('loading')}
+            </p>
+          )}
+          {list.hasError && (
             <div className="px-4 py-4 text-center text-sm text-red-600">
               <p role="alert">{t('loadError')}</p>
               <button
                 type="button"
-                onClick={() => void load()}
+                onClick={retry}
                 className="mt-2 font-medium underline"
               >
                 {t('retry')}
               </button>
             </div>
           )}
-          {nextCursor && (
+          {list.nextCursor && (
             <button
               type="button"
-              onClick={() => void loadMore()}
-              disabled={isLoading}
+              onClick={() => void loadMore(isNew ? 'unread' : 'read')}
+              disabled={list.isLoading}
               className="w-full border-t border-gray-100 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
-              {isLoading ? t('loading') : t('loadMore')}
+              {list.isLoading ? t('loading') : t('loadMore')}
             </button>
+          )}
+          {!isNew && (
+            <p className="border-t border-gray-100 px-4 py-2 text-center text-xs text-gray-500">
+              {t('historyHint')}
+            </p>
           )}
         </div>
       )}

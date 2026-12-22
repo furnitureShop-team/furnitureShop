@@ -14,6 +14,18 @@ export const NOTIFIED_ROLES: readonly Role[] = [Role.ADMIN, Role.MANAGER];
 
 const DEFAULT_PAGE_SIZE = 20;
 
+/**
+ * unread: the "New" list, newest first. read: the history, most recently
+ * read first, so an item just read lands on top of the loaded page.
+ */
+export type NotificationStatus = 'unread' | 'read';
+
+export interface ListNotificationsOptions {
+  status?: NotificationStatus;
+  cursor?: string;
+  limit?: number;
+}
+
 export type NotificationView = Pick<
   Notification,
   'id' | 'type' | 'entityId' | 'data' | 'readAt' | 'createdAt'
@@ -37,11 +49,26 @@ export class NotificationsService {
     private readonly realtime: RealtimeService,
   ) {}
 
-  async list(userId: string, cursor?: string, limit = DEFAULT_PAGE_SIZE) {
+  async list(
+    userId: string,
+    {
+      status,
+      cursor,
+      limit = DEFAULT_PAGE_SIZE,
+    }: ListNotificationsOptions = {},
+  ) {
+    const where: Prisma.NotificationWhereInput = { userId };
+    if (status === 'unread') where.readAt = null;
+    if (status === 'read') where.readAt = { not: null };
+    const orderBy: Prisma.NotificationOrderByWithRelationInput[] =
+      status === 'read'
+        ? [{ readAt: 'desc' }, { id: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }];
+
     const [rows, unreadCount] = await Promise.all([
       this.prisma.notification.findMany({
-        where: { userId },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        where,
+        orderBy,
         take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: notificationSelect,
@@ -101,6 +128,31 @@ export class NotificationsService {
       data: { readAt: new Date() },
     });
     this.realtime.toUser(userId, RealtimeEvent.NotificationRead, { ids });
+  }
+
+  /** Deletes one notification from the user's history (read ones only). */
+  async remove(userId: string, id: string) {
+    const { count } = await this.prisma.notification.deleteMany({
+      where: { id, userId, readAt: { not: null } },
+    });
+    if (count > 0) {
+      this.realtime.toUser(userId, RealtimeEvent.NotificationDeleted, {
+        ids: [id],
+      });
+    }
+  }
+
+  /** Clears the user's history; unread notifications stay. */
+  async clearRead(userId: string) {
+    const { count } = await this.prisma.notification.deleteMany({
+      where: { userId, readAt: { not: null } },
+    });
+    if (count > 0) {
+      this.realtime.toUser(userId, RealtimeEvent.NotificationDeleted, {
+        read: true,
+      });
+    }
+    return { count };
   }
 
   /**

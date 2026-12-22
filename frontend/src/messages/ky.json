@@ -1322,7 +1322,6 @@
     "open": "Билдирмелер",
     "openWithUnread": "Билдирмелер, окулбагандары: {count}",
     "markAllRead": "Баарын окулду деп белгилөө",
-    "empty": "Азырынча билдирмелер жок.",
     "loadError": "Билдирмелер жүктөлгөн жок.",
     "retry": "Кайталоо",
     "loadMore": "Дагы көрсөтүү",
@@ -1331,7 +1330,18 @@
     "orderCreated": "Жаңы буйрутма",
     "orderDetails": "{customer} · {total}",
     "supportConversation": "Жаңы чат: {name}",
-    "supportMessage": "{name} жазды"
+    "supportMessage": "{name} жазды",
+    "tabNew": "Жаңы",
+    "tabHistory": "Тарых",
+    "emptyNew": "Жаңы билдирмелер жок.",
+    "emptyHistory": "Тарых бош.",
+    "markRead": "Окулду деп белгилөө",
+    "delete": "Тарыхтан өчүрүү",
+    "clearHistory": "Тарыхты тазалоо",
+    "clearConfirm": "Баарын өчүрөбүзбү?",
+    "clearYes": "Ооба",
+    "clearNo": "Жокко чыгаруу",
+    "historyHint": "Окулган билдирмелер. Өчүрүлгөндөрдү калыбына келтирүүгө болбойт."
   },
   "DateTimePicker": {
     "openCalendar": "Календарды ачуу",

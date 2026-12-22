@@ -1322,7 +1322,6 @@
     "open": "Уведомления",
     "openWithUnread": "Уведомления, непрочитанных: {count}",
     "markAllRead": "Прочитать все",
-    "empty": "Уведомлений пока нет.",
     "loadError": "Не удалось загрузить уведомления.",
     "retry": "Повторить",
     "loadMore": "Показать ещё",
@@ -1331,7 +1330,18 @@
     "orderCreated": "Новый заказ",
     "orderDetails": "{customer} · {total}",
     "supportConversation": "Новый чат: {name}",
-    "supportMessage": "Сообщение от {name}"
+    "supportMessage": "Сообщение от {name}",
+    "tabNew": "Новые",
+    "tabHistory": "История",
+    "emptyNew": "Новых уведомлений нет.",
+    "emptyHistory": "История пуста.",
+    "markRead": "Отметить прочитанным",
+    "delete": "Удалить из истории",
+    "clearHistory": "Очистить историю",
+    "clearConfirm": "Удалить всё?",
+    "clearYes": "Да",
+    "clearNo": "Отмена",
+    "historyHint": "Прочитанные уведомления. Удалённые восстановить нельзя."
   },
   "DateTimePicker": {
     "openCalendar": "Открыть календарь",

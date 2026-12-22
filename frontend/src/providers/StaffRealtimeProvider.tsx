@@ -100,6 +100,11 @@ export function StaffRealtimeProvider({ children }: { children: ReactNode }) {
       (event: { ids?: string[]; all?: boolean }) =>
         useNotificationsStore.getState().applyRead(event),
     );
+    socket.on(
+      RealtimeEvent.NotificationDeleted,
+      (event: { ids?: string[]; read?: boolean }) =>
+        useNotificationsStore.getState().applyDeleted(event),
+    );
 
     // The socket is published on "connect": nothing can arrive before that.
     socket.connect();

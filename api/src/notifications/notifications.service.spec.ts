@@ -14,6 +14,7 @@ describe('NotificationsService', () => {
       count: vi.fn(),
       updateMany: vi.fn(),
       createManyAndReturn: vi.fn(),
+      deleteMany: vi.fn(),
     },
   };
   const realtime = { toUser: vi.fn() };
@@ -114,7 +115,7 @@ describe('NotificationsService', () => {
     ]);
     prisma.notification.count.mockResolvedValue(2);
 
-    const page = await service.list('a', undefined, 2);
+    const page = await service.list('a', { limit: 2 });
 
     expect(prisma.notification.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'a' }, take: 3 }),
@@ -144,6 +145,66 @@ describe('NotificationsService', () => {
     prisma.notification.updateMany.mockResolvedValue({ count: 0 });
     await service.markRead('a', 'someone-elses');
     await service.markAllRead('a');
+    expect(realtime.toUser).not.toHaveBeenCalled();
+  });
+
+  it('lists the new and the history tabs separately', async () => {
+    prisma.notification.findMany.mockResolvedValue([]);
+    prisma.notification.count.mockResolvedValue(0);
+
+    await service.list('a', { status: 'unread' });
+    expect(prisma.notification.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { userId: 'a', readAt: null },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
+
+    await service.list('a', { status: 'read', cursor: 'n1' });
+    expect(prisma.notification.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { userId: 'a', readAt: { not: null } },
+        orderBy: [{ readAt: 'desc' }, { id: 'desc' }],
+        cursor: { id: 'n1' },
+        skip: 1,
+      }),
+    );
+  });
+
+  it('deletes only the caller’s read notification and syncs other tabs', async () => {
+    prisma.notification.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.remove('a', 'n1');
+
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'n1', userId: 'a', readAt: { not: null } },
+    });
+    expect(realtime.toUser).toHaveBeenCalledWith(
+      'a',
+      RealtimeEvent.NotificationDeleted,
+      { ids: ['n1'] },
+    );
+  });
+
+  it('clears the history but keeps unread notifications', async () => {
+    prisma.notification.deleteMany.mockResolvedValue({ count: 4 });
+
+    await expect(service.clearRead('a')).resolves.toEqual({ count: 4 });
+
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'a', readAt: { not: null } },
+    });
+    expect(realtime.toUser).toHaveBeenCalledWith(
+      'a',
+      RealtimeEvent.NotificationDeleted,
+      { read: true },
+    );
+  });
+
+  it('does not broadcast a delete that removed nothing', async () => {
+    prisma.notification.deleteMany.mockResolvedValue({ count: 0 });
+    await service.remove('a', 'unread-or-foreign');
+    await service.clearRead('a');
     expect(realtime.toUser).not.toHaveBeenCalled();
   });
 });
