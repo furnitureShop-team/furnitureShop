@@ -49,6 +49,29 @@ const managedUserSelect = {
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
+type StaffCreationAudit = {
+  actorId: string;
+  previousRole: Role | null;
+  newRole: Role;
+};
+
+function canRevokeStaffAccess(
+  actorId: string,
+  targetUserId: string,
+  creations: StaffCreationAudit[],
+): boolean {
+  const [creation] = creations;
+
+  return (
+    actorId !== targetUserId &&
+    creations.length === 1 &&
+    !!creation &&
+    creation.actorId === actorId &&
+    creation.previousRole === null &&
+    isManagedRoleUpdate(creation.newRole)
+  );
+}
+
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
@@ -80,32 +103,80 @@ export class UsersService {
   findAuthIdentity(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, role: true },
+      select: {
+        id: true,
+        role: true,
+        authVersion: true,
+      },
     });
   }
 
-  async findAllForRoleManagement({ search, page, limit }: FindManagedUsersDto) {
+  async findAllForRoleManagement(
+    actorId: string,
+    { search, page, limit }: FindManagedUsersDto,
+  ) {
     const normalizedSearch = search?.trim();
+
     const where: Prisma.UserWhereInput = {
       role: { in: [...managedStaffRoles] },
       ...(normalizedSearch && {
         OR: [
-          { email: { contains: normalizedSearch, mode: 'insensitive' } },
-          { username: { contains: normalizedSearch, mode: 'insensitive' } },
-          { displayName: { contains: normalizedSearch, mode: 'insensitive' } },
+          {
+            email: {
+              contains: normalizedSearch,
+              mode: 'insensitive',
+            },
+          },
+          {
+            username: {
+              contains: normalizedSearch,
+              mode: 'insensitive',
+            },
+          },
+          {
+            displayName: {
+              contains: normalizedSearch,
+              mode: 'insensitive',
+            },
+          },
         ],
       }),
     };
+
     const pagination = { page, limit };
-    const [data, total] = await Promise.all([
+
+    const [users, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        select: managedUserSelect,
+        select: {
+          ...managedUserSelect,
+          roleChangesReceived: {
+            where: {
+              action: RoleAssignmentAction.USER_CREATED,
+            },
+            select: {
+              actorId: true,
+              previousRole: true,
+              newRole: true,
+            },
+            take: 2,
+          },
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         ...getPaginationArgs(pagination),
       }),
+
       this.prisma.user.count({ where }),
     ]);
+
+    const data = users.map(({ roleChangesReceived, ...user }) => ({
+      ...user,
+      canRevokeStaffAccess: canRevokeStaffAccess(
+        actorId,
+        user.id,
+        roleChangesReceived,
+      ),
+    }));
 
     return createPaginatedResult(data, total, pagination);
   }
@@ -233,22 +304,20 @@ export class UsersService {
       }
 
       if (revokesStaffAccess) {
-        const [creation, duplicate] = await tx.roleAssignmentAudit.findMany({
+        const creations = await tx.roleAssignmentAudit.findMany({
           where: {
             targetUserId: id,
             action: RoleAssignmentAction.USER_CREATED,
           },
-          select: { actorId: true, previousRole: true, newRole: true },
+          select: {
+            actorId: true,
+            previousRole: true,
+            newRole: true,
+          },
           take: 2,
         });
 
-        if (
-          !creation ||
-          duplicate ||
-          creation.actorId !== actorId ||
-          creation.previousRole !== null ||
-          !isManagedRoleUpdate(creation.newRole)
-        ) {
+        if (!canRevokeStaffAccess(actorId, id, creations)) {
           throw new ForbiddenException(
             'Only the verified creator can revoke staff access',
           );

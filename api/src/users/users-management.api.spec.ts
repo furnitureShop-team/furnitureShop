@@ -29,6 +29,7 @@ const makeUser = (id: string, role: Role) => ({
   displayName: id === 'warehouse-user' ? 'Warehouse User' : null,
   password: 'must-not-be-returned',
   role,
+  authVersion: 0,
   userType: 'INDIVIDUAL',
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
 });
@@ -157,6 +158,18 @@ describe('Users management HTTP API', () => {
               role,
               userType,
               createdAt,
+              roleChangesReceived: auditEntries
+                .filter(
+                  (entry) =>
+                    entry.targetUserId === id &&
+                    entry.action === 'USER_CREATED',
+                )
+                .slice(0, 2)
+                .map(({ actorId, previousRole, newRole }) => ({
+                  actorId,
+                  previousRole,
+                  newRole,
+                })),
             }),
           ),
     );

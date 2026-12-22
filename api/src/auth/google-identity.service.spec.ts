@@ -83,4 +83,15 @@ describe('GoogleIdentityService', () => {
 
     expect(verifyIdToken).not.toHaveBeenCalled();
   });
+
+  it('disables Google sign-in in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'test-client-id');
+
+    await expect(service.verifyIdToken('some-id-token')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+
+    expect(verifyIdToken).not.toHaveBeenCalled();
+  });
 });
