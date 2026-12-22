@@ -109,15 +109,27 @@ export const ProductDetails = ({ product }: ProductDetailsProps) => {
       Math.max(0, product.stock - currentQuantity),
     );
 
-    if (amount === 0) return;
+    if (amount === 0) {
+      setMessage('');
+      setErrorMsg(t('addToCartError'));
+      return;
+    }
 
     setIsAdding(true);
     setMessage('');
     setErrorMsg('');
 
     try {
-      await addToCart(product, amount);
-      setMessage(t('addedToCart', { count: amount }));
+      const result = await addToCart(product, amount);
+      if (result.status === 'added') {
+        setMessage(t('addedToCart', { count: result.quantity }));
+      } else {
+        setErrorMsg(
+          result.status === 'not-ready'
+            ? tp('cartNotReady')
+            : t('addToCartError'),
+        );
+      }
     } catch (err) {
       console.error('Failed to add to cart:', err);
       setErrorMsg(t('addToCartError'));
