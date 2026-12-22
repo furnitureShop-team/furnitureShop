@@ -1,5 +1,10 @@
 import type { CreateOrderDto } from '@/services/orders.service';
-import type { DeliveryMethod, PaymentMethod } from '@/types/order';
+import type {
+  CustomerOrder,
+  DeliveryFeeStatus,
+  DeliveryMethod,
+  PaymentMethod,
+} from '@/types/order';
 
 export interface CheckoutOrderInput {
   customerName: string;
@@ -48,6 +53,37 @@ export function getOrderLineTotal(item: {
     return null;
   }
   return unitPrice * item.quantity;
+}
+
+export interface OrderPriceSummaryValues {
+  subtotal: number | null;
+  deliveryFee: number | null;
+  deliveryFeeStatus: DeliveryFeeStatus | null;
+  totalAmount: number | null;
+  currency?: string;
+}
+
+export function getOrderPriceSummary(
+  order: Pick<
+    CustomerOrder,
+    'totalAmount' | 'deliveryFee' | 'deliveryFeeStatus' | 'currency'
+  >,
+): OrderPriceSummaryValues {
+  const totalAmount = getFiniteOrderAmount(order.totalAmount);
+  const deliveryFee = getFiniteOrderAmount(order.deliveryFee);
+
+  const subtotal =
+    totalAmount !== null && deliveryFee !== null
+      ? (Math.round(totalAmount * 100) - Math.round(deliveryFee * 100)) / 100
+      : null;
+
+  return {
+    subtotal,
+    deliveryFee,
+    deliveryFeeStatus: order.deliveryFeeStatus,
+    totalAmount,
+    currency: order.currency,
+  };
 }
 
 export function getOrderApiErrorMessage(

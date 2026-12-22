@@ -42,6 +42,7 @@ export default defineConfig({
       'test/google-sign-in.test.tsx',
       'test/favorites-clean.test.tsx',
       'test/pr211-regressions.test.tsx',
+      'test/order-price-summary.test.tsx',
     ],
   },
 });
