@@ -1236,5 +1236,21 @@
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
     }
+  },
+  "AdminNotifications": {
+    "title": "Уведомления",
+    "open": "Уведомления",
+    "openWithUnread": "Уведомления, непрочитанных: {count}",
+    "markAllRead": "Прочитать все",
+    "empty": "Уведомлений пока нет.",
+    "loadError": "Не удалось загрузить уведомления.",
+    "retry": "Повторить",
+    "loadMore": "Показать ещё",
+    "loading": "Загрузка…",
+    "unread": "не прочитано",
+    "orderCreated": "Новый заказ",
+    "orderDetails": "{customer} · {total}",
+    "supportConversation": "Новый чат: {name}",
+    "supportMessage": "Сообщение от {name}"
   }
 }

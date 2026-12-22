@@ -5,6 +5,7 @@ import { usePathname, useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { hasLocale, useLocale, useTranslations } from 'next-intl';
 import { CustomSelect } from '@/components/CustomSelect';
+import NotificationBell from '@/widgets/AdminNotifications/NotificationBell';
 
 interface AdminHeaderProps {
   onMenuClick: () => void;
@@ -48,6 +49,8 @@ export default function AdminHeader({ onMenuClick }: AdminHeaderProps) {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
+        <NotificationBell />
+
         <label className="sr-only" htmlFor="admin-language">
           {t('language')}
         </label>

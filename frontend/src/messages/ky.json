@@ -1236,5 +1236,21 @@
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
     }
+  },
+  "AdminNotifications": {
+    "title": "Билдирмелер",
+    "open": "Билдирмелер",
+    "openWithUnread": "Билдирмелер, окулбагандары: {count}",
+    "markAllRead": "Баарын окулду деп белгилөө",
+    "empty": "Азырынча билдирмелер жок.",
+    "loadError": "Билдирмелер жүктөлгөн жок.",
+    "retry": "Кайталоо",
+    "loadMore": "Дагы көрсөтүү",
+    "loading": "Жүктөлүүдө…",
+    "unread": "окулган жок",
+    "orderCreated": "Жаңы буйрутма",
+    "orderDetails": "{customer} · {total}",
+    "supportConversation": "Жаңы чат: {name}",
+    "supportMessage": "{name} жазды"
   }
 }

@@ -1236,5 +1236,21 @@
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
     }
+  },
+  "AdminNotifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "openWithUnread": "Notifications, {count} unread",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet.",
+    "loadError": "Could not load notifications.",
+    "retry": "Retry",
+    "loadMore": "Show more",
+    "loading": "Loading…",
+    "unread": "unread",
+    "orderCreated": "New order",
+    "orderDetails": "{customer} · {total}",
+    "supportConversation": "New chat: {name}",
+    "supportMessage": "Message from {name}"
   }
 }

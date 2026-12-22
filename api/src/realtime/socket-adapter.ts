@@ -18,6 +18,9 @@ export const SOCKET_PATH = '/socket.io';
  */
 export const realtimeServerOptions: Partial<ServerOptions> = {
   path: SOCKET_PATH,
+  // Next.js redirects "/api/socket.io/" (trailing slash) and proxies
+  // "/api/socket.io?EIO=4…" as "/socket.io?EIO=4…".
+  addTrailingSlash: false,
   serveClient: false,
   transports: ['websocket'],
   allowUpgrades: false,

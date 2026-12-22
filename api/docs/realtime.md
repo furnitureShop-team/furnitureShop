@@ -10,7 +10,7 @@ reloads its state over REST, so no event is lost for good.
 
 | | |
 | --- | --- |
-| URL (browser) | storefront origin, path `/api/socket.io` (proxied by Next.js like the REST API) |
+| URL (browser) | storefront origin, path `/api/socket.io` without a trailing slash (`addTrailingSlash: false`), proxied by Next.js like the REST API; in production the request also passes the same ingress check as REST |
 | URL (API) | `/socket.io` |
 | Transport | WebSocket only (no long-polling) |
 | Heartbeat | ping every 25 s, timeout 20 s |
