@@ -64,6 +64,11 @@ jobs:
       - name: Install Chromium for browser regression tests
         run: npx playwright install --with-deps chromium
 
+      - name: Verify runtime SSR catalog routing and visitor isolation
+        run: node --test test/ssr-catalog.integration.test.mjs
+        env:
+          TASK_240_SSR_TEST: "1"
+
       - name: Test authentication recovery in the production build
         run: npm run test:e2e
 

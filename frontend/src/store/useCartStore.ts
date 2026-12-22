@@ -30,7 +30,7 @@ interface CartStore {
   updateQuantity: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
   clearCart: () => Promise<void>;
-  refreshCart: () => Promise<void>;
+  refreshCart: (locale?: string) => Promise<void>;
 
   getTotalCount: () => number;
   getTotalPrice: () => number;
@@ -89,6 +89,7 @@ function applyServerCart(
   set({ ...parseServerCart(items), status: 'ready' });
 }
 let cartModeRevision = 0;
+let cartRefreshRevision = 0;
 
 export const useCartStore = create<CartStore>()(
   persist(
@@ -365,15 +366,15 @@ export const useCartStore = create<CartStore>()(
         }
       },
 
-      refreshCart: async () => {
+      refreshCart: async (locale = 'ru') => {
         const currentState = get();
-        if (currentState.status === 'loading') return;
 
         if (currentState.mode === 'authed' && !currentState.isMergeCompleted) {
           return;
         }
 
         const revision = cartModeRevision;
+        const refreshRevision = ++cartRefreshRevision;
 
         if (currentState.mode === 'authed') {
           set({ status: 'loading' });
@@ -381,6 +382,7 @@ export const useCartStore = create<CartStore>()(
             const data = await cartApi.get();
             if (
               revision !== cartModeRevision ||
+              refreshRevision !== cartRefreshRevision ||
               get().mode !== 'authed' ||
               !get().isMergeCompleted
             ) {
@@ -388,7 +390,11 @@ export const useCartStore = create<CartStore>()(
             }
             applyServerCart(data.items, set);
           } catch {
-            if (revision === cartModeRevision && get().mode === 'authed') {
+            if (
+              revision === cartModeRevision &&
+              refreshRevision === cartRefreshRevision &&
+              get().mode === 'authed'
+            ) {
               set({ status: 'error' });
             }
           }
@@ -400,12 +406,17 @@ export const useCartStore = create<CartStore>()(
         try {
           const results = await Promise.all(
             productIds.map(async (productId) => {
-              const product = await cartApi.getProduct(productId);
+              const product = await cartApi.getProduct(productId, locale);
               return [productId, product] as const;
             }),
           );
 
-          if (revision !== cartModeRevision || get().mode !== 'guest') return;
+          if (
+            revision !== cartModeRevision ||
+            refreshRevision !== cartRefreshRevision ||
+            get().mode !== 'guest'
+          )
+            return;
 
           set((state) => {
             const products = { ...state.products };
@@ -422,7 +433,11 @@ export const useCartStore = create<CartStore>()(
             return { products, items, status: 'ready' };
           });
         } catch {
-          if (revision === cartModeRevision && get().mode === 'guest') {
+          if (
+            revision === cartModeRevision &&
+            refreshRevision === cartRefreshRevision &&
+            get().mode === 'guest'
+          ) {
             set({ status: 'error' });
           }
         }

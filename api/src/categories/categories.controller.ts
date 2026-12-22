@@ -1,4 +1,5 @@
 import { CategoriesService } from './categories.service.js';
+import { SsrCatalog } from '../common/decorators/ssr-catalog.decorator.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 import {
@@ -25,6 +26,7 @@ export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
+  @SsrCatalog()
   findAll(@Query() query: LocaleQueryDto) {
     return this.categoriesService.findAll(query.locale);
   }

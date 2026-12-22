@@ -241,17 +241,17 @@ describe('AuthService', () => {
       const result = await service.refresh(rawToken);
 
       expect(result.accessToken).toBe('new-access-token');
-
+      expect(jwtService.sign).toHaveBeenCalledWith({
+        sub: 'user-1',
+        userId: 'user-1',
+        role: Role.USER,
+        tokenUse: 'access',
+        authVersion: 0,
+      });
       expect(prismaService.refreshToken.update).toHaveBeenCalledWith({
         where: { id: 'old-token-id' },
         data: { replacedBy: 'new-token-id' },
       });
-
-      expect(jwtService.sign).toHaveBeenCalledWith(
-        expect.objectContaining({
-          authVersion: 0,
-        }),
-      );
     });
   });
 });
