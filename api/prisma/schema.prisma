@@ -44,6 +44,10 @@ model User {
   roleChangesMade     RoleAssignmentAudit[] @relation("RoleAssignmentActor")
   roleChangesReceived RoleAssignmentAudit[] @relation("RoleAssignmentTarget")
   notifications       Notification[]
+
+  supportConversations         SupportConversation[] @relation("SupportCustomer")
+  assignedSupportConversations SupportConversation[] @relation("SupportAssignee")
+  supportMessages              SupportMessage[]      @relation("SupportAuthor")
 }
 
 model Category {
@@ -518,4 +522,54 @@ enum NotificationType {
   ORDER_CREATED
   SUPPORT_CONVERSATION_CREATED
   SUPPORT_MESSAGE
+}
+
+// Support chat between storefront visitors and managers (Task-223).
+// A guest is identified by an httpOnly cookie; only its SHA-256 is stored.
+model SupportConversation {
+  id                 String                    @id @default(uuid())
+  sessionTokenHash   String                    @unique
+  // Set when the visitor was signed in while starting the conversation.
+  userId             String?
+  visitorName        String
+  status             SupportConversationStatus @default(OPEN)
+  // Manager responsible for the conversation: set by the first reply.
+  assignedManagerId  String?
+  lastMessageAt      DateTime                  @default(now()) @db.Timestamptz(3)
+  customerLastReadAt DateTime?                 @db.Timestamptz(3)
+  managerLastReadAt  DateTime?                 @db.Timestamptz(3)
+  createdAt          DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                  @updatedAt @db.Timestamptz(3)
+
+  user            User?            @relation("SupportCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  assignedManager User?            @relation("SupportAssignee", fields: [assignedManagerId], references: [id], onDelete: SetNull)
+  messages        SupportMessage[]
+
+  @@index([status, lastMessageAt])
+  @@index([assignedManagerId])
+}
+
+model SupportMessage {
+  id             String               @id @default(uuid())
+  conversationId String
+  sender         SupportMessageSender
+  // Manager who wrote the message (null for customer messages).
+  authorId       String?
+  body           String
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User?               @relation("SupportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+enum SupportConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum SupportMessageSender {
+  CUSTOMER
+  MANAGER
 }
