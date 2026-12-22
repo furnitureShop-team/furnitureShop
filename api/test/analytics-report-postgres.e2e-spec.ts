@@ -222,6 +222,10 @@ describe('Analytics report in PostgreSQL', () => {
       otherIncome: '0.00',
       expenses: '0.00',
       netProfit: '5400.00',
+      // No support chats in this isolated period.
+      supportConversations: 0,
+      supportUnanswered: 0,
+      supportAverageResponseSeconds: null,
     });
     expect(response.body.totals.previous).toMatchObject({
       revenue: '1500.00',

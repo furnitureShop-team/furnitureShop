@@ -20,6 +20,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Internal server error';
+    // A machine-readable reason, when an exception carries one.
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -37,6 +39,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
           typeof responseMessage === 'string' || Array.isArray(responseMessage)
             ? responseMessage
             : 'Internal server error';
+        const responseCode = (exceptionResponse as { code?: unknown }).code;
+        if (typeof responseCode === 'string') code = responseCode;
       }
     } else if (exception instanceof Prisma.PrismaClientValidationError) {
       status = HttpStatus.BAD_REQUEST;
@@ -72,6 +76,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
+      ...(code ? { code } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
     });

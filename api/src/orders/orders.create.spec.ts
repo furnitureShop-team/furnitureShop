@@ -6,6 +6,7 @@ import { InventoryService } from '../inventory/inventory.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateOrderDto } from './dto/create-order.dto.js';
 import { OrdersService } from './orders.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 function createDependencies() {
   const products = [
@@ -299,5 +300,48 @@ describe('OrdersService.create business rules', () => {
 
     expect(tx.order.create).not.toHaveBeenCalled();
     expect(tx.product.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('notifies staff about the order after it is committed', async () => {
+    const { prisma, inventory, tx } = dependencies;
+    tx.order.create.mockResolvedValue({
+      id: 'order-1',
+      customerName: 'Test customer',
+      totalAmount: new Prisma.Decimal('0.30'),
+      currency: 'KGS',
+    } as never);
+    const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
+    const service = new OrdersService(
+      prisma as unknown as PrismaService,
+      inventory as unknown as InventoryService,
+      notifications as unknown as NotificationsService,
+    );
+
+    await service.create(createOrderDto());
+
+    expect(notifications.notify).toHaveBeenCalledWith(
+      'ORDER_CREATED',
+      'order-1',
+      {
+        customerName: 'Test customer',
+        totalAmount: '0.3',
+        currency: 'KGS',
+        itemsCount: 2,
+      },
+    );
+  });
+
+  it('does not notify when the order transaction fails', async () => {
+    const { prisma, inventory, tx } = dependencies;
+    tx.order.create.mockRejectedValue(new Error('db'));
+    const notifications = { notify: vi.fn() };
+    const service = new OrdersService(
+      prisma as unknown as PrismaService,
+      inventory as unknown as InventoryService,
+      notifications as unknown as NotificationsService,
+    );
+
+    await expect(service.create(createOrderDto())).rejects.toThrow('db');
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 });

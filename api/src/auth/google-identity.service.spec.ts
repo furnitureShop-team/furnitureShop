@@ -84,14 +84,32 @@ describe('GoogleIdentityService', () => {
     expect(verifyIdToken).not.toHaveBeenCalled();
   });
 
-  it('disables Google sign-in in production', async () => {
+  it('works in production when the client id is set', async () => {
     vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('GOOGLE_CLIENT_ID', 'test-client-id');
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'prod-client-id');
+    verifyIdToken.mockResolvedValue({
+      getPayload: () => ({
+        sub: 'google-sub-1',
+        email: 'person@gmail.com',
+        email_verified: true,
+        iss: 'accounts.google.com',
+      }),
+    });
 
-    await expect(service.verifyIdToken('some-id-token')).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
+    await expect(service.verifyIdToken('some-id-token')).resolves.toMatchObject(
+      { googleId: 'google-sub-1', email: 'person@gmail.com' },
     );
+    expect(verifyIdToken).toHaveBeenCalledWith({
+      idToken: 'some-id-token',
+      audience: 'prod-client-id',
+    });
+  });
 
-    expect(verifyIdToken).not.toHaveBeenCalled();
+  it('exposes the client id only when it is set', () => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', '  client-id  ');
+    expect(service.getClientId()).toBe('client-id');
+
+    vi.stubEnv('GOOGLE_CLIENT_ID', ' ');
+    expect(service.getClientId()).toBeNull();
   });
 });

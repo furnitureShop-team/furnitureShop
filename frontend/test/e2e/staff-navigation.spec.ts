@@ -110,6 +110,13 @@ for (const locale of ['ru', 'ky', 'en'] as const) {
             path === '/api/inventory/products'
           ) {
             await route.fulfill({ json: [] });
+          } else if (path === '/api/notifications') {
+            // The admin header loads the staff notifications.
+            await route.fulfill({
+              json: { items: [], nextCursor: null, unreadCount: 0 },
+            });
+          } else if (path === '/api/notifications/unread-count') {
+            await route.fulfill({ json: { count: 0 } });
           } else {
             unexpectedRequests.push(`${request.method()} ${path}`);
             await route.fulfill({

@@ -7,7 +7,8 @@ import type { AnalyticsKpiId } from './dashboardCatalog';
 
 export interface KpiDefinition {
   id: AnalyticsKpiId;
-  kind: 'money' | 'number' | 'percent';
+  /** duration: seconds; 0 means "no data" and is shown as a dash. */
+  kind: 'money' | 'number' | 'percent' | 'duration';
   color: string;
   /** false: growth is bad (expenses, cancellations), shown in red. */
   goodWhenUp: boolean;
@@ -119,5 +120,26 @@ export const KPI_DEFINITIONS: Record<AnalyticsKpiId, KpiDefinition> = {
     goodWhenUp: true,
     value: (t) => money(t.revenue) + money(t.otherIncome),
     spark: (p) => money(p.revenue) + money(p.otherIncome),
+  },
+  supportConversations: {
+    id: 'supportConversations',
+    kind: 'number',
+    color: chartTheme.customers,
+    goodWhenUp: true,
+    value: (t) => t.supportConversations ?? 0,
+  },
+  supportResponseTime: {
+    id: 'supportResponseTime',
+    kind: 'duration',
+    color: chartTheme.orders,
+    goodWhenUp: false,
+    value: (t) => t.supportAverageResponseSeconds ?? 0,
+  },
+  supportUnanswered: {
+    id: 'supportUnanswered',
+    kind: 'number',
+    color: chartTheme.expenses,
+    goodWhenUp: false,
+    value: (t) => t.supportUnanswered ?? 0,
   },
 };

@@ -113,6 +113,17 @@ IPv6. Недоверенные запросы используют обычну�
 Проверка runtime-маршрута: после `npm run build` в `frontend` запустите
 `TASK_240_SSR_TEST=1 node --test test/ssr-catalog.integration.test.mjs`.
 
+### Вход через Google
+
+Включается одной строкой в серверном `.env`:
+`GOOGLE_CLIENT_ID=<id>.apps.googleusercontent.com`, затем
+`./dc up -d api` (или следующий деплой). Фронтенд берёт ID у API во время
+работы (`GET /api/auth/google/config`), поэтому пересборка и переменные GitHub
+не нужны. Пустое значение выключает вход, и кнопка Google не показывается;
+`deploy.sh` пишет об этом предупреждение. В Google Cloud Console домен витрины
+`https://<SITE_DOMAIN>` должен быть в **Authorized JavaScript origins**, а
+экран согласия — в статусе **In production**.
+
 ### Production ingress
 
 Job `Ingress rate limits (nginx)` в `docker-ci.yml` запускает

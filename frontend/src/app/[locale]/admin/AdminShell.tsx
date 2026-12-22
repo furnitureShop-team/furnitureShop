@@ -7,6 +7,7 @@ import { useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import AdminSidebar from '@/widgets/AdminSidebar/AdminSidebar';
 import AdminHeader from '@/widgets/AdminHeader/AdminHeader';
+import { StaffRealtimeProvider } from '@/providers/StaffRealtimeProvider';
 
 interface AdminShellProps {
   children: ReactNode;
@@ -108,18 +109,22 @@ export default function AdminShell({ children }: AdminShellProps) {
   }
 
   return (
-    <div className="admin-dark flex min-h-screen">
-      <AdminSidebar
-        role={user.role}
-        isOpen={isMenuOpen}
-        onClose={() => setIsMenuOpen(false)}
-      />
+    <StaffRealtimeProvider>
+      <div className="admin-dark flex min-h-screen">
+        <AdminSidebar
+          role={user.role}
+          isOpen={isMenuOpen}
+          onClose={() => setIsMenuOpen(false)}
+        />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AdminHeader onMenuClick={() => setIsMenuOpen((current) => !current)} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AdminHeader
+            onMenuClick={() => setIsMenuOpen((current) => !current)}
+          />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+          <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        </div>
       </div>
-    </div>
+    </StaffRealtimeProvider>
   );
 }
