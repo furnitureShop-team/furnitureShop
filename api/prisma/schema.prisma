@@ -43,6 +43,7 @@ model User {
   stockMovements      StockMovement[]
   roleChangesMade     RoleAssignmentAudit[] @relation("RoleAssignmentActor")
   roleChangesReceived RoleAssignmentAudit[] @relation("RoleAssignmentTarget")
+  notifications       Notification[]
 }
 
 model Category {
@@ -489,4 +490,32 @@ model FinanceEntry {
 
   @@index([occurredOn])
   @@index([type, occurredOn])
+}
+
+// Staff notifications (one row per recipient, so read state is per user).
+// Delivered live over the /staff WebSocket namespace; REST is the source of
+// truth for the list and the unread counter.
+model Notification {
+  id       String           @id @default(uuid())
+  userId   String
+  type     NotificationType
+  // Order id or support conversation id the notification points to.
+  entityId String?
+  // Small display payload (customer name, order total, message preview).
+  data     Json
+  readAt   DateTime?        @db.Timestamptz(3)
+  // Bumped when an unread notification is refreshed (new chat message).
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([type, entityId])
+}
+
+enum NotificationType {
+  ORDER_CREATED
+  SUPPORT_CONVERSATION_CREATED
+  SUPPORT_MESSAGE
 }
