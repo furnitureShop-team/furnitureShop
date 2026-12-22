@@ -21,13 +21,16 @@ import { groupMessagesByDay } from '@/lib/chatDays';
 function StartForm({
   onStart,
 }: {
-  onStart: (name: string, message: string) => Promise<void>;
+  onStart: (name: string | undefined, message: string) => Promise<void>;
 }) {
   const t = useTranslations('SupportChat');
-  const signedInName = useAuthStore(
-    (state) => state.user?.displayName || state.user?.username || '',
+  // Signed in: the chat belongs to the account and uses its name.
+  const signedInName = useAuthStore((state) =>
+    state.user
+      ? state.user.displayName?.trim() || state.user.username || ''
+      : null,
   );
-  const [name, setName] = useState(signedInName);
+  const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,7 +38,7 @@ function StartForm({
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedName = name.trim();
-    if (trimmedName.length < SUPPORT_NAME_LIMITS.min) {
+    if (signedInName === null && trimmedName.length < SUPPORT_NAME_LIMITS.min) {
       setError(t('nameRequired'));
       return;
     }
@@ -46,7 +49,10 @@ function StartForm({
     setError(null);
     setIsSubmitting(true);
     try {
-      await onStart(trimmedName, message.trim());
+      await onStart(
+        signedInName === null ? trimmedName : undefined,
+        message.trim(),
+      );
     } catch (requestError) {
       const status = axios.isAxiosError(requestError)
         ? requestError.response?.status
@@ -62,23 +68,34 @@ function StartForm({
       <div className="chat-glass-card rounded-2xl p-4">
         <p className="text-sm leading-relaxed text-gray-600">{t('intro')}</p>
       </div>
-      <div>
-        <label
-          htmlFor="support-name"
-          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-600"
-        >
-          {t('nameLabel')}
-        </label>
-        <input
-          id="support-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={SUPPORT_NAME_LIMITS.max}
-          autoComplete="name"
-          aria-required="true"
-          className="chat-glass-input w-full rounded-2xl px-4 py-3 text-sm"
-        />
-      </div>
+      {signedInName === null ? (
+        <div>
+          <label
+            htmlFor="support-name"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-600"
+          >
+            {t('nameLabel')}
+          </label>
+          <input
+            id="support-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={SUPPORT_NAME_LIMITS.max}
+            autoComplete="name"
+            aria-required="true"
+            className="chat-glass-input w-full rounded-2xl px-4 py-3 text-sm"
+          />
+        </div>
+      ) : (
+        <p className="text-sm text-gray-600">
+          {t.rich('writingAs', {
+            name: signedInName,
+            strong: (chunks) => (
+              <strong className="font-semibold text-gray-900">{chunks}</strong>
+            ),
+          })}
+        </p>
+      )}
       <div>
         <label
           htmlFor="support-first-message"
@@ -112,13 +129,37 @@ function StartForm({
   );
 }
 
+/**
+ * Signed in, the chat is the account's (on any device, under its name);
+ * signed out, it is this browser's guest chat. A new identity remounts the
+ * chat, so nothing of one leaks into the other.
+ */
 export default function SupportChat() {
+  const isInitialized = useAuthStore((state) => state.isInitialized);
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const identity = userId ?? 'guest';
+  return (
+    <SupportChatPanel
+      key={identity}
+      identity={identity}
+      enabled={isInitialized}
+    />
+  );
+}
+
+function SupportChatPanel({
+  identity,
+  enabled,
+}: {
+  identity: string;
+  enabled: boolean;
+}) {
   const t = useTranslations('SupportChat');
   const format = useFormatter();
   const panelId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const chat = useSupportChat(isOpen);
+  const chat = useSupportChat(isOpen, { identity, enabled });
   const endRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
 

@@ -4,6 +4,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axiosApi from '@/axios';
 import SupportChat from '@/widgets/SupportChat/SupportChat';
+import { useAuthStore } from '@/store/useAuthStore';
+import type { AuthUser } from '@/types/auth';
 import enMessages from '../src/messages/en.json';
 
 vi.mock('@/axios', () => ({
@@ -16,10 +18,12 @@ const sockets: {
   connect: ReturnType<typeof vi.fn>;
   disconnect: ReturnType<typeof vi.fn>;
 }[] = [];
+const socketTokens: (string | null)[] = [];
 
 vi.mock('@/lib/realtime/socket', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/realtime/socket')>()),
-  createSupportSocket: () => {
+  createSupportSocket: (getToken?: () => string | null) => {
+    socketTokens.push(getToken?.() ?? null);
     const handlers = new Map<string, Handler>();
     const socket = {
       handlers,
@@ -60,11 +64,30 @@ function renderChat() {
   );
 }
 
+const customer = {
+  id: 'user-1',
+  username: 'ruslan',
+  displayName: 'Ruslan',
+  role: 'USER',
+} as unknown as AuthUser;
+
+function signIn() {
+  act(() => {
+    useAuthStore.setState({ user: customer, accessToken: 'access-token' });
+  });
+}
+
 describe('storefront support chat', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     sockets.length = 0;
+    socketTokens.length = 0;
     window.localStorage.clear();
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      isInitialized: true,
+    });
   });
 
   afterEach(cleanup);
@@ -159,5 +182,65 @@ describe('storefront support chat', () => {
       }),
     ).toBeTruthy();
     expect(sockets).toHaveLength(0);
+  });
+
+  it('waits for the session to be restored before asking anything', async () => {
+    window.localStorage.setItem('support-chat:active', '1');
+    useAuthStore.setState({ isInitialized: false });
+    renderChat();
+    await act(async () => {});
+    expect(axiosApi.get).not.toHaveBeenCalled();
+  });
+
+  it('writes under the account name when signed in, without a name field', async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({ user: customer, accessToken: 'access-token' });
+    vi.mocked(axiosApi.get).mockResolvedValue({ data: { conversation: null } });
+    vi.mocked(axiosApi.post).mockResolvedValue({
+      data: { conversation: { ...conversation, visitorName: 'Ruslan' } },
+    });
+    renderChat();
+
+    await user.click(screen.getByRole('button', { name: 'Open support chat' }));
+    expect(
+      (await screen.findByText(/You are writing as/)).textContent,
+    ).toContain('Ruslan');
+    expect(screen.queryByLabelText('Your name')).toBeNull();
+
+    await user.type(screen.getByLabelText('Message'), 'Do you deliver?');
+    await user.click(screen.getByRole('button', { name: 'Start chat' }));
+
+    expect(axiosApi.post).toHaveBeenCalledWith('/support/conversation', {
+      message: 'Do you deliver?',
+    });
+    await screen.findByText('Do you deliver?');
+    // The account's chat has its own hint and a token-authenticated socket.
+    expect(window.localStorage.getItem('support-chat:active:user-1')).toBe('1');
+    expect(window.localStorage.getItem('support-chat:active')).toBeNull();
+    expect(socketTokens).toEqual(['access-token']);
+  });
+
+  it('switches between the guest chat and the account chat on sign-in and sign-out', async () => {
+    const user = userEvent.setup();
+    vi.mocked(axiosApi.get).mockResolvedValue({ data: { conversation } });
+    renderChat();
+
+    await user.click(screen.getByRole('button', { name: 'Open support chat' }));
+    expect(await screen.findByText('Do you deliver?')).toBeTruthy();
+
+    // Signed in: a fresh chat for the account, nothing of the guest chat.
+    vi.mocked(axiosApi.get).mockResolvedValue({ data: { conversation: null } });
+    signIn();
+    expect(screen.queryByText('Do you deliver?')).toBeNull();
+    // The old guest socket is closed.
+    expect(sockets[0].disconnect).toHaveBeenCalled();
+
+    // Signed out again: the guest chat of this browser is back.
+    vi.mocked(axiosApi.get).mockResolvedValue({ data: { conversation } });
+    act(() => {
+      useAuthStore.setState({ user: null, accessToken: null });
+    });
+    await user.click(screen.getByRole('button', { name: 'Open support chat' }));
+    expect(await screen.findByText('Do you deliver?')).toBeTruthy();
   });
 });

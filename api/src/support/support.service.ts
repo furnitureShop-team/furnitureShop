@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -110,6 +111,12 @@ export type SupportConversationSummary = ReturnType<
   typeof toConversationSummary
 >;
 
+/** Who is asking: the guest session cookie and, when signed in, the user. */
+export interface SupportVisitor {
+  token: string | null;
+  userId?: string | null;
+}
+
 @Injectable()
 export class SupportService {
   constructor(
@@ -120,24 +127,37 @@ export class SupportService {
 
   // ---------- visitor side (identified by the session cookie) ----------
 
-  /** The conversation of a session token, or null. */
-  findBySession(token: string | null) {
+  /**
+   * The visitor's own conversation. Signed in: the account's latest one,
+   * on any device. A guest: the one of the browser's session cookie, never
+   * one that belongs to an account (that stays private after sign-out).
+   */
+  findForVisitor({ token, userId }: SupportVisitor) {
+    const select = {
+      id: true,
+      status: true,
+      visitorName: true,
+      assignedManagerId: true,
+      customerLastReadAt: true,
+      managerLastReadAt: true,
+    } as const;
+
+    if (userId) {
+      return this.prisma.supportConversation.findFirst({
+        where: { userId },
+        orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+        select,
+      });
+    }
     if (!token) return Promise.resolve(null);
-    return this.prisma.supportConversation.findUnique({
-      where: { sessionTokenHash: hashSupportSessionToken(token) },
-      select: {
-        id: true,
-        status: true,
-        visitorName: true,
-        assignedManagerId: true,
-        customerLastReadAt: true,
-        managerLastReadAt: true,
-      },
+    return this.prisma.supportConversation.findFirst({
+      where: { sessionTokenHash: hashSupportSessionToken(token), userId: null },
+      select,
     });
   }
 
-  async getVisitorConversation(token: string | null) {
-    const conversation = await this.findBySession(token);
+  async getVisitorConversation(visitor: SupportVisitor) {
+    const conversation = await this.findForVisitor(visitor);
     if (!conversation) return { conversation: null };
 
     const [messages, unreadCount] = await Promise.all([
@@ -165,24 +185,34 @@ export class SupportService {
     };
   }
 
-  /** Starts a conversation; returns the new session token for the cookie. */
-  async start(
-    existingToken: string | null,
-    name: string,
-    body: string,
-    userId?: string,
-  ) {
-    if (await this.findBySession(existingToken)) {
+  /**
+   * Starts a conversation. A guest gets a new session token for the cookie;
+   * a signed-in customer writes under the account's name and needs none.
+   */
+  async start(visitor: SupportVisitor, name: string | undefined, body: string) {
+    if (await this.findForVisitor(visitor)) {
       throw new ConflictException('A support conversation already exists');
     }
 
+    let visitorName = name;
+    if (visitor.userId) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: visitor.userId },
+        select: { displayName: true, username: true },
+      });
+      visitorName = user?.displayName?.trim() || user?.username || name;
+    }
+    if (!visitorName) throw new BadRequestException('name is required');
+
+    // Account conversations get a token too (the column is unique and
+    // required), but it is never handed out.
     const token = createSupportSessionToken();
     const now = new Date();
     const conversation = await this.prisma.supportConversation.create({
       data: {
         sessionTokenHash: hashSupportSessionToken(token),
-        visitorName: name,
-        userId,
+        visitorName,
+        userId: visitor.userId ?? null,
         lastMessageAt: now,
         customerLastReadAt: now,
         messages: {
@@ -205,14 +235,19 @@ export class SupportService {
     void this.notifications.notify(
       NotificationType.SUPPORT_CONVERSATION_CREATED,
       conversation.id,
-      { visitorName: name, preview: preview(body) },
+      { visitorName, preview: preview(body) },
     );
 
-    return { token, ...(await this.getVisitorConversation(token)) };
+    return {
+      token: visitor.userId ? null : token,
+      ...(await this.getVisitorConversation(
+        visitor.userId ? visitor : { token },
+      )),
+    };
   }
 
-  async sendCustomerMessage(token: string | null, body: string) {
-    const conversation = await this.findBySession(token);
+  async sendCustomerMessage(visitor: SupportVisitor, body: string) {
+    const conversation = await this.findForVisitor(visitor);
     if (!conversation) throw new NotFoundException('Conversation not found');
 
     const recent = await this.prisma.supportMessage.count({
@@ -262,14 +297,14 @@ export class SupportService {
     return message;
   }
 
-  async visitorMessages(token: string | null, before?: string) {
-    const conversation = await this.findBySession(token);
+  async visitorMessages(visitor: SupportVisitor, before?: string) {
+    const conversation = await this.findForVisitor(visitor);
     if (!conversation) throw new NotFoundException('Conversation not found');
     return this.messages(conversation.id, before);
   }
 
-  async markReadByCustomer(token: string | null) {
-    const conversation = await this.findBySession(token);
+  async markReadByCustomer(visitor: SupportVisitor) {
+    const conversation = await this.findForVisitor(visitor);
     if (!conversation) throw new NotFoundException('Conversation not found');
     await this.prisma.supportConversation.update({
       where: { id: conversation.id },

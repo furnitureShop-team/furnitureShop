@@ -531,7 +531,8 @@ enum NotificationType {
 model SupportConversation {
   id                 String                    @id @default(uuid())
   sessionTokenHash   String                    @unique
-  // Set when the visitor was signed in while starting the conversation.
+  // Set when the customer was signed in: the conversation then belongs to
+  // the account (any device) and is never shown to the guest cookie.
   userId             String?
   visitorName        String
   status             SupportConversationStatus @default(OPEN)
@@ -549,6 +550,7 @@ model SupportConversation {
 
   @@index([status, lastMessageAt])
   @@index([assignedManagerId])
+  @@index([userId, lastMessageAt])
 }
 
 model SupportMessage {

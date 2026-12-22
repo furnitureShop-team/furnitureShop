@@ -5,8 +5,10 @@ import {
   type OnGatewayInit,
   WebSocketGateway,
 } from '@nestjs/websockets';
+import { JwtService } from '@nestjs/jwt';
 import type { Namespace, Socket } from 'socket.io';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { resolveAccessTokenUser } from './access-token.js';
 import {
   hashSupportSessionToken,
   readSupportSessionToken,
@@ -22,9 +24,10 @@ type SupportSocket = Socket & {
 };
 
 /**
- * Storefront visitors. The handshake is accepted only with the httpOnly
- * support session cookie of an existing conversation, so anonymous page
- * views never hold a socket open.
+ * Storefront visitors. The handshake is accepted only for an existing
+ * conversation: a signed-in customer's (access token in `auth.token`) or a
+ * guest's (httpOnly support session cookie), so anonymous page views never
+ * hold a socket open.
  */
 @WebSocketGateway({ namespace: SUPPORT_NAMESPACE })
 export class SupportGateway
@@ -34,6 +37,7 @@ export class SupportGateway
   private readonly socketsPerConversation = new Map<string, number>();
 
   constructor(
+    private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
   ) {}
@@ -50,16 +54,39 @@ export class SupportGateway
   }
 
   private async authenticate(socket: SupportSocket) {
-    const token = readSupportSessionToken(socket.handshake.headers.cookie);
-    if (!token) throw new Error('no_conversation');
+    const accessToken: unknown = socket.handshake.auth?.token;
+    const sessionToken = readSupportSessionToken(
+      socket.handshake.headers.cookie,
+    );
 
     let conversation;
     try {
-      conversation = await this.prisma.supportConversation.findUnique({
-        where: { sessionTokenHash: hashSupportSessionToken(token) },
-        select: { id: true },
-      });
+      if (accessToken !== undefined) {
+        const user = await resolveAccessTokenUser(
+          this.jwtService,
+          this.prisma,
+          accessToken,
+        );
+        // The storefront refreshes the token and reconnects.
+        if (!user) throw new Error('unauthorized');
+        conversation = await this.prisma.supportConversation.findFirst({
+          where: { userId: user.id },
+          orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+          select: { id: true },
+        });
+      } else if (sessionToken) {
+        conversation = await this.prisma.supportConversation.findFirst({
+          where: {
+            sessionTokenHash: hashSupportSessionToken(sessionToken),
+            userId: null,
+          },
+          select: { id: true },
+        });
+      }
     } catch (error) {
+      if (error instanceof Error && error.message === 'unauthorized') {
+        throw error;
+      }
       this.logger.warn(
         `Support handshake failed: ${error instanceof Error ? error.message : String(error)}`,
       );

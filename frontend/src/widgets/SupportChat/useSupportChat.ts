@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import type { Socket } from 'socket.io-client';
-import { RealtimeEvent, createSupportSocket } from '@/lib/realtime/socket';
+import {
+  RealtimeEvent,
+  createSupportSocket,
+  isAuthRefusal,
+} from '@/lib/realtime/socket';
+import { useAuthStore } from '@/store/useAuthStore';
 import {
   getOlderVisitorMessages,
   getVisitorConversation,
@@ -16,8 +21,15 @@ import {
   type VisitorConversation,
 } from '@/lib/supportApi';
 
-/** Local hint that this browser has a conversation (the cookie is httpOnly). */
+/**
+ * Local hint that a conversation exists (the guest cookie is httpOnly), one
+ * per identity: the guest chat and each account's chat are separate.
+ */
 const ACTIVE_KEY = 'support-chat:active';
+const hintKey = (identity: string) =>
+  identity === 'guest' ? ACTIVE_KEY : `${ACTIVE_KEY}:${identity}`;
+/** Token refreshes in a row before the socket gives up until reopened. */
+const MAX_AUTH_RETRIES = 3;
 /** Keep the socket a little after the panel is closed (quick re-open). */
 const IDLE_DISCONNECT_MS = 60_000;
 
@@ -27,29 +39,41 @@ export type PendingMessage = {
   failed: boolean;
 };
 
-function readHint() {
+function readHint(identity: string) {
   try {
-    return window.localStorage.getItem(ACTIVE_KEY) === '1';
+    return window.localStorage.getItem(hintKey(identity)) === '1';
   } catch {
     return false;
   }
 }
 
-function writeHint(active: boolean) {
+function writeHint(identity: string, active: boolean) {
   try {
-    if (active) window.localStorage.setItem(ACTIVE_KEY, '1');
-    else window.localStorage.removeItem(ACTIVE_KEY);
+    if (active) window.localStorage.setItem(hintKey(identity), '1');
+    else window.localStorage.removeItem(hintKey(identity));
   } catch {
     // storage unavailable: the chat still works, only the badge is lost
   }
 }
 
+export interface SupportChatIdentity {
+  /** 'guest' or the signed-in user's id; the caller remounts on a change. */
+  identity: string;
+  /** False until the session is restored: no request before that. */
+  enabled: boolean;
+}
+
 /**
- * Visitor side of the support chat. Nothing is requested until the visitor
- * opens the chat (or has started one in this browser), and the WebSocket is
- * open only while the panel is open, plus one idle minute.
+ * Customer side of the support chat. Nothing is requested until the visitor
+ * opens the chat (or has started one), and the WebSocket is open only while
+ * the panel is open, plus one idle minute. Signed in, the chat is the
+ * account's; signed out, it is this browser's guest chat.
  */
-export function useSupportChat(isOpen: boolean) {
+export function useSupportChat(
+  isOpen: boolean,
+  { identity, enabled }: SupportChatIdentity,
+) {
+  const signedIn = identity !== 'guest';
   const [conversation, setConversation] = useState<Omit<
     VisitorConversation,
     'messages' | 'hasMore'
@@ -57,7 +81,7 @@ export function useSupportChat(isOpen: boolean) {
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [pending, setPending] = useState<PendingMessage[]>([]);
-  const [hinted] = useState(readHint);
+  const [hinted] = useState(() => readHint(identity));
   const [state, setState] = useState<'idle' | 'ready' | 'error'>('idle');
   const [unread, setUnread] = useState(0);
   const [connection, setConnection] = useState<
@@ -70,25 +94,28 @@ export function useSupportChat(isOpen: boolean) {
     isOpenRef.current = isOpen;
   }, [isOpen]);
 
-  const applyConversation = useCallback((data: VisitorConversation | null) => {
-    if (!data) {
-      writeHint(false);
-      setConversation(null);
-      setMessages([]);
-      setHasMore(false);
-      setUnread(0);
-      return;
-    }
-    writeHint(true);
-    const { messages: page, hasMore: more, ...rest } = data;
-    setConversation(rest);
-    setMessages((current) => mergeMessages(current, page));
-    setHasMore((current) => current || more);
-    if (isOpenRef.current && data.unreadCount > 0) {
-      void markVisitorConversationRead().catch(() => undefined);
-    }
-    setUnread(isOpenRef.current ? 0 : data.unreadCount);
-  }, []);
+  const applyConversation = useCallback(
+    (data: VisitorConversation | null) => {
+      if (!data) {
+        writeHint(identity, false);
+        setConversation(null);
+        setMessages([]);
+        setHasMore(false);
+        setUnread(0);
+        return;
+      }
+      writeHint(identity, true);
+      const { messages: page, hasMore: more, ...rest } = data;
+      setConversation(rest);
+      setMessages((current) => mergeMessages(current, page));
+      setHasMore((current) => current || more);
+      if (isOpenRef.current && data.unreadCount > 0) {
+        void markVisitorConversationRead().catch(() => undefined);
+      }
+      setUnread(isOpenRef.current ? 0 : data.unreadCount);
+    },
+    [identity],
+  );
 
   // No synchronous state change here: callers show "loading" while the
   // state is still 'idle'.
@@ -103,7 +130,7 @@ export function useSupportChat(isOpen: boolean) {
 
   // A returning visitor sees the unread badge without opening the chat;
   // others make no request until they open it.
-  const shouldLoad = (isOpen && state === 'idle') || hinted;
+  const shouldLoad = enabled && ((isOpen && state === 'idle') || hinted);
   useEffect(() => {
     if (!shouldLoad) return;
     let cancelled = false;
@@ -155,11 +182,15 @@ export function useSupportChat(isOpen: boolean) {
     }
 
     if (socketRef.current) return;
-    const socket = createSupportSocket();
+    const socket = createSupportSocket(
+      signedIn ? () => useAuthStore.getState().accessToken : undefined,
+    );
     socketRef.current = socket;
+    let authRetries = 0;
 
     setConnection('connecting');
     socket.on('connect', () => {
+      authRetries = 0;
       setConnection('online');
       // Catch up on replies that arrived while the socket was closed.
       void load();
@@ -169,6 +200,13 @@ export function useSupportChat(isOpen: boolean) {
       setConnection('offline');
       // The conversation is gone (cookie expired or cleared).
       if (error.message === 'no_conversation') void load();
+      // An expired access token: any REST call refreshes it, then retry.
+      if (isAuthRefusal(error) && authRetries < MAX_AUTH_RETRIES) {
+        authRetries += 1;
+        void load().then(() => {
+          if (socketRef.current === socket) socket.connect();
+        });
+      }
     });
     socket.on(
       RealtimeEvent.SupportMessage,
@@ -198,7 +236,7 @@ export function useSupportChat(isOpen: boolean) {
         ),
     );
     socket.connect();
-  }, [isOpen, hasConversation, load]);
+  }, [isOpen, hasConversation, load, signedIn]);
 
   useEffect(
     () => () => {
@@ -211,7 +249,7 @@ export function useSupportChat(isOpen: boolean) {
 
   // ---------- actions ----------
 
-  const start = async (name: string, message: string) => {
+  const start = async (name: string | undefined, message: string) => {
     const data = await startConversation(name, message);
     applyConversation(data);
     setState('ready');

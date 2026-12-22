@@ -25,6 +25,20 @@ describe('SupportController (HTTP)', () => {
     sendCustomerMessage: vi.fn(),
   };
   const token = 'b'.repeat(43);
+  const jwt = { verifyAsync: vi.fn() };
+  const prisma = { user: { findUnique: vi.fn() } };
+  const signIn = () => {
+    jwt.verifyAsync.mockResolvedValue({
+      sub: 'user-1',
+      exp: Math.floor(Date.now() / 1000) + 600,
+      tokenUse: 'access',
+    });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'USER',
+      authVersion: 0,
+    });
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -32,8 +46,8 @@ describe('SupportController (HTTP)', () => {
       providers: [
         { provide: SupportService, useValue: support },
         OptionalJwtAuthGuard,
-        { provide: JwtService, useValue: { verifyAsync: vi.fn() } },
-        { provide: PrismaService, useValue: {} },
+        { provide: JwtService, useValue: jwt },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -63,19 +77,43 @@ describe('SupportController (HTTP)', () => {
     expect(cookie).toMatch(/Path=\/api/);
     expect(cookie).toMatch(/SameSite=Lax/i);
     expect(support.start).toHaveBeenCalledWith(
-      null,
+      { token: null, userId: null },
       'Азамат',
       'Здравствуйте',
-      undefined,
     );
   });
 
-  it('refuses to start without a name', async () => {
-    await request(app.getHttpServer())
+  it('starts a signed-in conversation for the account and sets no cookie', async () => {
+    signIn();
+    support.start.mockResolvedValue({
+      token: null,
+      conversation: { id: 'conv-2' },
+    });
+
+    const response = await request(app.getHttpServer())
       .post('/support/conversation')
+      .set('Authorization', 'Bearer access-token')
+      .set('Cookie', `support_session=${token}`)
       .send({ message: 'Здравствуйте' })
-      .expect(400);
-    expect(support.start).not.toHaveBeenCalled();
+      .expect(201);
+
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(support.start).toHaveBeenCalledWith(
+      { token, userId: 'user-1' },
+      undefined,
+      'Здравствуйте',
+    );
+  });
+
+  it('answers 401 to an expired token instead of showing the guest chat', async () => {
+    jwt.verifyAsync.mockRejectedValue(new Error('jwt expired'));
+
+    await request(app.getHttpServer())
+      .get('/support/conversation')
+      .set('Authorization', 'Bearer expired')
+      .set('Cookie', `support_session=${token}`)
+      .expect(401);
+    expect(support.getVisitorConversation).not.toHaveBeenCalled();
   });
 
   it('passes the session from the cookie, never from the body', async () => {
@@ -87,7 +125,7 @@ describe('SupportController (HTTP)', () => {
       .send({ body: 'Есть доставка?' })
       .expect(201);
     expect(support.sendCustomerMessage).toHaveBeenCalledWith(
-      token,
+      { token, userId: null },
       'Есть доставка?',
     );
 

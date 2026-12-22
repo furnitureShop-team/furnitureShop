@@ -37,9 +37,18 @@ export function createStaffSocket(getToken: () => string | null): Socket {
   });
 }
 
-/** Visitor socket (`/support`), authenticated by the session cookie. */
-export function createSupportSocket(): Socket {
-  return io('/support', options);
+/**
+ * Customer socket (`/support`). A signed-in customer is identified by the
+ * access token (read at every (re)connect) and gets the account's chat; a
+ * guest by the httpOnly session cookie.
+ */
+export function createSupportSocket(getToken?: () => string | null): Socket {
+  return getToken
+    ? io('/support', {
+        ...options,
+        auth: (callback) => callback({ token: getToken() }),
+      })
+    : io('/support', options);
 }
 
 /**

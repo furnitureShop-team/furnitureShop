@@ -15,10 +15,10 @@ const validate = (metatype: new () => object, body: unknown) =>
   pipe.transform(body, { type: 'body', metatype });
 
 describe('support DTOs', () => {
-  it('requires a display name before the first message', async () => {
+  it('lets signed-in customers start without a name but refuses a blank one', async () => {
     await expect(
       validate(StartConversationDto, { message: 'Здравствуйте' }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).resolves.toEqual({ message: 'Здравствуйте' });
     await expect(
       validate(StartConversationDto, { name: '   ', message: 'Здравствуйте' }),
     ).rejects.toBeInstanceOf(BadRequestException);

@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import type { INestApplication } from '@nestjs/common';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import {
@@ -35,24 +36,57 @@ describe('SupportGateway (Socket.IO)', () => {
     [hashSupportSessionToken(tokenB), 'conv-b'],
   ]);
 
+  // conv-a and conv-b are guest chats; conv-user belongs to user-1, and
+  // conv-old is a guest-cookie chat that was started while signed in.
+  const tokenOld = createSupportSessionToken();
+  const accountConversations = new Map([
+    [hashSupportSessionToken(tokenOld), 'conv-old'],
+  ]);
+  let jwt: JwtService;
+
   const prisma = {
+    user: {
+      findUnique: vi.fn(({ where }: { where: { id: string } }) =>
+        Promise.resolve(
+          where.id === 'user-1'
+            ? { id: 'user-1', role: 'USER', authVersion: 0 }
+            : null,
+        ),
+      ),
+    },
     supportConversation: {
-      findUnique: vi.fn(
-        ({ where }: { where: { sessionTokenHash: string } }) => {
-          const id = conversations.get(where.sessionTokenHash);
+      findFirst: vi.fn(
+        ({
+          where,
+        }: {
+          where: { sessionTokenHash?: string; userId?: string | null };
+        }) => {
+          if (where.userId) {
+            return Promise.resolve(
+              where.userId === 'user-1' ? { id: 'conv-user' } : null,
+            );
+          }
+          const hash = where.sessionTokenHash ?? '';
+          // Guest lookups ask for userId: null, so account chats never match.
+          const id =
+            conversations.get(hash) ??
+            (where.userId === null
+              ? undefined
+              : accountConversations.get(hash));
           return Promise.resolve(id ? { id } : null);
         },
       ),
     },
   };
 
-  const connect = (cookie?: string) => {
+  const connect = (cookie?: string, auth?: Record<string, unknown>) => {
     const client = io(`${url}/support`, {
       path: SOCKET_PATH,
       transports: ['websocket'],
       reconnection: false,
       forceNew: true,
       extraHeaders: cookie ? { cookie } : {},
+      ...(auth ? { auth } : {}),
     });
     clients.push(client);
     return client;
@@ -70,6 +104,7 @@ describe('SupportGateway (Socket.IO)', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: 'test-secret' })],
       providers: [
         SupportGateway,
         RealtimeService,
@@ -81,6 +116,7 @@ describe('SupportGateway (Socket.IO)', () => {
     await app.listen(0, '127.0.0.1');
     url = (await app.getUrl()).replace('[::1]', '127.0.0.1');
     realtime = moduleRef.get(RealtimeService);
+    jwt = moduleRef.get(JwtService);
   });
 
   afterEach(() => {
@@ -127,6 +163,36 @@ describe('SupportGateway (Socket.IO)', () => {
     await Promise.all(tabs.map(connected));
     await expect(refused(connect(`support_session=${tokenA}`))).resolves.toBe(
       'too_many_connections',
+    );
+  });
+
+  it('joins a signed-in customer to the account conversation', async () => {
+    const customer = connect(`support_session=${tokenA}`, {
+      token: jwt.sign(
+        { sub: 'user-1', tokenUse: 'access' },
+        { expiresIn: 900 },
+      ),
+    });
+    await connected(customer);
+
+    const received = new Promise((resolve) =>
+      customer.once(RealtimeEvent.SupportMessage, resolve),
+    );
+    realtime.toConversation('conv-user', RealtimeEvent.SupportMessage, {
+      id: 'mine',
+    });
+    await expect(received).resolves.toEqual({ id: 'mine' });
+  });
+
+  it('refuses an invalid access token instead of falling back to the cookie', async () => {
+    await expect(
+      refused(connect(`support_session=${tokenA}`, { token: 'expired' })),
+    ).resolves.toBe('unauthorized');
+  });
+
+  it('never shows a guest the chat of an account', async () => {
+    await expect(refused(connect(`support_session=${tokenOld}`))).resolves.toBe(
+      'no_conversation',
     );
   });
 });

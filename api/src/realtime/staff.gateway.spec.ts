@@ -22,9 +22,11 @@ const SECRET = 'x'.repeat(48);
 const ALLOWED_ORIGIN = 'https://shop.example.com';
 
 const users: Record<string, { id: string; role: Role }> = {
-  admin: { id: 'admin-1', role: Role.ADMIN },
-  manager: { id: 'manager-1', role: Role.MANAGER },
-  customer: { id: 'customer-1', role: Role.USER },
+  admin: { id: 'admin-1', role: Role.ADMIN, authVersion: 0 },
+  manager: { id: 'manager-1', role: Role.MANAGER, authVersion: 0 },
+  customer: { id: 'customer-1', role: Role.USER, authVersion: 0 },
+  // Signed out everywhere (password changed): older tokens are revoked.
+  revoked: { id: 'revoked-1', role: Role.ADMIN, authVersion: 1 },
 };
 
 describe('StaffGateway (Socket.IO)', () => {
@@ -164,6 +166,10 @@ describe('StaffGateway (Socket.IO)', () => {
       () => ({ token: token(users.admin, { tokenUse: 'refresh' }) }),
     ],
     ['a token of a deleted user', () => ({ token: token({ id: 'gone' }) })],
+    [
+      'a token revoked by a password change',
+      () => ({ token: token(users.revoked) }),
+    ],
   ])('rejects %s', async (_name, auth) => {
     await expect(refused(connect(auth()))).resolves.toBe('unauthorized');
   });

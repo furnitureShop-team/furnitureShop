@@ -105,10 +105,19 @@ notification per conversation.
 
 ## Namespace `/support`
 
-For storefront visitors. No token: the httpOnly cookie `support_session`
-(set by `POST /support/conversation`, path `/api`, 30 days) identifies the
-conversation. Without a valid cookie the handshake fails with
-`connect_error` `no_conversation`. At most 5 sockets per conversation
+For storefront customers, in two separate kinds of conversation:
+
+- **Signed in:** `auth: { token: "<access JWT>" }` selects the account's
+  conversation (the latest one), on any device. An invalid or expired token
+  fails with `unauthorized` (refresh it and reconnect); it never falls back
+  to the cookie.
+- **Guest:** no token; the httpOnly cookie `support_session` (set by
+  `POST /support/conversation`, path `/api`, 30 days) identifies the
+  browser's guest conversation. A conversation that belongs to an account is
+  never reachable through the cookie, so it stays private after sign-out.
+
+Without a conversation the handshake fails with `connect_error`
+`no_conversation`. At most 5 sockets per conversation
 (`too_many_connections`).
 
 Room: `conversation:<id>`.
@@ -139,13 +148,17 @@ Message:
 
 ### REST (visitor)
 
-| Method | Path                                                |                                                                                     |
-| ------ | --------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| GET    | `/support/conversation`                             | the visitor's conversation with the last 50 messages, or `{ "conversation": null }` |
-| POST   | `/support/conversation`                             | `{ name, message }` — starts a conversation and sets the cookie                     |
-| GET    | `/support/conversation/messages?before=<messageId>` | older messages (50 per page)                                                        |
-| POST   | `/support/conversation/messages`                    | `{ body }`                                                                          |
-| POST   | `/support/conversation/read`                        | marks manager messages read                                                         |
+The same two identities: with `Authorization: Bearer` the account's
+conversation (an invalid token is `401`, not the guest chat), without it the
+cookie's guest conversation.
+
+| Method | Path                                                |                                                                                                              |
+| ------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| GET    | `/support/conversation`                             | the visitor's conversation with the last 50 messages, or `{ "conversation": null }`                          |
+| POST   | `/support/conversation`                             | guest: `{ name, message }`, sets the cookie; signed in: `{ message }`, the account's name is used, no cookie |
+| GET    | `/support/conversation/messages?before=<messageId>` | older messages (50 per page)                                                                                 |
+| POST   | `/support/conversation/messages`                    | `{ body }`                                                                                                   |
+| POST   | `/support/conversation/read`                        | marks manager messages read                                                                                  |
 
 Limits: name 2–60 characters, message 1–2000 characters; 3 new conversations
 per 10 minutes and 20 messages per minute per client.

@@ -9,9 +9,13 @@ import {
 import { SUPPORT_MESSAGE_MAX_LENGTH, SupportText } from './support-text.js';
 
 export class StartConversationDto {
-  /** The name managers see; required before the first message. */
+  /**
+   * The name managers see. Required from guests; a signed-in customer
+   * writes under the account's name.
+   */
+  @IsOptional()
   @SupportText(2, 60, { singleLine: true })
-  name: string;
+  name?: string;
 
   @SupportText(1, SUPPORT_MESSAGE_MAX_LENGTH)
   message: string;

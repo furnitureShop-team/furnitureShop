@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   NotFoundException,
@@ -16,8 +17,12 @@ const TOKEN = 'a'.repeat(43);
 describe('SupportService', () => {
   const prisma = {
     $transaction: vi.fn(),
+    get user() {
+      return user;
+    },
     supportConversation: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       findMany: vi.fn(),
       create: vi.fn(),
@@ -35,6 +40,7 @@ describe('SupportService', () => {
     toConversation: vi.fn(),
     toUser: vi.fn(),
   };
+  const user = { findUnique: vi.fn() };
   const notifications = {
     notify: vi.fn(),
     notifyLatest: vi.fn(),
@@ -82,10 +88,10 @@ describe('SupportService', () => {
     );
   });
 
-  it('starts a conversation, storing only the hash of the new session token', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValueOnce(null);
+  it('starts a guest conversation, storing only the hash of the new session token', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValueOnce(null);
     prisma.supportConversation.create.mockResolvedValue({ id: 'conv-1' });
-    prisma.supportConversation.findUnique.mockResolvedValueOnce({
+    prisma.supportConversation.findFirst.mockResolvedValueOnce({
       id: 'conv-1',
       status: 'OPEN',
       visitorName: 'Азамат',
@@ -93,13 +99,13 @@ describe('SupportService', () => {
       managerLastReadAt: null,
     });
 
-    const result = await service.start(null, 'Азамат', 'Привет', 'user-1');
+    const result = await service.start({ token: null }, 'Азамат', 'Привет');
 
     expect(result.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const { data } = prisma.supportConversation.create.mock.calls[0][0];
-    expect(data.sessionTokenHash).toBe(hashSupportSessionToken(result.token));
+    expect(data.sessionTokenHash).toBe(hashSupportSessionToken(result.token!));
     expect(JSON.stringify(data)).not.toContain(result.token);
-    expect(data).toMatchObject({ visitorName: 'Азамат', userId: 'user-1' });
+    expect(data).toMatchObject({ visitorName: 'Азамат', userId: null });
     expect(realtime.toRoles).toHaveBeenCalledWith(
       ['ADMIN', 'MANAGER'],
       RealtimeEvent.SupportConversation,
@@ -112,48 +118,113 @@ describe('SupportService', () => {
     );
   });
 
-  it('refuses a second conversation for the same session', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValue({ id: 'conv-1' });
-    await expect(service.start(TOKEN, 'Азамат', 'Ещё')).rejects.toBeInstanceOf(
-      ConflictException,
+  it('starts a signed-in conversation under the account name, without a cookie token', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValueOnce(null);
+    user.findUnique.mockResolvedValue({
+      displayName: 'Руслан',
+      username: 'ruslan',
+    });
+    prisma.supportConversation.create.mockResolvedValue({ id: 'conv-2' });
+    prisma.supportConversation.findFirst.mockResolvedValueOnce(null);
+
+    const result = await service.start(
+      { token: TOKEN, userId: 'user-1' },
+      undefined,
+      'Привет',
     );
+
+    expect(result.token).toBeNull();
+    expect(
+      prisma.supportConversation.create.mock.calls[0][0].data,
+    ).toMatchObject({ visitorName: 'Руслан', userId: 'user-1' });
+    // The account's conversation is looked up by the account, not the cookie.
+    expect(prisma.supportConversation.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { userId: 'user-1' } }),
+    );
+  });
+
+  it('uses the username when the account has no display name', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValue(null);
+    user.findUnique.mockResolvedValue({ displayName: ' ', username: 'ruslan' });
+    prisma.supportConversation.create.mockResolvedValue({ id: 'conv-2' });
+
+    await service.start({ token: null, userId: 'user-1' }, undefined, 'Привет');
+
+    expect(
+      prisma.supportConversation.create.mock.calls[0][0].data.visitorName,
+    ).toBe('ruslan');
+  });
+
+  it('requires a name from guests', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValue(null);
+    await expect(
+      service.start({ token: null }, undefined, 'Привет'),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.supportConversation.create).not.toHaveBeenCalled();
   });
 
-  it('looks conversations up by the token hash only', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValue(null);
-    await expect(service.getVisitorConversation(TOKEN)).resolves.toEqual({
-      conversation: null,
-    });
-    expect(prisma.supportConversation.findUnique).toHaveBeenCalledWith(
+  it('refuses a second conversation for the same visitor', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValue({ id: 'conv-1' });
+    await expect(
+      service.start({ token: TOKEN }, 'Азамат', 'Ещё'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.start({ token: null, userId: 'user-1' }, undefined, 'Ещё'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.supportConversation.create).not.toHaveBeenCalled();
+  });
+
+  it('shows a guest only a guest conversation of its own cookie', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValue(null);
+    await expect(
+      service.getVisitorConversation({ token: TOKEN }),
+    ).resolves.toEqual({ conversation: null });
+    expect(prisma.supportConversation.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { sessionTokenHash: hashSupportSessionToken(TOKEN) },
+        where: {
+          sessionTokenHash: hashSupportSessionToken(TOKEN),
+          userId: null,
+        },
       }),
     );
-    await expect(service.getVisitorConversation(null)).resolves.toEqual({
-      conversation: null,
-    });
+    await expect(
+      service.getVisitorConversation({ token: null }),
+    ).resolves.toEqual({ conversation: null });
+  });
+
+  it('shows a signed-in customer the account conversation, ignoring the cookie', async () => {
+    prisma.supportConversation.findFirst.mockResolvedValue(null);
+    await service.getVisitorConversation({ token: TOKEN, userId: 'user-1' });
+    expect(prisma.supportConversation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'user-1' },
+        orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
   });
 
   it('rejects visitor actions without a conversation', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValue(null);
+    prisma.supportConversation.findFirst.mockResolvedValue(null);
     await expect(
-      service.sendCustomerMessage(TOKEN, 'x'),
+      service.sendCustomerMessage({ token: TOKEN }, 'x'),
     ).rejects.toBeInstanceOf(NotFoundException);
-    await expect(service.visitorMessages(null)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.visitorMessages({ token: null }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('delivers a customer message to the conversation and to agents', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValue({
+    prisma.supportConversation.findFirst.mockResolvedValue({
       id: 'conv-1',
       status: 'OPEN',
       visitorName: 'Азамат',
       assignedManagerId: 'manager-1',
     });
 
-    const message = await service.sendCustomerMessage(TOKEN, 'Привет');
+    const message = await service.sendCustomerMessage(
+      { token: TOKEN },
+      'Привет',
+    );
 
     expect(message).toMatchObject({ sender: 'CUSTOMER', authorName: null });
     expect(message).not.toHaveProperty('author');
@@ -177,14 +248,14 @@ describe('SupportService', () => {
   });
 
   it('limits customer messages per conversation', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValue({
+    prisma.supportConversation.findFirst.mockResolvedValue({
       id: 'conv-1',
       status: 'OPEN',
     });
     prisma.supportMessage.count.mockResolvedValue(20);
 
     const error = await service
-      .sendCustomerMessage(TOKEN, 'spam')
+      .sendCustomerMessage({ token: TOKEN }, 'spam')
       .catch((e) => e);
     expect(error).toBeInstanceOf(HttpException);
     expect((error as HttpException).getStatus()).toBe(429);
@@ -192,14 +263,14 @@ describe('SupportService', () => {
   });
 
   it('reopens a closed conversation when the customer writes again', async () => {
-    prisma.supportConversation.findUnique.mockResolvedValue({
+    prisma.supportConversation.findFirst.mockResolvedValue({
       id: 'conv-1',
       status: 'CLOSED',
       visitorName: 'Азамат',
       assignedManagerId: null,
     });
 
-    await service.sendCustomerMessage(TOKEN, 'Снова я');
+    await service.sendCustomerMessage({ token: TOKEN }, 'Снова я');
 
     expect(prisma.supportConversation.update).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1344,7 +1344,8 @@
     "loadOlder": "Show earlier messages",
     "seen": "Seen",
     "closedNotice": "The manager closed this conversation. A new message reopens it.",
-    "offline": "Reconnecting… Your messages will still be sent."
+    "offline": "Reconnecting… Your messages will still be sent.",
+    "writingAs": "You are writing as <strong>{name}</strong>."
   },
   "AdminSupport": {
     "title": "Support",

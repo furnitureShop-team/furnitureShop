@@ -51,10 +51,14 @@ export async function getVisitorConversation() {
   return data.conversation;
 }
 
-export async function startConversation(name: string, message: string) {
+/** A signed-in customer passes no name: the account's name is used. */
+export async function startConversation(
+  name: string | undefined,
+  message: string,
+) {
   const { data } = await axiosApi.post<{ conversation: VisitorConversation }>(
     '/support/conversation',
-    { name, message },
+    name ? { name, message } : { message },
   );
   return data.conversation;
 }

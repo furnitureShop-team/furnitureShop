@@ -16,7 +16,12 @@ export async function resolveAccessTokenUser(
 ): Promise<TokenUser | null> {
   if (typeof token !== 'string' || !token || token.length > 4096) return null;
 
-  let payload: { sub?: unknown; exp?: unknown; tokenUse?: unknown };
+  let payload: {
+    sub?: unknown;
+    exp?: unknown;
+    tokenUse?: unknown;
+    authVersion?: unknown;
+  };
   try {
     payload = await jwtService.verifyAsync(token);
   } catch {
@@ -36,8 +41,13 @@ export async function resolveAccessTokenUser(
 
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, role: true },
+    select: { id: true, role: true, authVersion: true },
   });
 
-  return user ? { ...user, expiresAt: payload.exp * 1000 } : null;
+  // Tokens issued before a password change or a Google link are revoked
+  // (authVersion), exactly as JwtAuthGuard treats them.
+  const tokenVersion = payload.authVersion ?? 0;
+  if (!user || user.authVersion !== tokenVersion) return null;
+
+  return { id: user.id, role: user.role, expiresAt: payload.exp * 1000 };
 }
