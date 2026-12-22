@@ -62,7 +62,7 @@ describe('Warehouse inventory HTTP API', () => {
                 const role = Object.values(Role).find(
                   (value) => value === where.id,
                 );
-                return role ? { id: where.id, role } : null;
+                return role ? { id: where.id, role, authVersion: 0 } : null;
               },
             },
           },

@@ -24,8 +24,10 @@ export class GoogleIdentityService {
   async verifyIdToken(idToken: string): Promise<GoogleIdentity> {
     const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
 
-    if (!clientId) {
-      throw new ServiceUnavailableException('Google sign-in is not configured');
+    if (process.env.NODE_ENV === 'production' || !clientId) {
+      throw new ServiceUnavailableException(
+        'Google sign-in is temporarily unavailable',
+      );
     }
 
     let payload;
@@ -38,7 +40,7 @@ export class GoogleIdentityService {
 
       payload = ticket.getPayload();
     } catch {
-      throw new UnauthorizedException('Invalid Google ID token');
+      throw new UnauthorizedException('Google sign-in failed');
     }
 
     if (
@@ -48,7 +50,7 @@ export class GoogleIdentityService {
       !payload.iss ||
       !GOOGLE_ISSUERS.has(payload.iss)
     ) {
-      throw new UnauthorizedException('Invalid Google ID token');
+      throw new UnauthorizedException('Google sign-in failed');
     }
 
     const email = payload.email.trim().toLowerCase();
