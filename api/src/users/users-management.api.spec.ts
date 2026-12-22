@@ -157,6 +157,18 @@ describe('Users management HTTP API', () => {
               role,
               userType,
               createdAt,
+              roleChangesReceived: auditEntries
+                .filter(
+                  (entry) =>
+                    entry.targetUserId === id &&
+                    entry.action === 'USER_CREATED',
+                )
+                .slice(0, 2)
+                .map(({ actorId, previousRole, newRole }) => ({
+                  actorId,
+                  previousRole,
+                  newRole,
+                })),
             }),
           ),
     );
