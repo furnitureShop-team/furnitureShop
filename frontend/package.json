@@ -20,7 +20,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.22",
     "@react-pdf/renderer": "^4.9.2",
     "axios": "^1.21.0",
     "next": "16.4.5",
