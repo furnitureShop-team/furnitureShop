@@ -82,6 +82,8 @@ services:
     environment:
       NODE_ENV: production
       API_URL_SERVER: https://${API_DOMAIN}
+      # public origin for canonical URLs, hreflang, Open Graph and sitemap.xml
+      SITE_URL: https://${SITE_DOMAIN}
       INGRESS_SHARED_SECRET: ${INGRESS_SHARED_SECRET}
       SSR_API_URL: http://api:3001
       SSR_CATALOG_SECRET: ${SSR_CATALOG_SECRET:?Set SSR_CATALOG_SECRET}

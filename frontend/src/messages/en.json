@@ -1241,5 +1241,44 @@
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
     }
+  },
+  "Seo": {
+    "defaultDescription": "Baha is an online furniture store for home and office: sofas, wardrobes, tables and chairs with delivery.",
+    "home": {
+      "title": "Baha — online furniture store for home and office",
+      "description": "Modern furniture for home and office at the Baha online store: new arrivals, sales and popular categories. Quality materials and thoughtful design."
+    },
+    "catalog": {
+      "description": "Baha furniture catalog: furniture for home and office with photos, prices and availability.",
+      "saleDescription": "Furniture on sale at the Baha online store: current promotions and special prices.",
+      "newDescription": "New furniture at the Baha online store: the latest models for home and office.",
+      "hitTitle": "Best sellers",
+      "hitDescription": "Best sellers at the Baha online store: the furniture customers choose most often.",
+      "categoryDescription": "{category} at the Baha furniture store: models with photos, prices and availability.",
+      "unknownCategory": "Category not found",
+      "pageSuffix": "page {page}"
+    },
+    "product": {
+      "description": "{name} — {category}. Photos, specifications and price at the Baha furniture store.",
+      "descriptionWithoutCategory": "{name}. Photos, specifications and price at the Baha furniture store.",
+      "unavailable": "Product temporarily unavailable"
+    },
+    "contacts": {
+      "description": "Contact the Baha furniture store: phone, address, messengers and social media."
+    },
+    "search": {
+      "title": "Catalog search"
+    },
+    "private": {
+      "cart": "Cart",
+      "checkout": "Checkout",
+      "login": "Sign in",
+      "register": "Sign up",
+      "forgotPassword": "Password recovery",
+      "resetPassword": "New password",
+      "orderConfirmation": "Order placed",
+      "admin": "Admin panel",
+      "favorites": "Favorites"
+    }
   }
 }
