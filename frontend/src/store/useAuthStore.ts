@@ -60,30 +60,14 @@ async function initializeAuthenticatedCart(): Promise<void> {
 }
 
 function getGoogleLoginError(error: unknown): GoogleLoginResult {
-  if (!axios.isAxiosError<{ message?: string }>(error)) {
+  if (!axios.isAxiosError(error) || !error.response) {
     return 'network';
   }
 
-  const status = error.response?.status;
-  const message = error.response?.data?.message;
+  const status = error.response.status;
 
-  if (!error.response) return 'network';
   if (status === 429) return 'rateLimit';
-
-  if (status === 401) {
-    if (
-      message ===
-      'A valid account password is required to link this Google account'
-    ) {
-      return 'passwordRequired';
-    }
-
-    if (message === 'Google sign-in is available only for customer accounts') {
-      return 'staff';
-    }
-
-    return 'unauthorized';
-  }
+  if (status === 401) return 'unauthorized';
 
   return 'error';
 }

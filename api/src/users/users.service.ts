@@ -69,7 +69,11 @@ export class UsersService {
   findAuthIdentity(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, role: true },
+      select: {
+        id: true,
+        role: true,
+        authVersion: true,
+      },
     });
   }
 

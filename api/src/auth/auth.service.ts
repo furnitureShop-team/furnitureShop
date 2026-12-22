@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -33,6 +32,14 @@ export class AuthService {
   private readonly refreshExpiresIn: string;
   private readonly saltRounds: number;
 
+  private readonly dummyPasswordHash: string;
+
+  private static readonly INVALID_LOGIN_MESSAGE =
+    'Invalid email/username or password';
+
+  private static readonly INVALID_GOOGLE_LOGIN_MESSAGE =
+    'Google sign-in failed';
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
@@ -56,6 +63,11 @@ export class AuthService {
         'BCRYPT_SALT_ROUNDS must be an integer between 10 and 15',
       );
     }
+
+    this.dummyPasswordHash = bcrypt.hashSync(
+      randomBytes(32).toString('hex'),
+      this.saltRounds,
+    );
   }
 
   async register(dto: RegisterDto) {
@@ -77,47 +89,67 @@ export class AuthService {
   }
 
   async loginWithGoogle(identity: GoogleIdentity, password?: string) {
-    const existingGoogleUser = await this.prisma.user.findUnique({
-      where: { googleId: identity.googleId },
-      select: { id: true, role: true },
-    });
-
-    if (existingGoogleUser) {
-      this.ensureGoogleUserRole(existingGoogleUser.role);
-      return this.generateTokenPair(
-        existingGoogleUser.id,
-        existingGoogleUser.role,
-      );
-    }
-
-    const existingEmailUser = await this.prisma.user.findUnique({
-      where: { email: identity.email },
-      select: { id: true, role: true, googleId: true, password: true },
-    });
-
-    if (existingEmailUser) {
-      return this.linkGoogleIdentity(existingEmailUser, identity, password);
-    }
-
     const maxAttempts = 5;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const username = `google_${randomBytes(12).toString('hex')}`;
+      const existingGoogleUser = await this.prisma.user.findUnique({
+        where: { googleId: identity.googleId },
+        select: {
+          id: true,
+          role: true,
+          authVersion: true,
+        },
+      });
+
+      if (existingGoogleUser) {
+        this.ensureGoogleUserRole(existingGoogleUser.role);
+
+        return this.generateTokenPair(
+          existingGoogleUser.id,
+          existingGoogleUser.role,
+          existingGoogleUser.authVersion,
+        );
+      }
+
+      const existingEmailUser = await this.prisma.user.findUnique({
+        where: { email: identity.email },
+        select: {
+          id: true,
+          role: true,
+          googleId: true,
+          password: true,
+          authVersion: true,
+        },
+      });
+
+      if (existingEmailUser) {
+        return this.linkGoogleIdentity(existingEmailUser, identity, password);
+      }
+
+      if (!identity.emailTrusted) {
+        throw new UnauthorizedException(
+          AuthService.INVALID_GOOGLE_LOGIN_MESSAGE,
+        );
+      }
 
       try {
         const user = await this.prisma.user.create({
           data: {
             email: identity.email,
-            username,
+            username: `google_${randomBytes(12).toString('hex')}`,
             displayName: identity.displayName,
             password: null,
             googleId: identity.googleId,
             role: Role.USER,
           },
-          select: { id: true, role: true },
+          select: {
+            id: true,
+            role: true,
+            authVersion: true,
+          },
         });
 
-        return this.generateTokenPair(user.id, user.role);
+        return this.generateTokenPair(user.id, user.role, user.authVersion);
       } catch (error) {
         if (
           !(error instanceof Prisma.PrismaClientKnownRequestError) ||
@@ -125,40 +157,10 @@ export class AuthService {
         ) {
           throw error;
         }
-
-        const racedGoogleUser = await this.prisma.user.findUnique({
-          where: { googleId: identity.googleId },
-          select: { id: true, role: true },
-        });
-
-        if (racedGoogleUser) {
-          this.ensureGoogleUserRole(racedGoogleUser.role);
-          return this.generateTokenPair(
-            racedGoogleUser.id,
-            racedGoogleUser.role,
-          );
-        }
-
-        const racedEmailUser = await this.prisma.user.findUnique({
-          where: { email: identity.email },
-          select: { id: true, role: true, googleId: true, password: true },
-        });
-
-        if (racedEmailUser) {
-          return this.linkGoogleIdentity(racedEmailUser, identity, password);
-        }
-
-        if (attempt === maxAttempts - 1) {
-          throw new ConflictException(
-            'Could not generate a unique username for Google account',
-          );
-        }
       }
     }
 
-    throw new ConflictException(
-      'Could not generate a unique username for Google account',
-    );
+    throw new UnauthorizedException(AuthService.INVALID_GOOGLE_LOGIN_MESSAGE);
   }
 
   async login(
@@ -166,8 +168,9 @@ export class AuthService {
     password: string,
   ) {
     if (Buffer.byteLength(password, 'utf8') > 72) {
-      throw new UnauthorizedException('Invalid email/username or password');
+      throw new UnauthorizedException(AuthService.INVALID_LOGIN_MESSAGE);
     }
+
     const user = identifier.email
       ? await this.usersService.findByEmail(
           identifier.email.trim().toLowerCase(),
@@ -176,28 +179,26 @@ export class AuthService {
         ? await this.usersService.findByUsername(identifier.username.trim())
         : null;
 
-    if (user && !user.password) {
-      throw new UnauthorizedException(
-        'This account has no password. Sign in with Google or reset your password.',
-      );
+    const passwordHash = user?.password ?? this.dummyPasswordHash;
+
+    const validPassword = await bcrypt.compare(password, passwordHash);
+
+    if (!user?.password || !validPassword) {
+      throw new UnauthorizedException(AuthService.INVALID_LOGIN_MESSAGE);
     }
 
-    const validPassword = user
-      ? await bcrypt.compare(password, user.password!)
-      : false;
-
-    if (!user || !validPassword) {
-      throw new UnauthorizedException('Invalid email/username or password');
-    }
-
-    return this.generateTokenPair(user.id, user.role);
+    return this.generateTokenPair(user.id, user.role, user.authVersion);
   }
 
   async requestPasswordReset(email: string, acceptLanguage?: string) {
     const normalizedEmail = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+        authVersion: true,
+      },
     });
 
     if (user) {
@@ -214,6 +215,7 @@ export class AuthService {
       const reservation = await this.prisma.user.updateMany({
         where: {
           id: user.id,
+          authVersion: user.authVersion,
           AND: [
             {
               OR: [
@@ -335,6 +337,8 @@ export class AuthService {
         },
         data: {
           password: hashedPassword,
+          googleId: null,
+          authVersion: { increment: 1 },
           passwordResetTokenHash: null,
           passwordResetCodeHash: null,
           passwordResetTokenExpiresAt: null,
@@ -409,36 +413,117 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const tokenHash = this.hashToken(rawRefreshToken);
-
     const storedToken = await this.prisma.refreshToken.findUnique({
-      where: { tokenHash },
+      where: {
+        tokenHash: this.hashToken(rawRefreshToken),
+      },
     });
 
     if (!storedToken) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    if (storedToken.revokedAt && storedToken.replacedBy) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: storedToken.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+    if (storedToken.revokedAt && !storedToken.replacedBy) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (!storedToken.revokedAt && storedToken.expiresAt <= new Date()) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const user = await this.usersService.findAuthIdentity(storedToken.userId);
+
+    if (!user || user.authVersion !== storedToken.authVersion) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const now = new Date();
+
+    const result = await this.prisma.$transaction(
+      async (transaction) => {
+        const revoked = await transaction.refreshToken.updateMany({
+          where: {
+            id: storedToken.id,
+            authVersion: user.authVersion,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: {
+            revokedAt: now,
+          },
+        });
+
+        if (revoked.count === 0) {
+          const currentToken = await transaction.refreshToken.findUnique({
+            where: { id: storedToken.id },
+            select: {
+              revokedAt: true,
+              replacedBy: true,
+            },
+          });
+
+          if (currentToken?.revokedAt && currentToken.replacedBy) {
+            await transaction.refreshToken.updateMany({
+              where: {
+                userId: user.id,
+                authVersion: user.authVersion,
+                revokedAt: null,
+              },
+              data: {
+                revokedAt: now,
+              },
+            });
+
+            return {
+              status: 'reuse' as const,
+              rawToken: null,
+            };
+          }
+
+          return {
+            status: 'invalid' as const,
+            rawToken: null,
+          };
+        }
+
+        const newToken = await this.createRefreshToken(
+          user.id,
+          user.authVersion,
+          transaction,
+        );
+
+        await transaction.refreshToken.update({
+          where: { id: storedToken.id },
+          data: {
+            replacedBy: newToken.id,
+          },
+        });
+
+        return {
+          status: 'rotated' as const,
+          rawToken: newToken.rawToken,
+        };
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
+    );
+
+    if (result.status === 'reuse') {
       throw new UnauthorizedException(
         'Token reuse detected. All sessions revoked.',
       );
     }
 
-    if (storedToken.revokedAt || storedToken.expiresAt < new Date()) {
+    if (result.status === 'invalid') {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const user = await this.usersService.findAuthIdentity(storedToken.userId);
-    if (!user) {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
-
-    return this.generateTokenPair(user.id, user.role, storedToken.id);
+    return {
+      ...this.issueAccessToken(user.id, user.role, user.authVersion),
+      refreshToken: result.rawToken,
+      user: await this.usersService.findPublicById(user.id),
+    };
   }
 
   async logout(rawRefreshTokens: readonly string[]) {
@@ -469,49 +554,55 @@ export class AuthService {
     return user;
   }
 
-  private async generateTokenPair(
-    userId: string,
-    role: Role,
-    oldTokenId?: string,
-  ) {
-    const accessTokenPayload = this.issueAccessToken(userId, role);
-    const { rawToken, id: newTokenId } = await this.createRefreshToken(userId);
-
-    if (oldTokenId) {
-      await this.prisma.refreshToken.update({
-        where: { id: oldTokenId },
-        data: { revokedAt: new Date(), replacedBy: newTokenId },
-      });
-    }
+  private async generateTokenPair(userId: string, role: Role, authVersion = 0) {
+    const { rawToken } = await this.createRefreshToken(userId, authVersion);
 
     return {
-      ...accessTokenPayload,
+      ...this.issueAccessToken(userId, role, authVersion),
       refreshToken: rawToken,
       user: await this.usersService.findPublicById(userId),
     };
   }
 
-  private async createRefreshToken(userId: string) {
+  private async createRefreshToken(
+    userId: string,
+    authVersion = 0,
+    transaction: Prisma.TransactionClient = this.prisma,
+  ) {
     const rawToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
 
     const expiresAt = new Date();
     const match = this.refreshExpiresIn.match(/^(\d+)(s|m|h|d)$/);
+
     if (match) {
       const value = Number(match[1]);
-      const unit = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[
-        match[2] as 's' | 'm' | 'h' | 'd'
-      ];
+
+      const unit = {
+        s: 1000,
+        m: 60000,
+        h: 3600000,
+        d: 86400000,
+      }[match[2] as 's' | 'm' | 'h' | 'd'];
+
       expiresAt.setTime(expiresAt.getTime() + value * unit);
     } else {
       expiresAt.setDate(expiresAt.getDate() + 7);
     }
 
-    const record = await this.prisma.refreshToken.create({
-      data: { tokenHash, userId, expiresAt },
+    const record = await transaction.refreshToken.create({
+      data: {
+        tokenHash,
+        userId,
+        expiresAt,
+        authVersion,
+      },
     });
 
-    return { rawToken, id: record.id };
+    return {
+      rawToken,
+      id: record.id,
+    };
   }
 
   private hashToken(token: string): string {
@@ -633,14 +724,19 @@ export class AuthService {
     return url.toString();
   }
 
-  private issueAccessToken(userId: string, role: Role) {
+  private issueAccessToken(userId: string, role: Role, authVersion: number) {
     const accessToken = this.jwtService.sign({
       sub: userId,
       userId,
       role,
       tokenUse: 'access',
+      authVersion,
     });
-    return { accessToken, tokenType: 'Bearer' as const };
+
+    return {
+      accessToken,
+      tokenType: 'Bearer' as const,
+    };
   }
 
   private async linkGoogleIdentity(
@@ -649,66 +745,91 @@ export class AuthService {
       role: Role;
       googleId: string | null;
       password: string | null;
+      authVersion: number;
     },
     identity: GoogleIdentity,
     password?: string,
   ) {
     this.ensureGoogleUserRole(user.role);
 
-    if (user.googleId && user.googleId !== identity.googleId) {
-      throw new UnauthorizedException(
-        'This account is linked to another Google account',
-      );
+    if (user.googleId === identity.googleId) {
+      return this.generateTokenPair(user.id, user.role, user.authVersion);
     }
 
-    if (!user.googleId) {
-      if (!identity.emailTrusted) {
-        const passwordMatches =
-          password &&
-          Buffer.byteLength(password, 'utf8') <= 72 &&
-          user.password &&
-          (await bcrypt.compare(password, user.password));
+    if (
+      user.googleId ||
+      !password ||
+      Buffer.byteLength(password, 'utf8') > 72
+    ) {
+      throw new UnauthorizedException(AuthService.INVALID_GOOGLE_LOGIN_MESSAGE);
+    }
 
-        if (!passwordMatches) {
-          throw new UnauthorizedException(
-            'A valid account password is required to link this Google account',
-          );
-        }
-      }
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user.password ?? this.dummyPasswordHash,
+    );
 
-      const result = await this.prisma.user.updateMany({
-        where: {
-          id: user.id,
-          role: Role.USER,
-          googleId: null,
-        },
-        data: { googleId: identity.googleId },
-      });
+    if (!user.password || !passwordMatches) {
+      throw new UnauthorizedException(AuthService.INVALID_GOOGLE_LOGIN_MESSAGE);
+    }
 
-      if (result.count !== 1) {
-        const linkedGoogleUser = await this.prisma.user.findUnique({
-          where: { googleId: identity.googleId },
-          select: { id: true, role: true },
+    try {
+      await this.prisma.$transaction(async (transaction) => {
+        const result = await transaction.user.updateMany({
+          where: {
+            id: user.id,
+            role: Role.USER,
+            googleId: null,
+            password: user.password,
+            authVersion: user.authVersion,
+          },
+          data: {
+            googleId: identity.googleId,
+            authVersion: { increment: 1 },
+            passwordResetTokenHash: null,
+            passwordResetCodeHash: null,
+            passwordResetTokenExpiresAt: null,
+            passwordResetRequestedAt: null,
+            passwordResetAttempts: 0,
+            passwordResetLockedUntil: null,
+          },
         });
 
-        if (!linkedGoogleUser || linkedGoogleUser.id !== user.id) {
+        if (result.count !== 1) {
           throw new UnauthorizedException(
-            'This account is linked to another Google account',
+            AuthService.INVALID_GOOGLE_LOGIN_MESSAGE,
           );
         }
 
-        this.ensureGoogleUserRole(linkedGoogleUser.role);
+        await transaction.refreshToken.updateMany({
+          where: {
+            userId: user.id,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: new Date(),
+          },
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new UnauthorizedException(
+          AuthService.INVALID_GOOGLE_LOGIN_MESSAGE,
+        );
       }
+
+      throw error;
     }
 
-    return this.generateTokenPair(user.id, user.role);
+    return this.generateTokenPair(user.id, user.role, user.authVersion + 1);
   }
 
   private ensureGoogleUserRole(role: Role): void {
     if (role !== Role.USER) {
-      throw new UnauthorizedException(
-        'Google sign-in is available only for customer accounts',
-      );
+      throw new UnauthorizedException(AuthService.INVALID_GOOGLE_LOGIN_MESSAGE);
     }
   }
 }

@@ -8,6 +8,7 @@ type JwtPayload = {
   sub?: unknown;
   exp?: unknown;
   tokenUse?: unknown;
+  authVersion?: unknown;
 };
 
 @Injectable()
@@ -40,11 +41,21 @@ export class OptionalJwtAuthGuard implements CanActivate {
       ) {
         const user = await this.prisma.user.findUnique({
           where: { id: payload.sub },
-          select: { id: true, role: true },
+          select: {
+            id: true,
+            role: true,
+            authVersion: true,
+          },
         });
 
-        if (user) {
-          request.user = user;
+        const tokenVersion =
+          payload.authVersion === undefined ? 0 : payload.authVersion;
+
+        if (user && user.authVersion === tokenVersion) {
+          request.user = {
+            id: user.id,
+            role: user.role,
+          };
         }
       }
     } catch {}

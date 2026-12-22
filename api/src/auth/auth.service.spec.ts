@@ -50,6 +50,10 @@ describe('AuthService', () => {
     vi.stubEnv('JWT_ACCESS_EXPIRES_IN', '15m');
     vi.stubEnv('JWT_REFRESH_EXPIRES_IN', '7d');
 
+    prismaService.$transaction.mockImplementation((callback) =>
+      callback(prismaService),
+    );
+
     service = new AuthService(
       jwtService as unknown as JwtService,
       usersService as unknown as UsersService,
@@ -174,17 +178,32 @@ describe('AuthService', () => {
         id: '1',
         tokenHash,
         userId: 'user-1',
+        authVersion: 0,
         expiresAt: new Date(Date.now() + 100000),
         revokedAt: new Date(),
         replacedBy: 'new-token-id',
       });
+
+      usersService.findAuthIdentity.mockResolvedValue({
+        id: 'user-1',
+        role: Role.USER,
+        authVersion: 0,
+      });
+
+      prismaService.refreshToken.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
 
       await expect(service.refresh(rawToken)).rejects.toThrow(
         'Token reuse detected. All sessions revoked.',
       );
 
       expect(prismaService.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { userId: 'user-1', revokedAt: null },
+        where: {
+          userId: 'user-1',
+          authVersion: 0,
+          revokedAt: null,
+        },
         data: { revokedAt: expect.any(Date) },
       });
     });
@@ -194,26 +213,45 @@ describe('AuthService', () => {
         id: 'old-token-id',
         tokenHash,
         userId: 'user-1',
+        authVersion: 0,
         expiresAt: new Date(Date.now() + 100000),
         revokedAt: null,
       });
+
       usersService.findAuthIdentity.mockResolvedValue({
         id: 'user-1',
         role: Role.USER,
+        authVersion: 0,
       });
-      usersService.findPublicById.mockResolvedValue({ id: 'user-1' });
+
+      usersService.findPublicById.mockResolvedValue({
+        id: 'user-1',
+      });
+
+      prismaService.refreshToken.updateMany.mockResolvedValue({
+        count: 1,
+      });
+
       prismaService.refreshToken.create.mockResolvedValue({
         id: 'new-token-id',
       });
+
       jwtService.sign.mockReturnValue('new-access-token');
 
       const result = await service.refresh(rawToken);
 
       expect(result.accessToken).toBe('new-access-token');
+
       expect(prismaService.refreshToken.update).toHaveBeenCalledWith({
         where: { id: 'old-token-id' },
-        data: { revokedAt: expect.any(Date), replacedBy: 'new-token-id' },
+        data: { replacedBy: 'new-token-id' },
       });
+
+      expect(jwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          authVersion: 0,
+        }),
+      );
     });
   });
 });
