@@ -643,7 +643,8 @@
       "linkDescriptionNoEmail": "An account with this email is already registered. Enter its password to link Google to it. You only need to do this once.",
       "linkSubmit": "Link Google",
       "forgotPassword": "Forgot password?",
-      "passwordInvalid": "Wrong password. Try again or reset it."
+      "passwordInvalid": "Wrong password. Try again or reset it.",
+      "or": "or"
     },
     "validation": {
       "email": "Enter a valid email",

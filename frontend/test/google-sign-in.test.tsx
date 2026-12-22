@@ -69,10 +69,6 @@ const tokenFor = (email: string) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '')}.signature`;
 
-vi.mock('@/providers/StorefrontThemeProvider', () => ({
-  useStorefrontTheme: () => ({ theme: 'light' }),
-}));
-
 vi.mock('@/store/useAuthStore', () => ({
   useAuthStore: (
     selector: (state: { loginWithGoogle: typeof mocks.login }) => unknown,
@@ -135,6 +131,11 @@ describe('GoogleSignIn', () => {
         expect.objectContaining({ client_id: 'test-client-id' }),
       );
     });
+    // The light button is used on both storefront themes.
+    expect(mocks.renderButton).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ theme: 'outline' }),
+    );
   });
 
   it('signs in and redirects to the safe return path', async () => {

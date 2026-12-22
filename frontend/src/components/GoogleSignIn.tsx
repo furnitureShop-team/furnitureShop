@@ -13,7 +13,6 @@ import {
 } from 'react';
 
 import { useAuthStore } from '@/store/useAuthStore';
-import { useStorefrontTheme } from '@/providers/StorefrontThemeProvider';
 import { getSafeReturnPath } from '@/lib/safeAuthRedirect';
 import { getGoogleClientId } from '@/lib/googleConfig';
 import { Link } from '@/i18n/navigation';
@@ -102,7 +101,6 @@ function ConfiguredGoogleSignIn({ clientId }: { clientId: string }) {
   const locale = useLocale() as (typeof routing.locales)[number];
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { theme } = useStorefrontTheme();
 
   const loginWithGoogle = useAuthStore((state) => state.loginWithGoogle);
 
@@ -207,8 +205,9 @@ function ConfiguredGoogleSignIn({ clientId }: { clientId: string }) {
     let lastWidth = 0;
 
     const renderButton = () => {
+      // As wide as the form fields; Google allows at most 400 px.
       const width = Math.min(
-        320,
+        400,
         Math.floor(element.getBoundingClientRect().width) || 280,
       );
 
@@ -219,7 +218,9 @@ function ConfiguredGoogleSignIn({ clientId }: { clientId: string }) {
 
       sdk.renderButton(element, {
         type: 'standard',
-        theme: theme === 'dark' ? 'filled_black' : 'outline',
+        // The light button reads well on both storefront themes; Google's
+        // dark one blends into the dark card.
+        theme: 'outline',
         size: 'large',
         text: 'continue_with',
         width,
@@ -245,7 +246,7 @@ function ConfiguredGoogleSignIn({ clientId }: { clientId: string }) {
 
       element.replaceChildren();
     };
-  }, [ready, clientId, locale, theme, pendingToken]);
+  }, [ready, clientId, locale, pendingToken]);
 
   const pendingEmail = pendingToken ? emailFromIdToken(pendingToken) : null;
 
@@ -282,7 +283,23 @@ function ConfiguredGoogleSignIn({ clientId }: { clientId: string }) {
       />
 
       {!pendingToken && (
-        <div ref={buttonRef} className="mx-auto w-full max-w-[320px]" />
+        <>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-gray-500">
+            <span
+              aria-hidden="true"
+              className="flex-1 border-t border-gray-200"
+            />
+            {t('or')}
+            <span
+              aria-hidden="true"
+              className="flex-1 border-t border-gray-200"
+            />
+          </div>
+          <div
+            ref={buttonRef}
+            className="google-signin-button mx-auto flex min-h-11 w-full max-w-[400px] justify-center"
+          />
+        </>
       )}
 
       {pendingToken && (
