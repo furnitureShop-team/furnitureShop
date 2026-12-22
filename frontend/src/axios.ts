@@ -128,6 +128,7 @@ axiosApi.interceptors.response.use(
       error.response?.status !== 401 ||
       !request ||
       request._retry ||
+      !request.headers.get('Authorization') ||
       request.url?.includes('/auth/')
     ) {
       return Promise.reject(error);
