@@ -58,6 +58,9 @@ for (const locale of ['ru', 'ky', 'en']) {
         });
       } else if (path === '/api/contacts') {
         await route.fulfill({ json: { contacts: [], socialLinks: [] } });
+      } else if (path === '/api/auth/google/config') {
+        // The login page asks whether Google sign-in is configured.
+        await route.fulfill({ json: { clientId: null } });
       } else {
         throw new Error(`Unexpected browser API request: ${path}`);
       }

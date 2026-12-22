@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Logger,
+  UnauthorizedException,
   type ArgumentsHost,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -77,6 +78,25 @@ describe('HttpExceptionFilter', () => {
     expect(Logger.prototype.error).toHaveBeenCalledTimes(
       status === 500 ? 1 : 0,
     );
+  });
+
+  it('passes a machine-readable code through', () => {
+    filter.catch(
+      new UnauthorizedException({
+        message: 'Google sign-in failed',
+        code: 'GOOGLE_LINK_PASSWORD_REQUIRED',
+        internal: 'not exposed',
+      }),
+      host,
+    );
+
+    expect(response.json).toHaveBeenCalledExactlyOnceWith({
+      statusCode: 401,
+      message: 'Google sign-in failed',
+      code: 'GOOGLE_LINK_PASSWORD_REQUIRED',
+      path: request.url,
+      timestamp: expect.any(String),
+    });
   });
 
   it('returns a generic HTTP 500 and logs an unexpected error', () => {

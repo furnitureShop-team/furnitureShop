@@ -44,6 +44,11 @@ model User {
   stockMovements      StockMovement[]
   roleChangesMade     RoleAssignmentAudit[] @relation("RoleAssignmentActor")
   roleChangesReceived RoleAssignmentAudit[] @relation("RoleAssignmentTarget")
+  notifications       Notification[]
+
+  supportConversations         SupportConversation[] @relation("SupportCustomer")
+  assignedSupportConversations SupportConversation[] @relation("SupportAssignee")
+  supportMessages              SupportMessage[]      @relation("SupportAuthor")
 }
 
 model Category {
@@ -201,10 +206,23 @@ model Review {
 }
 
 model Banner {
-  id        String    @id @default(uuid())
+  id        String          @id @default(uuid())
+  // SLIDER: homepage carousel; HERO: the large top block of the homepage.
+  placement BannerPlacement @default(SLIDER)
+  // Base texts are Russian; Ky/En are optional translations (fallback: Russian).
   title     String
+  titleKy   String?
+  titleEn   String?
+  subtitle   String?
+  subtitleKy String?
+  subtitleEn String?
+  buttonText   String?
+  buttonTextKy String?
+  buttonTextEn String?
   image     String
   alt       String?
+  altKy     String?
+  altEn     String?
   link      String?
   isActive  Boolean   @default(false)
   sortOrder Int       @default(0)
@@ -214,6 +232,12 @@ model Banner {
   updatedAt DateTime  @updatedAt
 
   @@index([isActive, sortOrder])
+  @@index([placement, isActive, sortOrder])
+}
+
+enum BannerPlacement {
+  SLIDER
+  HERO
 }
 
 // Committed before unlink: UUID filenames must never be referenced again.
@@ -472,4 +496,84 @@ model FinanceEntry {
 
   @@index([occurredOn])
   @@index([type, occurredOn])
+}
+
+// Staff notifications (one row per recipient, so read state is per user).
+// Delivered live over the /staff WebSocket namespace; REST is the source of
+// truth for the list and the unread counter.
+model Notification {
+  id       String           @id @default(uuid())
+  userId   String
+  type     NotificationType
+  // Order id or support conversation id the notification points to.
+  entityId String?
+  // Small display payload (customer name, order total, message preview).
+  data     Json
+  readAt   DateTime?        @db.Timestamptz(3)
+  // Bumped when an unread notification is refreshed (new chat message).
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([type, entityId])
+}
+
+enum NotificationType {
+  ORDER_CREATED
+  SUPPORT_CONVERSATION_CREATED
+  SUPPORT_MESSAGE
+}
+
+// Support chat between storefront visitors and managers (Task-223).
+// A guest is identified by an httpOnly cookie; only its SHA-256 is stored.
+model SupportConversation {
+  id                 String                    @id @default(uuid())
+  sessionTokenHash   String                    @unique
+  // Set when the customer was signed in: the conversation then belongs to
+  // the account (any device) and is never shown to the guest cookie.
+  userId             String?
+  visitorName        String
+  status             SupportConversationStatus @default(OPEN)
+  // Manager responsible for the conversation: set by the first reply.
+  assignedManagerId  String?
+  lastMessageAt      DateTime                  @default(now()) @db.Timestamptz(3)
+  customerLastReadAt DateTime?                 @db.Timestamptz(3)
+  managerLastReadAt  DateTime?                 @db.Timestamptz(3)
+  createdAt          DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                  @updatedAt @db.Timestamptz(3)
+
+  user            User?            @relation("SupportCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  assignedManager User?            @relation("SupportAssignee", fields: [assignedManagerId], references: [id], onDelete: SetNull)
+  messages        SupportMessage[]
+
+  @@index([status, lastMessageAt])
+  @@index([assignedManagerId])
+  @@index([userId, lastMessageAt])
+}
+
+model SupportMessage {
+  id             String               @id @default(uuid())
+  conversationId String
+  sender         SupportMessageSender
+  // Manager who wrote the message (null for customer messages).
+  authorId       String?
+  body           String
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+
+  conversation SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User?               @relation("SupportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+enum SupportConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum SupportMessageSender {
+  CUSTOMER
+  MANAGER
 }

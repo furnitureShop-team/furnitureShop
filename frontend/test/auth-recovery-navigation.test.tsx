@@ -76,6 +76,19 @@ afterEach(() => {
 });
 
 describe('authentication recovery navigation', () => {
+  it('does not refresh or redirect after an anonymous request returns 401', async () => {
+    session.accessToken = null;
+    const refresh = vi.spyOn(axios, 'post');
+    axiosApi.defaults.adapter = failWith(401);
+    mountProvider();
+
+    await expect(axiosApi.get('/cart')).rejects.toBeInstanceOf(AxiosError);
+
+    expect(refresh).not.toHaveBeenCalled();
+    expect(session.expireSession).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it.each(['#results', '#part#two', '#%not-encoded', ''])(
     'restores the exact recovery fragment %s after the client route commits',
     (hash) => {

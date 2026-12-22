@@ -1,6 +1,7 @@
 import {
   DeliveryFeeStatus,
   DeliveryMethod,
+  NotificationType,
   OrderStatus,
   Prisma,
   Role,
@@ -17,7 +18,9 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   toAdminOrderResponse,
   toPublicOrderResponse,
@@ -35,6 +38,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventoryService: InventoryService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async create(dto: CreateOrderDto, user?: { id: string; role: Role }) {
@@ -59,7 +63,7 @@ export class OrdersService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const order = await this.prisma.$transaction(async (tx) => {
       for (const productId of [...productIds].sort()) {
         await tx.$queryRaw(Prisma.sql`
           SELECT "id" FROM "Product" WHERE "id" = ${productId} FOR UPDATE
@@ -196,6 +200,16 @@ export class OrdersService {
 
       return order;
     });
+
+    // After commit, without waiting: staff are told about the new order.
+    void this.notifications?.notify(NotificationType.ORDER_CREATED, order.id, {
+      customerName: order.customerName,
+      totalAmount: String(order.totalAmount),
+      currency: order.currency,
+      itemsCount: dto.items.length,
+    });
+
+    return order;
   }
 
   async findAll(query: GetOrdersQueryDto) {

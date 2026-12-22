@@ -35,9 +35,12 @@ describe('AnalyticsReportService', () => {
     finance?: unknown[];
     categories?: unknown[];
     breakdowns?: Record<string, unknown[]>;
+    support?: unknown[];
   }) => {
     prisma.$queryRaw.mockImplementation((query: RawQuery) => {
       const sql = query.sql;
+      if (sql.includes('FROM "SupportConversation"'))
+        return Promise.resolve(answers.support ?? []);
       if (sql.includes('FROM "User"'))
         return Promise.resolve(answers.customers ?? []);
       if (sql.includes('FROM "FinanceEntry"'))
@@ -135,6 +138,9 @@ describe('AnalyticsReportService', () => {
       otherIncome: '0.00',
       expenses: '0.00',
       netProfit: '10000.00',
+      supportConversations: 0,
+      supportUnanswered: 0,
+      supportAverageResponseSeconds: null,
     });
     expect(report.totals.previous).toEqual({
       revenue: '2500.50',
@@ -147,6 +153,9 @@ describe('AnalyticsReportService', () => {
       otherIncome: '0.00',
       expenses: '0.00',
       netProfit: '2500.50',
+      supportConversations: 0,
+      supportUnanswered: 0,
+      supportAverageResponseSeconds: null,
     });
     expect(report.ordersByStatus).toEqual([
       { status: OrderStatus.NEW, count: 2 },
@@ -294,7 +303,33 @@ describe('AnalyticsReportService', () => {
     await service.getOverview({ from: '2026-12-01', to: '2026-12-07' });
 
     expect(prisma.product.findMany).not.toHaveBeenCalled();
-    expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
+    // series (orders, customers, finance) + support totals for both periods
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(5);
+  });
+
+  it('reports support chats, unanswered ones and the average first reply time', async () => {
+    answerRawQueries({
+      support: [{ conversations: 5, unanswered: 2, averageSeconds: 754.6 }],
+    });
+
+    const report = await service.getOverview({
+      from: '2026-12-01',
+      to: '2026-12-07',
+    });
+
+    expect(report.totals.current).toMatchObject({
+      supportConversations: 5,
+      supportUnanswered: 2,
+      supportAverageResponseSeconds: 755,
+    });
+    const supportQuery = prisma.$queryRaw.mock.calls
+      .map(([query]) => query as RawQuery)
+      .find((query) => query.sql.includes('FROM "SupportConversation"'));
+    expect(supportQuery?.sql).toContain(`m."sender" = 'MANAGER'`);
+    expect(supportQuery?.values).toEqual([
+      new Date('2026-11-30T18:00:00.000Z'),
+      new Date('2026-12-07T18:00:00.000Z'),
+    ]);
   });
 
   it('returns top products in the requested language', async () => {

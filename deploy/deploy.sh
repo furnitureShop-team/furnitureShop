@@ -53,6 +53,11 @@ fi
 
 log() { printf '\n==> %s\n' "$*"; }
 
+# Optional: without it the storefront simply hides the Google button.
+if [[ -z "${GOOGLE_CLIENT_ID:-}" ]]; then
+  log "WARNING: GOOGLE_CLIENT_ID is empty: Google sign-in is turned off"
+fi
+
 # ---- release state -----------------------------------------------------------------
 
 point_last_good() {

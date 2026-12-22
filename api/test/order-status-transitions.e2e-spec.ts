@@ -12,11 +12,20 @@ import {
   StockMovementType,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { CreateOrderDto } from '../src/orders/dto/create-order.dto.js';
 import { OrdersModule } from '../src/orders/orders.module.js';
 import { OrdersService } from '../src/orders/orders.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 
 type OrderKind = 'tracked' | 'untracked' | 'legacy';
 type StatusUpdate = Awaited<ReturnType<OrdersService['updateStatus']>>;
@@ -41,6 +50,10 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      // A new order notifies staff in the background; those queries would
+      // land in the transaction counts these tests measure.
+      .overrideProvider(NotificationsService)
+      .useValue({ notify: vi.fn().mockResolvedValue(undefined) })
       .compile();
 
     app = moduleFixture.createNestApplication();

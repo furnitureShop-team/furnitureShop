@@ -69,10 +69,23 @@ export const getCategories = cache(
   },
 );
 
-export const getActiveBanners = cache(async (): Promise<Banner[]> => {
-  const data = await fetchApi<Banner[]>('/banners', true);
-  return Array.isArray(data) ? data : [];
-});
+export const getActiveBanners = cache(
+  async (locale: 'ru' | 'ky' | 'en' = 'ru'): Promise<Banner[]> => {
+    const data = await fetchApi<Banner[]>(`/banners?locale=${locale}`, true);
+    return Array.isArray(data) ? data : [];
+  },
+);
+
+/** The configured hero banner, or null to keep the built-in hero block. */
+export const getHeroBanner = cache(
+  async (locale: 'ru' | 'ky' | 'en' = 'ru'): Promise<Banner | null> => {
+    const data = await fetchApi<{ banner?: Banner | null }>(
+      `/banners/hero?locale=${locale}`,
+      true,
+    );
+    return data?.banner ?? null;
+  },
+);
 
 export const getProductById = cache(
   async (

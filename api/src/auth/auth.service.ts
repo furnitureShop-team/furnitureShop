@@ -38,6 +38,16 @@ export class AuthService {
   private static readonly INVALID_GOOGLE_LOGIN_MESSAGE =
     'Google sign-in failed';
 
+  /**
+   * Linking Google to an existing password account. The Google user has
+   * proved they own the email, so telling them the account exists leaks
+   * nothing; the code lets the storefront ask for the password calmly
+   * instead of showing an error.
+   */
+  static readonly GOOGLE_LINK_PASSWORD_REQUIRED =
+    'GOOGLE_LINK_PASSWORD_REQUIRED';
+  static readonly GOOGLE_LINK_PASSWORD_INVALID = 'GOOGLE_LINK_PASSWORD_INVALID';
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly usersService: UsersService,
@@ -708,6 +718,14 @@ export class AuthService {
     };
   }
 
+  private googleLinkError(code?: string) {
+    return new UnauthorizedException(
+      code
+        ? { message: AuthService.INVALID_GOOGLE_LOGIN_MESSAGE, code }
+        : AuthService.INVALID_GOOGLE_LOGIN_MESSAGE,
+    );
+  }
+
   private async linkGoogleIdentity(
     user: {
       id: string;
@@ -725,21 +743,24 @@ export class AuthService {
       return this.generateTokenPair(user.id, user.role, user.authVersion);
     }
 
-    if (
-      user.googleId ||
-      !password ||
-      Buffer.byteLength(password, 'utf8') > 72
-    ) {
+    if (user.googleId) {
       throw new UnauthorizedException(AuthService.INVALID_GOOGLE_LOGIN_MESSAGE);
     }
 
-    const passwordMatches = await bcrypt.compare(
-      password,
-      user.password ?? this.dummyPasswordHash,
-    );
+    if (!password) {
+      throw this.googleLinkError(
+        user.password ? AuthService.GOOGLE_LINK_PASSWORD_REQUIRED : undefined,
+      );
+    }
+
+    const passwordMatches =
+      Buffer.byteLength(password, 'utf8') <= 72 &&
+      (await bcrypt.compare(password, user.password ?? this.dummyPasswordHash));
 
     if (!user.password || !passwordMatches) {
-      throw new UnauthorizedException(AuthService.INVALID_GOOGLE_LOGIN_MESSAGE);
+      throw this.googleLinkError(
+        user.password ? AuthService.GOOGLE_LINK_PASSWORD_INVALID : undefined,
+      );
     }
 
     try {

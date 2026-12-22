@@ -116,6 +116,7 @@ export interface ReportFormat {
   number: (value: number) => string;
   percent: (value: number) => string;
   share: (value: number) => string;
+  duration: (value: number) => string;
 }
 
 export interface ReportInput extends ReportData {
@@ -139,7 +140,14 @@ const REPORT_KPIS: Record<ReportType, readonly AnalyticsKpiId[]> = {
   ],
   products: ['itemsSold', 'revenue', 'averageOrderValue', 'deliveredOrders'],
   finance: ['revenue', 'otherIncome', 'totalIncome', 'expenses', 'netProfit'],
-  customers: ['newCustomers', 'orders', 'deliveredOrders', 'averageOrderValue'],
+  customers: [
+    'newCustomers',
+    'orders',
+    'deliveredOrders',
+    'averageOrderValue',
+    'supportConversations',
+    'supportResponseTime',
+  ],
   full: ANALYTICS_KPI_IDS,
 };
 
@@ -170,7 +178,9 @@ export function buildReportModel(input: ReportInput): ReportModel {
           ? format.money(value)
           : kpi.kind === 'percent'
             ? format.share(value)
-            : format.number(value);
+            : kpi.kind === 'duration'
+              ? format.duration(value)
+              : format.number(value);
       const change =
         kpi.kind === 'percent'
           ? current - previous
@@ -178,7 +188,9 @@ export function buildReportModel(input: ReportInput): ReportModel {
 
       let trend: Trend = 'flat';
       let changeText = t('kpi.noChange');
-      if (change === null) {
+      if (kpi.kind === 'duration' && current <= 0) {
+        changeText = '—';
+      } else if (change === null) {
         trend = 'new';
         changeText = t('kpi.newValue');
       } else if (Math.abs(change) >= 0.05) {

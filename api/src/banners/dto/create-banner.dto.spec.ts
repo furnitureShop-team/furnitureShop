@@ -181,4 +181,29 @@ describe('CreateBannerDto', () => {
       validate({ ...validBanner, alt: 'a'.repeat(256) }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('accepts a hero placement with optional translations and clears blank ones', async () => {
+    const dto = (await validate({
+      ...validBanner,
+      placement: 'HERO',
+      titleKy: '  Ыңгайлуу үй  ',
+      titleEn: '   ',
+      subtitle: 'Мебель для дома',
+      buttonText: 'В каталог',
+    })) as CreateBannerDto;
+
+    expect(dto.placement).toBe('HERO');
+    expect(dto.titleKy).toBe('Ыңгайлуу үй');
+    expect(dto.titleEn).toBeNull();
+    expect(dto.subtitle).toBe('Мебель для дома');
+  });
+
+  it('rejects an unknown placement and overlong translations', async () => {
+    await expect(
+      validate({ ...validBanner, placement: 'FOOTER' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      validate({ ...validBanner, buttonTextEn: 'x'.repeat(61) }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

@@ -105,6 +105,13 @@ export class AuthController {
     };
   }
 
+  /** Public: the storefront shows the Google button only when this is set. */
+  @Get('google/config')
+  googleConfig(@Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    return { clientId: this.googleIdentityService.getClientId() };
+  }
+
   @Throttle(authThrottle('login'))
   @Post('google')
   @HttpCode(HttpStatus.OK)

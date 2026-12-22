@@ -1322,9 +1322,12 @@ only their own products and categories.
 
 ## Вход через Google
 
-API принимает Google ID token через `POST /auth/google`. Один и тот же ID
-клиента OAuth 2.0 типа **Web application** нужно настроить во фронтенде и
-передать API через переменную окружения `GOOGLE_CLIENT_ID`.
+API принимает Google ID token через `POST /auth/google`. ID клиента OAuth 2.0
+типа **Web application** задаётся в одном месте — в переменной окружения API
+`GOOGLE_CLIENT_ID` (локально `api/.env`, на сервере `/opt/furnitureshop/.env`).
+Витрина получает его во время работы через `GET /auth/google/config`
+(`{ "clientId": "…" | null }`), поэтому пересобирать фронтенд не нужно.
+Пустое значение выключает вход: кнопка Google просто не показывается.
 
 ### Настройка Google Cloud
 
@@ -1335,10 +1338,10 @@ API принимает Google ID token через `POST /auth/google`. Один 
 4. Добавьте адреса витрины в поле **Authorized JavaScript origins**:
   - `http://localhost:3000` — для локальной разработки;
   - `https://<домен-витрины>` — для production.
-5. Укажите полученный идентификатор клиента в переменной `GOOGLE_CLIENT_ID`
-   для API.
-6. Укажите тот же идентификатор клиента во фронтенде для Google Identity
-   Services.
+5. Переведите экран согласия в статус **In production**, иначе войти смогут
+   только тестовые пользователи.
+6. Укажите полученный идентификатор клиента в переменной `GOOGLE_CLIENT_ID`
+   для API и перезапустите API.
 
 В **Authorized JavaScript origins** указываются только схема, домен и, при
 необходимости, порт. Не добавляйте путь API или другие пути.

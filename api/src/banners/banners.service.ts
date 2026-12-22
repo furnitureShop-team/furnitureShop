@@ -10,7 +10,26 @@ import {
   assertStoredBannerImageExists,
 } from './banner-image-storage.js';
 import { assertApprovedBannerImageUrl } from './banner-image-policy.js';
-import { Prisma } from '@prisma/client';
+import { BannerPlacement, Prisma } from '@prisma/client';
+import {
+  localizeBanner,
+  publicBannerSelect,
+  type LocalizedBanner,
+} from './banner-localization.js';
+import type { SupportedLocale } from '../common/utils/localized-catalog-text.js';
+import { BANNER_TRANSLATION_FIELDS } from './dto/banner-text.decorator.js';
+
+type BannerTextFields = Partial<
+  Record<(typeof BANNER_TRANSLATION_FIELDS)[number], string | null>
+>;
+
+function pickBannerTexts(dto: BannerTextFields): BannerTextFields {
+  const result: BannerTextFields = {};
+  for (const field of BANNER_TRANSLATION_FIELDS) {
+    if (dto[field] !== undefined) result[field] = dto[field];
+  }
+  return result;
+}
 
 function isBannerPeriodConstraintError(error: unknown): boolean {
   const isKnownConstraintError =
@@ -42,12 +61,30 @@ export class BannersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  findActive() {
+  /** Active, scheduled slider banners with texts in the requested language. */
+  async findActive(locale: SupportedLocale = 'ru'): Promise<LocalizedBanner[]> {
+    const banners = await this.findScheduled(BannerPlacement.SLIDER);
+    return banners.map((banner) => localizeBanner(banner, locale));
+  }
+
+  /**
+   * The hero shown now: the first active scheduled HERO banner (by sortOrder,
+   * then newest). null means the storefront keeps its built-in hero block.
+   */
+  async findHero(
+    locale: SupportedLocale = 'ru',
+  ): Promise<LocalizedBanner | null> {
+    const [hero] = await this.findScheduled(BannerPlacement.HERO, 1);
+    return hero ? localizeBanner(hero, locale) : null;
+  }
+
+  private findScheduled(placement: BannerPlacement, take?: number) {
     const now = new Date();
 
     return this.prisma.banner.findMany({
       where: {
         isActive: true,
+        placement,
         AND: [
           {
             OR: [{ startsAt: null }, { startsAt: { lte: now } }],
@@ -58,16 +95,8 @@ export class BannersService {
         ],
       },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-      select: {
-        id: true,
-        title: true,
-        image: true,
-        alt: true,
-        link: true,
-        sortOrder: true,
-        startsAt: true,
-        endsAt: true,
-      },
+      take,
+      select: publicBannerSelect,
     });
   }
 
@@ -75,11 +104,7 @@ export class BannersService {
     return this.prisma.banner.findMany({
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
       select: {
-        id: true,
-        title: true,
-        image: true,
-        alt: true,
-        link: true,
+        ...publicBannerSelect,
         isActive: true,
         sortOrder: true,
         startsAt: true,
@@ -120,7 +145,9 @@ export class BannersService {
       await this.assertImageAvailable(db, image);
       return db.banner.create({
         data: {
+          placement: dto.placement,
           title: dto.title,
+          ...pickBannerTexts(dto),
           image,
           alt: dto.alt,
           link: dto.link,
@@ -178,7 +205,9 @@ export class BannersService {
         .update({
           where: { id },
           data: {
+            placement: dto.placement,
             title: dto.title,
+            ...pickBannerTexts(dto),
             image: uploadedImageUrl ?? dto.image,
             alt: dto.alt,
             link: dto.link,

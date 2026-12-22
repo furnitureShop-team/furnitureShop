@@ -55,6 +55,15 @@ export interface AnalyticsTotals {
   expenses: string;
   /** revenue + otherIncome - expenses */
   netProfit: string;
+  /** Support chats started in the period (one per visitor session). */
+  supportConversations: number;
+  /** Of those, chats a manager has not answered yet. */
+  supportUnanswered: number;
+  /**
+   * Average time from the start of a chat to the first manager reply, in
+   * seconds, over the answered chats of the period; null without any.
+   */
+  supportAverageResponseSeconds: number | null;
 }
 
 export interface AnalyticsSeriesPoint {
@@ -324,7 +333,7 @@ export class AnalyticsReportService {
   private async getTotals(range: UtcRange, period: DatePeriod) {
     const createdAt = { gte: range.start, lt: range.endExclusive };
 
-    const [statusGroups, newCustomers, items, financeGroups] =
+    const [statusGroups, newCustomers, items, financeGroups, support] =
       await Promise.all([
         this.prisma.order.groupBy({
           by: ['status'],
@@ -342,6 +351,7 @@ export class AnalyticsReportService {
           where: { occurredOn: dateOnlyRange(period) },
           _sum: { amount: true },
         }),
+        this.getSupportTotals(range),
       ]);
 
     const statusCounts = new Map<OrderStatus, number>();
@@ -378,9 +388,42 @@ export class AnalyticsReportService {
       otherIncome: money(otherIncome),
       expenses: money(expenses),
       netProfit: money(revenue.plus(otherIncome).minus(expenses)),
+      ...support,
     };
 
     return { totals, statusCounts };
+  }
+
+  // Support chat columns are timestamptz, so the UTC range applies directly.
+  // First reply = earliest manager message of each chat.
+  private async getSupportTotals(range: UtcRange) {
+    const [row] = await this.prisma.$queryRaw<
+      {
+        conversations: number;
+        unanswered: number;
+        averageSeconds: number | null;
+      }[]
+    >(Prisma.sql`
+      SELECT
+        COUNT(*)::int AS "conversations",
+        COUNT(*) FILTER (WHERE reply."firstReplyAt" IS NULL)::int AS "unanswered",
+        AVG(EXTRACT(EPOCH FROM (reply."firstReplyAt" - c."createdAt")))::float8
+          AS "averageSeconds"
+      FROM "SupportConversation" c
+      LEFT JOIN LATERAL (
+        SELECT MIN(m."createdAt") AS "firstReplyAt"
+        FROM "SupportMessage" m
+        WHERE m."conversationId" = c."id" AND m."sender" = 'MANAGER'
+      ) reply ON TRUE
+      WHERE c."createdAt" >= ${range.start} AND c."createdAt" < ${range.endExclusive}
+    `);
+
+    return {
+      supportConversations: row?.conversations ?? 0,
+      supportUnanswered: row?.unanswered ?? 0,
+      supportAverageResponseSeconds:
+        row?.averageSeconds == null ? null : Math.round(row.averageSeconds),
+    };
   }
 
   // "createdAt" is stored as UTC without a time zone: convert it to the store
