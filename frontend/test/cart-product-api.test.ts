@@ -16,7 +16,10 @@ test('guest cart product lookup uses the same-origin API route', async () => {
   const product = { id: 'product/1', name: 'Sofa' };
   const client = createClient(async (input) => {
     const url = input instanceof Request ? input.url : String(input);
-    assert.equal(url, 'https://shop.example/api/products/product%2F1');
+    assert.equal(
+      url,
+      'https://shop.example/api/products/product%2F1?locale=ru',
+    );
     return Response.json(product);
   });
 

@@ -100,7 +100,12 @@ function isProductPage(value: unknown): value is ProductPage {
 
 export async function fetchPublicProductsPage(
   filters: PublicProductFilters = {},
-  options: { baseUrl?: string; signal?: AbortSignal } = {},
+  options: {
+    baseUrl?: string;
+    signal?: AbortSignal;
+    headers?: HeadersInit;
+    noStore?: boolean;
+  } = {},
 ): Promise<ProductPage> {
   const url = buildPublicProductsUrl(filters, options.baseUrl);
   const signal = options.signal;
@@ -108,10 +113,11 @@ export async function fetchPublicProductsPage(
   let response: Response;
   try {
     response = await fetch(url, {
-      ...(filters.search?.trim()
+      ...(options.noStore || filters.search?.trim()
         ? { cache: 'no-store' as const }
         : { next: { revalidate: 60 } }),
       ...(signal && { signal }),
+      ...(options.headers && { headers: options.headers }),
     });
   } catch (error) {
     if (signal?.aborted) throw error;

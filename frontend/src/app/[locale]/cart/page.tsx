@@ -47,9 +47,9 @@ export default function CartPage() {
 
   useEffect(() => {
     if (hydrated) {
-      void refreshCart();
+      void refreshCart(locale);
     }
-  }, [hydrated, refreshCart]);
+  }, [hydrated, refreshCart, locale]);
 
   useEffect(() => {
     if (!user || activeSection !== 'orders') return;
@@ -129,7 +129,7 @@ export default function CartPage() {
 
         <button
           type="button"
-          onClick={() => void refreshCart()}
+          onClick={() => void refreshCart(locale)}
           className={`rounded-xl bg-brand px-6 py-3 hover:bg-brand-hover ${focusClass}`}
         >
           {t('retry')}

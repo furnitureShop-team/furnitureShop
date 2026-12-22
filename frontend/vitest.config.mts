@@ -18,6 +18,7 @@ export default defineConfig({
       'test/admin-icon-action.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/admin-user-create.test.tsx',
+      'test/admin-user-revoke.test.tsx',
       'test/custom-select.test.tsx',
       'test/storefront-banner.test.tsx',
       'test/product-image-compatibility.test.tsx',

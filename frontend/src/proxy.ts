@@ -56,6 +56,8 @@ export default function proxy(request: NextRequest) {
     }
     requestHeaders.delete(ingressSecretHeader);
     requestHeaders.delete('x-real-ip');
+    requestHeaders.delete('x-ssr-catalog-secret');
+    requestHeaders.delete('x-ssr-client-ip');
 
     return NextResponse.next({ request: { headers: requestHeaders } });
   }

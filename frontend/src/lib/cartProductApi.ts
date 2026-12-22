@@ -26,10 +26,12 @@ export async function getPublicProductById(
 export async function getGuestCartProduct(
   axiosApi: Pick<AxiosInstance, 'get'>,
   productId: string,
+  locale = 'ru',
 ): Promise<Product | null> {
   try {
     const { data } = await axiosApi.get<Product>(
       `/products/${encodeURIComponent(productId)}`,
+      { params: { locale } },
     );
     return data;
   } catch (error) {

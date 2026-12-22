@@ -1,12 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
-import { Prisma, Role, RoleAssignmentAction } from '@prisma/client';
+import { Prisma, Role, RoleAssignmentAction, type User } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { Role as UserRole, User } from '@prisma/client';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception.js';
 import type { FindManagedUsersDto } from './dto/find-managed-users.dto.js';
 import type { CreateManagedUserDto } from './dto/create-managed-user.dto.js';
@@ -14,6 +15,14 @@ import {
   createPaginatedResult,
   getPaginationArgs,
 } from '../common/utils/pagination.util.js';
+import {
+  isManagedRoleUpdate,
+  isManagedStaffRole,
+  managedRoleUpdateMessage,
+  managedStaffRoleMessage,
+  managedStaffRoles,
+  type ManagedRoleUpdate,
+} from './managed-staff-roles.js';
 
 const publicUserSelect = {
   id: true,
@@ -40,8 +49,33 @@ const managedUserSelect = {
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
+type StaffCreationAudit = {
+  actorId: string;
+  previousRole: Role | null;
+  newRole: Role;
+};
+
+function canRevokeStaffAccess(
+  actorId: string,
+  targetUserId: string,
+  creations: StaffCreationAudit[],
+): boolean {
+  const [creation] = creations;
+
+  return (
+    actorId !== targetUserId &&
+    creations.length === 1 &&
+    !!creation &&
+    creation.actorId === actorId &&
+    creation.previousRole === null &&
+    isManagedRoleUpdate(creation.newRole)
+  );
+}
+
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   findByEmail(email: string): Promise<User | null> {
@@ -73,32 +107,72 @@ export class UsersService {
     });
   }
 
-  async findAllForRoleManagement({ search, page, limit }: FindManagedUsersDto) {
+  async findAllForRoleManagement(
+    actorId: string,
+    { search, page, limit }: FindManagedUsersDto,
+  ) {
     const normalizedSearch = search?.trim();
-    const where: Prisma.UserWhereInput = normalizedSearch
-      ? {
-          OR: [
-            { email: { contains: normalizedSearch, mode: 'insensitive' } },
-            { username: { contains: normalizedSearch, mode: 'insensitive' } },
-            {
-              displayName: {
-                contains: normalizedSearch,
-                mode: 'insensitive',
-              },
+
+    const where: Prisma.UserWhereInput = {
+      role: { in: [...managedStaffRoles] },
+      ...(normalizedSearch && {
+        OR: [
+          {
+            email: {
+              contains: normalizedSearch,
+              mode: 'insensitive',
             },
-          ],
-        }
-      : {};
+          },
+          {
+            username: {
+              contains: normalizedSearch,
+              mode: 'insensitive',
+            },
+          },
+          {
+            displayName: {
+              contains: normalizedSearch,
+              mode: 'insensitive',
+            },
+          },
+        ],
+      }),
+    };
+
     const pagination = { page, limit };
-    const [data, total] = await Promise.all([
+
+    const [users, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        select: managedUserSelect,
+        select: {
+          ...managedUserSelect,
+          roleChangesReceived: {
+            where: {
+              action: RoleAssignmentAction.USER_CREATED,
+            },
+            select: {
+              actorId: true,
+              previousRole: true,
+              newRole: true,
+            },
+            take: 2,
+          },
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         ...getPaginationArgs(pagination),
       }),
+
       this.prisma.user.count({ where }),
     ]);
+
+    const data = users.map(({ roleChangesReceived, ...user }) => ({
+      ...user,
+      canRevokeStaffAccess: canRevokeStaffAccess(
+        actorId,
+        user.id,
+        roleChangesReceived,
+      ),
+    }));
 
     return createPaginatedResult(data, total, pagination);
   }
@@ -140,6 +214,10 @@ export class UsersService {
   }
 
   async createManagedUser(actorId: string, dto: CreateManagedUserDto) {
+    if (!isManagedStaffRole(dto.role)) {
+      throw new BadRequestException(managedStaffRoleMessage);
+    }
+
     if (Buffer.byteLength(dto.password, 'utf8') > 72) {
       throw new BadRequestException('Password must be at most 72 bytes');
     }
@@ -191,12 +269,21 @@ export class UsersService {
     }
   }
 
-  updateManagedRole(
+  async updateManagedRole(
     actorId: string,
     id: string,
-    role: Exclude<UserRole, 'ADMIN'>,
+    role: ManagedRoleUpdate,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    if (!isManagedRoleUpdate(role)) {
+      throw new BadRequestException(managedRoleUpdateMessage);
+    }
+
+    if (id === actorId) {
+      throw new ForbiddenException('You cannot change your own role');
+    }
+
+    const revokesStaffAccess = role === Role.USER;
+    const user = await this.prisma.$transaction(async (tx) => {
       const target = await tx.user.findUnique({
         where: { id },
         select: { id: true, role: true },
@@ -206,10 +293,31 @@ export class UsersService {
         throw new ResourceNotFoundException('User', id);
       }
 
-      if (target.role === Role.ADMIN) {
+      if (!isManagedStaffRole(target.role)) {
         throw new BadRequestException(
-          'Administrator roles cannot be changed through this endpoint',
+          'Only staff roles can be changed through this endpoint',
         );
+      }
+
+      if (revokesStaffAccess) {
+        const creations = await tx.roleAssignmentAudit.findMany({
+          where: {
+            targetUserId: id,
+            action: RoleAssignmentAction.USER_CREATED,
+          },
+          select: {
+            actorId: true,
+            previousRole: true,
+            newRole: true,
+          },
+          take: 2,
+        });
+
+        if (!canRevokeStaffAccess(actorId, id, creations)) {
+          throw new ForbiddenException(
+            'Only the verified creator can revoke staff access',
+          );
+        }
       }
 
       const previousRole = target.role;
@@ -248,5 +356,15 @@ export class UsersService {
 
       return updatedUser;
     });
+
+    if (revokesStaffAccess) {
+      this.logger.log({
+        event: 'staff.access_revoked',
+        actorId,
+        targetUserId: id,
+      });
+    }
+
+    return user;
   }
 }

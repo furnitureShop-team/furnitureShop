@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { CatalogThrottlerGuard } from './common/guards/catalog-throttler.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { getAuthRateLimits } from './auth/auth-rate-limit.config.js';
 import { CartModule } from './cart/cart.module.js';
@@ -53,7 +54,7 @@ import { FinanceModule } from './finance/finance.module.js';
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: CatalogThrottlerGuard,
     },
   ],
 })
