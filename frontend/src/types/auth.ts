@@ -47,10 +47,4 @@ export interface GoogleLoginCredentials {
 }
 
 export type GoogleLoginResult =
-  | 'success'
-  | 'passwordRequired'
-  | 'staff'
-  | 'unauthorized'
-  | 'rateLimit'
-  | 'network'
-  | 'error';
+  'success' | 'unauthorized' | 'rateLimit' | 'network' | 'error';

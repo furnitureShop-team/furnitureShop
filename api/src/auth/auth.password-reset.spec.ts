@@ -61,6 +61,7 @@ describe('AuthService password recovery', () => {
     prismaService.user.findUnique.mockResolvedValue({
       id: 'user-id',
       email: 'person@example.com',
+      authVersion: 0,
     });
 
     const startedAt = Date.now();
@@ -72,7 +73,11 @@ describe('AuthService password recovery', () => {
     expect(response).toEqual(GENERIC_RESPONSE);
     expect(prismaService.user.findUnique).toHaveBeenCalledWith({
       where: { email: 'person@example.com' },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+        authVersion: true,
+      },
     });
     const reservation = prismaService.user.updateMany.mock.calls[0][0];
     expect(reservation.where.AND).toHaveLength(2);
@@ -171,6 +176,8 @@ describe('AuthService password recovery', () => {
     expect(update.data.passwordResetCodeHash).toBeNull();
     expect(update.data.passwordResetTokenHash).toBeNull();
     expect(update.data.passwordResetAttempts).toBe(0);
+    expect(update.data.googleId).toBeNull();
+    expect(update.data.authVersion).toEqual({ increment: 1 });
     expect(await bcrypt.compare('new-password', update.data.password)).toBe(
       true,
     );

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { ProductCard } from '@/components/ProductCard';
@@ -15,10 +16,27 @@ import {
   getImageRemotePatterns,
   prepareBannerImage,
 } from '@/lib/imageRemotePatterns';
+import { buildPageMetadata, pageLocale } from '@/lib/seo/metadata';
 
 const imageRemotePatterns = getImageRemotePatterns();
 const DEFAULT_HERO_IMAGE =
   'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?q=80&w=2000';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const locale = await pageLocale(params);
+  const seo = await getTranslations({ locale, namespace: 'Seo.home' });
+  return buildPageMetadata({
+    locale,
+    path: '/',
+    title: seo('title'),
+    absoluteTitle: true,
+    description: seo('description'),
+  });
+}
 
 export default async function Home() {
   const [t, requestedLocale] = await Promise.all([

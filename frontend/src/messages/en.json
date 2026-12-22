@@ -1,4 +1,13 @@
 {
+  "ConfirmationDialog": {
+    "refreshError": "The action succeeded, but the list could not be refreshed. Reload the page.",
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "pending": "Processing…",
+    "success": "Action completed.",
+    "error": "Unable to complete the action. Please try again."
+  },
   "StorefrontSearch": {
     "title": "Search furniture",
     "resultsTitle": "Search results",
@@ -194,6 +203,19 @@
     "unavailableTitle": "Order confirmation is unavailable",
     "unavailableMessage": "We could not load the order details. Please try again later or contact support with your order ID.",
     "priceUnavailable": "Price unavailable"
+  },
+  "OrderSummary": {
+    "itemsSubtotal": "Items subtotal",
+    "deliveryFee": "Delivery fee",
+    "feePending": "Awaiting confirmation",
+    "feeConfirmed": "{amount} (confirmed)",
+    "feeLegacyUnknown": "Confirmation information unavailable",
+    "feeDependsOnMethod": "Depends on delivery method",
+    "total": "Total amount payable",
+    "totalPending": "To be confirmed. Our manager will contact you.",
+    "recordedTotal": "Recorded order total",
+    "priceUnavailable": "Price unavailable",
+    "courierNotice": "The courier delivery fee will be agreed upon after you place your order."
   },
   "MyOrders": {
     "title": "My orders",
@@ -608,13 +630,12 @@
       "forgotPasswordLink": "Forgot password?"
     },
     "google": {
-      "passwordRequired": "Enter your existing account password to link Google.",
+      "passwordRequired": "If you already have an account, try confirming sign-in with your password.",
+      "unauthorized": "Unable to sign in. Check your credentials or try again.",
       "password": "Account password",
       "confirm": "Confirm",
       "cancel": "Cancel",
       "loading": "Signing in...",
-      "staff": "Staff members must sign in with a password.",
-      "unauthorized": "Unable to verify your account. Check your password or try signing in again.",
       "rateLimit": "Too many attempts. Please try again later.",
       "network": "Unable to connect to Google or the server. Please try again.",
       "error": "Unable to sign in with Google."
@@ -1249,6 +1270,45 @@
       "INSTAGRAM": "Instagram",
       "WHATSAPP": "WhatsApp",
       "TELEGRAM": "Telegram"
+    }
+  },
+  "Seo": {
+    "defaultDescription": "Baha is an online furniture store for home and office: sofas, wardrobes, tables and chairs with delivery.",
+    "home": {
+      "title": "Baha — online furniture store for home and office",
+      "description": "Modern furniture for home and office at the Baha online store: new arrivals, sales and popular categories. Quality materials and thoughtful design."
+    },
+    "catalog": {
+      "description": "Baha furniture catalog: furniture for home and office with photos, prices and availability.",
+      "saleDescription": "Furniture on sale at the Baha online store: current promotions and special prices.",
+      "newDescription": "New furniture at the Baha online store: the latest models for home and office.",
+      "hitTitle": "Best sellers",
+      "hitDescription": "Best sellers at the Baha online store: the furniture customers choose most often.",
+      "categoryDescription": "{category} at the Baha furniture store: models with photos, prices and availability.",
+      "unknownCategory": "Category not found",
+      "pageSuffix": "page {page}"
+    },
+    "product": {
+      "description": "{name} — {category}. Photos, specifications and price at the Baha furniture store.",
+      "descriptionWithoutCategory": "{name}. Photos, specifications and price at the Baha furniture store.",
+      "unavailable": "Product temporarily unavailable"
+    },
+    "contacts": {
+      "description": "Contact the Baha furniture store: phone, address, messengers and social media."
+    },
+    "search": {
+      "title": "Catalog search"
+    },
+    "private": {
+      "cart": "Cart",
+      "checkout": "Checkout",
+      "login": "Sign in",
+      "register": "Sign up",
+      "forgotPassword": "Password recovery",
+      "resetPassword": "New password",
+      "orderConfirmation": "Order placed",
+      "admin": "Admin panel",
+      "favorites": "Favorites"
     }
   },
   "SupportChat": {

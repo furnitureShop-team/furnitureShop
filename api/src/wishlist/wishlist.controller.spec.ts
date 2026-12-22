@@ -53,7 +53,11 @@ describe('Wishlist HTTP contract and access', () => {
             user: {
               findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
                 userIds.includes(where.id)
-                  ? { id: where.id, role: Role.USER }
+                  ? {
+                      id: where.id,
+                      role: Role.USER,
+                      authVersion: 0,
+                    }
                   : null,
               ),
             },

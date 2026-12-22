@@ -32,15 +32,27 @@ describe('Admin orders pagination HTTP API', () => {
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
         if (where.id === 'manager') {
-          return { id: 'manager', role: Role.MANAGER };
+          return {
+            id: 'manager',
+            role: Role.MANAGER,
+            authVersion: 0,
+          };
         }
 
         if (where.id === 'admin') {
-          return { id: 'admin', role: Role.ADMIN };
+          return {
+            id: 'admin',
+            role: Role.ADMIN,
+            authVersion: 0,
+          };
         }
 
         if (where.id === 'user') {
-          return { id: 'user', role: Role.USER };
+          return {
+            id: 'user',
+            role: Role.USER,
+            authVersion: 0,
+          };
         }
 
         return null;

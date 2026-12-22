@@ -60,6 +60,7 @@ describe('OptionalJwtAuthGuard', () => {
     const user = {
       id: 'user-1',
       role: Role.USER,
+      authVersion: 0,
     };
 
     request.headers.authorization = 'Bearer access-token';
@@ -68,6 +69,7 @@ describe('OptionalJwtAuthGuard', () => {
       sub: 'user-1',
       exp: Math.floor(Date.now() / 1000) + 60,
       tokenUse: 'access',
+      authVersion: 0,
     });
 
     prismaService.user.findUnique.mockResolvedValue(user);
@@ -78,10 +80,38 @@ describe('OptionalJwtAuthGuard', () => {
 
     expect(prismaService.user.findUnique).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      select: { id: true, role: true },
+      select: {
+        id: true,
+        role: true,
+        authVersion: true,
+      },
     });
 
-    expect(request.user).toEqual(user);
+    expect(request.user).toEqual({
+      id: user.id,
+      role: user.role,
+    });
+  });
+
+  it('rejects an outdated access token version', async () => {
+    request.headers.authorization = 'Bearer access-token';
+
+    jwtService.verifyAsync.mockResolvedValue({
+      sub: 'user-1',
+      exp: Math.floor(Date.now() / 1000) + 60,
+      tokenUse: 'access',
+      authVersion: 0,
+    });
+
+    prismaService.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: Role.USER,
+      authVersion: 1,
+    });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+
+    expect(request.user).toBeUndefined();
   });
 
   it.each([
