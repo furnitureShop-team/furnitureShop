@@ -133,6 +133,7 @@ POSTGRES_PASSWORD=deploy-test-db
 JWT_SECRET=deploy-test-jwt-secret-0123456789abcdef
 JWT_REFRESH_SECRET=deploy-test-refresh-secret-0123456789abcdef
 INGRESS_SHARED_SECRET=deploy-test-ingress-secret
+SSR_CATALOG_SECRET=deploy-test-ssr-secret-0123456789abcdef
 ENV
 }
 acme_ok=https://pebble:14000/dir
