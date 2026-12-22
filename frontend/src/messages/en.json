@@ -195,6 +195,19 @@
     "unavailableMessage": "We could not load the order details. Please try again later or contact support with your order ID.",
     "priceUnavailable": "Price unavailable"
   },
+  "OrderSummary": {
+    "itemsSubtotal": "Items subtotal",
+    "deliveryFee": "Delivery fee",
+    "feePending": "Awaiting confirmation",
+    "feeConfirmed": "{amount} (confirmed)",
+    "feeLegacyUnknown": "Confirmation information unavailable",
+    "feeDependsOnMethod": "Depends on delivery method",
+    "total": "Total amount payable",
+    "totalPending": "To be confirmed. Our manager will contact you.",
+    "recordedTotal": "Recorded order total",
+    "priceUnavailable": "Price unavailable",
+    "courierNotice": "The courier delivery fee will be agreed upon after you place your order."
+  },
   "MyOrders": {
     "title": "My orders",
     "loading": "Loading your orders...",
