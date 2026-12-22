@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, MaxLength } from 'class-validator';
 
 export class ForgotPasswordDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -8,4 +8,8 @@ export class ForgotPasswordDto {
   @IsEmail()
   @MaxLength(320)
   email!: string;
+
+  @IsOptional()
+  @IsIn(['ru', 'ky', 'en'])
+  locale?: 'ru' | 'ky' | 'en';
 }

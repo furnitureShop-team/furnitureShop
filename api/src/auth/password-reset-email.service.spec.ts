@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 const mailerMocks = vi.hoisted(() => ({
   createTransport: vi.fn(),
   sendMail: vi.fn(),
+  close: vi.fn(),
 }));
 
 vi.mock('nodemailer', () => ({
@@ -16,8 +17,10 @@ describe('PasswordResetEmailService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mailerMocks.sendMail.mockReset();
     mailerMocks.createTransport.mockReturnValue({
       sendMail: mailerMocks.sendMail,
+      close: mailerMocks.close,
     });
     vi.stubEnv('SMTP_HOST', 'localhost');
     vi.stubEnv('SMTP_PORT', '1025');
@@ -30,7 +33,26 @@ describe('PasswordResetEmailService', () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it('sends a localized reset link with its 10-minute expiry through the configured sandbox', async () => {
+  it('validates SMTP during application initialization before any delivery', () => {
+    vi.stubEnv('SMTP_PORT', 'invalid');
+    expect(() => service.onModuleInit()).toThrow('SMTP_PORT');
+    expect(mailerMocks.createTransport).not.toHaveBeenCalled();
+  });
+
+  it('closes the transport when sending fails', async () => {
+    mailerMocks.sendMail.mockRejectedValueOnce(new Error('SMTP failure'));
+    await expect(
+      service.sendPasswordResetEmail(
+        'person@example.test',
+        'https://shop.example/ru/reset-password?token=test',
+        '12345678',
+        'ru',
+      ),
+    ).rejects.toThrow('SMTP failure');
+    expect(mailerMocks.close).toHaveBeenCalledOnce();
+  });
+
+  it('sends a localized reset link with its two-minute expiry through the configured sandbox', async () => {
     const resetUrl =
       'http://localhost:3000/ky/reset-password?token=secure-token';
     const code = '00123456';
@@ -46,6 +68,9 @@ describe('PasswordResetEmailService', () => {
       host: 'localhost',
       port: 1025,
       secure: false,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
     });
     expect(mailerMocks.sendMail).toHaveBeenCalledWith({
       from: 'Furniture Shop <no-reply@example.test>',
@@ -76,6 +101,9 @@ describe('PasswordResetEmailService', () => {
       host: 'localhost',
       port: 1025,
       secure: false,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: { user: 'sandbox-user', pass: 'sandbox-password' },
     });
   });

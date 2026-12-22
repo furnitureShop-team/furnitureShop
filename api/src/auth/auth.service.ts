@@ -1,7 +1,5 @@
 import {
   BadRequestException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -14,12 +12,12 @@ import type { RegisterDto } from './dto/register.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PasswordResetEmailService } from './password-reset-email.service.js';
+import { describePasswordResetMailFailure } from './password-reset-email.config.js';
 import type { GoogleIdentity } from './google-identity.service.js';
 
 const PASSWORD_RESET_TTL_MS = 2 * 60 * 1000;
 const PASSWORD_RESET_RESEND_COOLDOWN_MS = 2 * 60 * 1000;
 const PASSWORD_RESET_MAX_ATTEMPTS = 5;
-const PASSWORD_RESET_LOCKOUT_MS = 60 * 60 * 1000;
 const PASSWORD_RESET_RESEND_SECONDS = PASSWORD_RESET_RESEND_COOLDOWN_MS / 1000;
 
 @Injectable()
@@ -190,7 +188,7 @@ export class AuthService {
     return this.generateTokenPair(user.id, user.role, user.authVersion);
   }
 
-  async requestPasswordReset(email: string, acceptLanguage?: string) {
+  async requestPasswordReset(email: string, requestedLocale?: string) {
     const normalizedEmail = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -198,6 +196,11 @@ export class AuthService {
         id: true,
         email: true,
         authVersion: true,
+        passwordResetTokenHash: true,
+        passwordResetCodeHash: true,
+        passwordResetTokenExpiresAt: true,
+        passwordResetRequestedAt: true,
+        passwordResetAttempts: true,
       },
     });
 
@@ -216,19 +219,13 @@ export class AuthService {
         where: {
           id: user.id,
           authVersion: user.authVersion,
-          AND: [
-            {
-              OR: [
-                { passwordResetLockedUntil: null },
-                { passwordResetLockedUntil: { lte: now } },
-              ],
-            },
-            {
-              OR: [
-                { passwordResetRequestedAt: null },
-                { passwordResetRequestedAt: { lte: cooldownExpiresAt } },
-              ],
-            },
+          passwordResetTokenHash: user.passwordResetTokenHash,
+          passwordResetCodeHash: user.passwordResetCodeHash,
+          passwordResetRequestedAt: user.passwordResetRequestedAt,
+          passwordResetAttempts: user.passwordResetAttempts,
+          OR: [
+            { passwordResetRequestedAt: null },
+            { passwordResetRequestedAt: { lte: cooldownExpiresAt } },
           ],
         },
         data: {
@@ -243,7 +240,7 @@ export class AuthService {
 
       if (reservation.count === 1) {
         try {
-          const locale = this.getResetLocale(acceptLanguage);
+          const locale = this.getResetLocale(requestedLocale);
           const resetUrl = this.buildPasswordResetUrl(token, locale);
           await this.passwordResetEmailService.sendPasswordResetEmail(
             user.email,
@@ -251,8 +248,35 @@ export class AuthService {
             code,
             locale,
           );
-        } catch {
-          this.logger.error('Password reset email delivery failed');
+        } catch (error) {
+          this.logger.error(
+            `Password reset email delivery failed: ${describePasswordResetMailFailure(error)}`,
+          );
+          try {
+            // Compare-and-set: never restore a consumed, modified or newer challenge.
+            await this.prisma.user.updateMany({
+              where: {
+                id: user.id,
+                authVersion: user.authVersion,
+                passwordResetTokenHash: tokenHash,
+                passwordResetCodeHash: codeHash,
+                passwordResetRequestedAt: now,
+                passwordResetAttempts: 0,
+              },
+              data: {
+                passwordResetTokenHash: user.passwordResetTokenHash,
+                passwordResetCodeHash: user.passwordResetCodeHash,
+                passwordResetTokenExpiresAt: user.passwordResetTokenExpiresAt,
+                passwordResetRequestedAt: user.passwordResetRequestedAt,
+                passwordResetAttempts: user.passwordResetAttempts,
+                passwordResetLockedUntil: null,
+              },
+            });
+          } catch {
+            this.logger.error(
+              'Password reset delivery recovery failed: DATABASE',
+            );
+          }
         }
       }
     }
@@ -299,10 +323,7 @@ export class AuthService {
         where: {
           passwordResetTokenHash: tokenHash,
           passwordResetTokenExpiresAt: { gt: now },
-          OR: [
-            { passwordResetLockedUntil: null },
-            { passwordResetLockedUntil: { lte: now } },
-          ],
+          passwordResetAttempts: { lt: PASSWORD_RESET_MAX_ATTEMPTS },
         },
         select: { id: true },
       });
@@ -330,10 +351,7 @@ export class AuthService {
           id: userId,
           ...credentialWhere,
           passwordResetTokenExpiresAt: { gt: new Date() },
-          OR: [
-            { passwordResetLockedUntil: null },
-            { passwordResetLockedUntil: { lte: new Date() } },
-          ],
+          passwordResetAttempts: { lt: PASSWORD_RESET_MAX_ATTEMPTS },
         },
         data: {
           password: hashedPassword,
@@ -374,34 +392,23 @@ export class AuthService {
       },
     });
 
-    if (user?.passwordResetLockedUntil && user.passwordResetLockedUntil > now) {
-      throw new HttpException(
-        'Password recovery is locked. Try again in one hour.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     if (
       !user ||
       !user.passwordResetCodeHash ||
       !user.passwordResetTokenExpiresAt ||
-      user.passwordResetTokenExpiresAt <= now
+      user.passwordResetTokenExpiresAt <= now ||
+      user.passwordResetAttempts >= PASSWORD_RESET_MAX_ATTEMPTS
     ) {
       throw new BadRequestException('Invalid or expired password reset code');
     }
 
     const codeHash = this.hashResetCode(user.id, code);
     if (codeHash !== user.passwordResetCodeHash) {
-      const isLocked = await this.recordInvalidResetCode(
+      await this.recordInvalidResetCode(
         user.id,
         user.passwordResetCodeHash,
         now,
       );
-      if (isLocked) {
-        throw new HttpException(
-          'Password recovery is locked. Try again in one hour.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
       throw new BadRequestException('Invalid or expired password reset code');
     }
 
@@ -615,79 +622,41 @@ export class AuthService {
       .digest('hex');
   }
 
-  private recordInvalidResetCode(
+  private async recordInvalidResetCode(
     userId: string,
     codeHash: string,
     now: Date,
-  ): Promise<boolean> {
-    return this.prisma.$transaction(async (transaction) => {
+  ): Promise<void> {
+    await this.prisma.$transaction(async (transaction) => {
       await transaction.user.updateMany({
         where: {
           id: userId,
           passwordResetCodeHash: codeHash,
           passwordResetTokenExpiresAt: { gt: now },
           passwordResetAttempts: { lt: PASSWORD_RESET_MAX_ATTEMPTS },
-          OR: [
-            { passwordResetLockedUntil: null },
-            { passwordResetLockedUntil: { lte: now } },
-          ],
         },
         data: { passwordResetAttempts: { increment: 1 } },
       });
-
-      const state = await transaction.user.findUnique({
-        where: { id: userId },
-        select: {
-          passwordResetCodeHash: true,
-          passwordResetAttempts: true,
-          passwordResetLockedUntil: true,
-        },
-      });
-
-      if (!state || state.passwordResetCodeHash !== codeHash) return false;
-      if (
-        state.passwordResetLockedUntil &&
-        state.passwordResetLockedUntil > now
-      ) {
-        return true;
-      }
-      if (state.passwordResetAttempts < PASSWORD_RESET_MAX_ATTEMPTS) {
-        return false;
-      }
-
-      const lockedUntil = new Date(now.getTime() + PASSWORD_RESET_LOCKOUT_MS);
-      const lock = await transaction.user.updateMany({
+      // Both statements hold the same row lock until commit; concurrent guesses
+      // cannot reset or exceed the attempt budget of this challenge.
+      await transaction.user.updateMany({
         where: {
           id: userId,
           passwordResetCodeHash: codeHash,
           passwordResetAttempts: { gte: PASSWORD_RESET_MAX_ATTEMPTS },
-          OR: [
-            { passwordResetLockedUntil: null },
-            { passwordResetLockedUntil: { lte: now } },
-          ],
         },
         data: {
-          passwordResetLockedUntil: lockedUntil,
           passwordResetTokenHash: null,
           passwordResetCodeHash: null,
           passwordResetTokenExpiresAt: null,
+          passwordResetLockedUntil: null,
         },
       });
-      return lock.count === 1;
     });
   }
 
-  private getResetLocale(acceptLanguage?: string): 'ru' | 'ky' | 'en' {
-    const requestedLocale = acceptLanguage
-      ?.split(',')[0]
-      ?.split('-')[0]
-      ?.trim()
-      .toLowerCase();
-    return requestedLocale === 'ru' ||
-      requestedLocale === 'ky' ||
-      requestedLocale === 'en'
-      ? requestedLocale
-      : 'ru';
+  private getResetLocale(locale?: string): 'ru' | 'ky' | 'en' {
+    return locale === 'ky' || locale === 'en' ? locale : 'ru';
   }
 
   private buildPasswordResetUrl(token: string, locale: string): string {
