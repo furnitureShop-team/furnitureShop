@@ -43,7 +43,7 @@ set -a; source .env; set +a
 
 missing=()
 for var in SITE_DOMAIN API_DOMAIN ACME_EMAIL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD \
-           JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET; do
+           JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET SSR_CATALOG_SECRET; do
   [[ -n "${!var:-}" ]] || missing+=("$var")
 done
 if (( ${#missing[@]} )); then

@@ -22,7 +22,8 @@ POSTGRES_PASSWORD="$(openssl rand -hex 16)"
 JWT_SECRET="$(openssl rand -hex 32)"
 JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
 INGRESS_SHARED_SECRET="$(openssl rand -hex 32)"
-export POSTGRES_PASSWORD JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET
+SSR_CATALOG_SECRET="$(openssl rand -hex 32)"
+export POSTGRES_PASSWORD JWT_SECRET JWT_REFRESH_SECRET INGRESS_SHARED_SECRET SSR_CATALOG_SECRET
 export AUTH_LOGIN_LIMIT=2 AUTH_LOGIN_TTL_MS=600000
 
 project=furnitureshop-ingress-test
@@ -112,6 +113,50 @@ expect "api through nginx" "$(request client-a "$API_DOMAIN" /categories)" 200
 
 check_quota "site /api/auth/login" "$SITE_DOMAIN" /api/auth/login client-a client-b
 check_quota "api /auth/login" "$API_DOMAIN" /auth/login client-c client-d
+
+# SSR traffic must survive an exhausted ordinary budget at the Next.js peer IP.
+# Exhausting one verified visitor's SSR budget must still leave another visitor
+# working. Run enough requests in one Node process to keep this check fast.
+exhaust_catalog() { # optional SSR visitor IP; empty means ordinary peer quota
+  compose exec -T frontend node --input-type=module - "$1" <<'NODE'
+const ip = process.argv[2];
+const headers = ip ? {
+  'x-ssr-client-ip': ip,
+  'x-ssr-catalog-secret': process.env.SSR_CATALOG_SECRET,
+} : {};
+let lastStatus;
+for (let i = 0; i < 61; i++) {
+  const response = await fetch(`${process.env.SSR_API_URL}/products?limit=1`, { headers });
+  lastStatus = response.status;
+  await response.text();
+  if (![200, 429].includes(lastStatus)) throw new Error(`Unexpected HTTP ${lastStatus}`);
+}
+if (lastStatus !== 429) throw new Error('Catalog quota was not enforced');
+NODE
+}
+
+catalog_body() {
+  compose exec -T "$1" curl -fsS --max-time 20 --cacert /certs/ca.pem \
+    --resolve "$SITE_DOMAIN:443:172.29.0.10" "https://$SITE_DOMAIN/en/catalog"
+}
+
+exhaust_catalog ""
+catalog_error='<p class="font-medium">Could not load catalog products.</p>'
+body="$(catalog_body client-c)"
+[[ "$body" != *"$catalog_error"* ]] || fail "SSR shares the Next.js peer quota"
+pass "SSR works after exhausting the ordinary Next.js peer budget"
+exhaust_catalog 172.29.0.23
+body="$(catalog_body client-c)"
+[[ "$body" == *"$catalog_error"* ]] || fail "SSR visitor quota is not enforced"
+body="$(catalog_body client-d)"
+[[ "$body" != *"$catalog_error"* ]] || fail "SSR visitors share a budget"
+pass "one SSR visitor is limited while another still loads the catalog"
+
+# Even a known test secret cannot activate the internal policy on the API domain.
+# If nginx lets these through, the exhausted SSR quota above returns 429.
+expect "public API strips SSR credentials and client identity" \
+  "$(request client-c "$API_DOMAIN" /products -H "X-SSR-Catalog-Secret: $SSR_CATALOG_SECRET" \
+    -H 'X-SSR-Client-IP: 172.29.0.23')" 200
 
 for target in frontend:3000 api:3001; do
   if compose exec -T client-a curl -sS -o /dev/null --max-time 5 "http://$target/" 2>/dev/null; then

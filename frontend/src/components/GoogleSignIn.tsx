@@ -57,7 +57,7 @@ function getGoogleIdApi(): GoogleIdApi | undefined {
   return (window as GoogleWindow).google?.accounts?.id;
 }
 
-type GoogleError = Exclude<GoogleLoginResult, 'success' | 'passwordRequired'>;
+type GoogleError = Exclude<GoogleLoginResult, 'success'>;
 
 export default function GoogleSignIn() {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
@@ -112,14 +112,9 @@ function ConfiguredGoogleSignIn({ clientId }: { clientId: string }) {
           return;
         }
 
-        if (result === 'passwordRequired') {
+        if (result === 'unauthorized') {
           setPendingToken(idToken);
-
-          if (accountPassword) {
-            setError('unauthorized');
-          }
-
-          return;
+          setPassword('');
         }
 
         setError(result);

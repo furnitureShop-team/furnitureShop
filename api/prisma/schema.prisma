@@ -14,6 +14,7 @@ model User {
   displayName                 String?
   password                    String?
   googleId                    String?   @unique
+  authVersion                 Int       @default(0)
   passwordResetTokenHash      String?   @unique
   passwordResetTokenExpiresAt DateTime?
   passwordResetCodeHash       String?
@@ -256,6 +257,7 @@ model RefreshToken {
   id         String    @id @default(uuid())
   tokenHash  String    @unique
   userId     String
+  authVersion   Int    @default(0)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt  DateTime
   revokedAt  DateTime?

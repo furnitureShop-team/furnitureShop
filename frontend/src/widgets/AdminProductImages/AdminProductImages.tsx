@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmationDialog } from '@/components/useConfirmationDialog';
+
 import Image from 'next/image';
 import { AdminIconButton } from '@/components/AdminIconAction';
 import { ChangeEvent, useState } from 'react';
@@ -26,6 +28,7 @@ export default function AdminProductImages({
 }: AdminProductImagesProps) {
   const t = useTranslations('AdminProductImages');
   const accessT = useTranslations('CatalogAccess');
+  const { ask, dialog, successText } = useConfirmationDialog();
 
   const [images, setImages] = useState(
     [...initialImages].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -36,6 +39,8 @@ export default function AdminProductImages({
   const [savingId, setSavingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteSuccess, setDeleteSuccess] = useState('');
+  const confirmationT = useTranslations('ConfirmationDialog');
 
   const refreshImages = async () => {
     const product = await getAdminProduct(productId);
@@ -46,6 +51,7 @@ export default function AdminProductImages({
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setDeleteSuccess('');
     setError(null);
 
     const selectedFile = event.target.files?.[0] ?? null;
@@ -66,6 +72,7 @@ export default function AdminProductImages({
   };
 
   const handleUpload = async () => {
+    setDeleteSuccess('');
     if (!file) {
       return;
     }
@@ -104,6 +111,7 @@ export default function AdminProductImages({
   };
 
   const handleSave = async (image: AdminProductImage) => {
+    setDeleteSuccess('');
     setSavingId(image.id);
     setError(null);
 
@@ -124,6 +132,7 @@ export default function AdminProductImages({
   };
 
   const handleSetMain = async (imageId: string) => {
+    setDeleteSuccess('');
     setSavingId(imageId);
     setError(null);
 
@@ -142,18 +151,21 @@ export default function AdminProductImages({
     }
   };
 
-  const handleDelete = async (image: AdminProductImage) => {
-    if (!window.confirm(t('deleteConfirm'))) {
-      return;
-    }
-
+  const performDelete = async (image: AdminProductImage) => {
     setDeletingId(image.id);
     setError(null);
+    setDeleteSuccess('');
 
     try {
       await deleteAdminProductImage(productId, image.id);
-
-      await refreshImages();
+      // Reflect the successful mutation even if the subsequent read fails.
+      setImages((current) => current.filter((item) => item.id !== image.id));
+      setDeleteSuccess(successText);
+      try {
+        await refreshImages();
+      } catch {
+        setError(confirmationT('refreshError'));
+      }
     } catch (requestError) {
       setError(
         getCatalogMutationErrorMessage(requestError, accessT, t('deleteError')),
@@ -163,14 +175,30 @@ export default function AdminProductImages({
     }
   };
 
+  const handleDelete = (image: AdminProductImage) => {
+    if (isUploading || savingId !== null || deletingId !== null) return;
+    ask(`${t('deleteConfirm')}\n${image.alt || t('preview')}`, () =>
+      performDelete(image),
+    );
+  };
+
   return (
     <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
+      {dialog}
       <div>
         <h2 className="text-lg font-semibold text-gray-900">{t('title')}</h2>
 
         <p className="mt-1 text-sm text-gray-500">{t('description')}</p>
       </div>
 
+      {deleteSuccess && (
+        <p
+          role="status"
+          className="mt-5 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700"
+        >
+          {deleteSuccess}
+        </p>
+      )}
       {error && (
         <div
           role="alert"
@@ -284,7 +312,9 @@ export default function AdminProductImages({
                 <AdminIconButton
                   action="delete"
                   label={deletingId === image.id ? t('deleting') : t('delete')}
-                  disabled={deletingId === image.id}
+                  disabled={
+                    isUploading || savingId !== null || deletingId !== null
+                  }
                   aria-busy={deletingId === image.id}
                   onClick={() => void handleDelete(image)}
                 />

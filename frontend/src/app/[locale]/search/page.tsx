@@ -1,8 +1,18 @@
 import type { Metadata } from 'next';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { SearchPageContent } from '@/components/search/SearchPageContent';
+import { pageLocale } from '@/lib/seo/metadata';
 
-export const metadata: Metadata = { robots: { index: false, follow: true } };
+// Search results are not indexed, but their links are followed.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const locale = await pageLocale(params);
+  const seo = await getTranslations({ locale, namespace: 'Seo.search' });
+  return { title: seo('title'), robots: { index: false, follow: true } };
+}
 
 export default async function SearchPage({
   searchParams,
