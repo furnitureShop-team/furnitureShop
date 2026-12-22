@@ -10,12 +10,15 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: [
+      'test/confirmation-dialog.test.tsx',
+      'test/admin-deletion-confirmation.test.tsx',
       'test/admin-banners.test.tsx',
       'test/admin-header-locale.test.tsx',
       'test/admin-orders-status.test.tsx',
       'test/admin-icon-action.test.tsx',
       'test/admin-user-role.test.tsx',
       'test/admin-user-create.test.tsx',
+      'test/admin-user-revoke.test.tsx',
       'test/custom-select.test.tsx',
       'test/storefront-banner.test.tsx',
       'test/product-image-compatibility.test.tsx',

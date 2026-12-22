@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmationDialog } from '@/components/useConfirmationDialog';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -29,6 +31,7 @@ const socialPlatforms: SocialPlatform[] = ['INSTAGRAM', 'WHATSAPP', 'TELEGRAM'];
 
 export default function AdminContactsPage() {
   const t = useTranslations('AdminContacts');
+  const { ask, dialog } = useConfirmationDialog();
 
   const [contacts, setContacts] = useState<StoreContact[]>([]);
   const [socialLinks, setSocialLinks] = useState<StoreSocialLink[]>([]);
@@ -198,11 +201,7 @@ export default function AdminContactsPage() {
     setSuccess('');
   };
 
-  const handleDeleteContact = async (contact: StoreContact) => {
-    if (!window.confirm(t('deleteConfirm'))) {
-      return;
-    }
-
+  const performDeleteContact = async (contact: StoreContact) => {
     try {
       setError('');
       setSuccess('');
@@ -222,11 +221,7 @@ export default function AdminContactsPage() {
     }
   };
 
-  const handleDeleteSocialLink = async (link: StoreSocialLink) => {
-    if (!window.confirm(t('deleteConfirm'))) {
-      return;
-    }
-
+  const performDeleteSocialLink = async (link: StoreSocialLink) => {
     try {
       setError('');
       setSuccess('');
@@ -244,6 +239,18 @@ export default function AdminContactsPage() {
       console.error('Failed to delete social link:', requestError);
       setError(t('deleteError'));
     }
+  };
+
+  const handleDeleteContact = (contact: StoreContact) => {
+    ask(`${t('deleteConfirm')}\n${contact.value}`, () =>
+      performDeleteContact(contact),
+    );
+  };
+
+  const handleDeleteSocialLink = (link: StoreSocialLink) => {
+    ask(`${t('deleteConfirm')}\n${link.platform}: ${link.url}`, () =>
+      performDeleteSocialLink(link),
+    );
   };
 
   if (isLoading) {
@@ -268,6 +275,7 @@ export default function AdminContactsPage() {
 
   return (
     <div className="space-y-8">
+      {dialog}
       <header>
         <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
         <p className="mt-2 text-gray-600">{t('description')}</p>

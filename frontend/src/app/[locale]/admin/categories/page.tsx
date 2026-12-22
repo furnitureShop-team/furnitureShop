@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmationDialog } from '@/components/useConfirmationDialog';
+
 import axios from 'axios';
 import { AdminIconButton } from '@/components/AdminIconAction';
 import { type SubmitEvent, useEffect, useState } from 'react';
@@ -103,6 +105,8 @@ export default function AdminCategoriesPage() {
   );
 
   const accessT = useTranslations('CatalogAccess');
+  const { ask, dialog } = useConfirmationDialog();
+  const confirmationT = useTranslations('ConfirmationDialog');
   const t = useTranslations('AdminCategories');
 
   useEffect(() => {
@@ -149,26 +153,37 @@ export default function AdminCategoriesPage() {
     });
   };
 
-  const handleDelete = async (category: AdminCategory) => {
-    const confirmed = window.confirm(
-      t('deleteConfirm', { name: category.name }),
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
+  const performDelete = async (category: AdminCategory) => {
     try {
       setError('');
       setSuccess('');
 
       await deleteAdminCategory(category.id);
-
-      const updatedCategories = await getAdminCategories();
-
-      setCategories(updatedCategories);
-
+      const removeDeleted = (items: AdminCategory[]): AdminCategory[] =>
+        items
+          .filter((item) => item.id !== category.id)
+          .map((item) => ({
+            ...item,
+            ...(item.children
+              ? { children: removeDeleted(item.children) }
+              : {}),
+          }));
+      setCategories(removeDeleted);
       setSuccess(t('deleteSuccess'));
+      if (editingCategoryId === category.id) {
+        setEditingCategoryId(null);
+        setName('');
+        setNameKy('');
+        setNameEn('');
+        setSlug('');
+        setSegment('COMMON');
+        setParentId('');
+      }
+      try {
+        setCategories(await getAdminCategories());
+      } catch {
+        setError(confirmationT('refreshError'));
+      }
     } catch (requestError) {
       console.error('Failed to delete category:', requestError);
 
@@ -177,6 +192,12 @@ export default function AdminCategoriesPage() {
         getCatalogMutationErrorMessage(requestError, accessT, t('deleteError')),
       );
     }
+  };
+
+  const handleDelete = (category: AdminCategory) => {
+    ask(t('deleteConfirm', { name: category.name }), () =>
+      performDelete(category),
+    );
   };
 
   const handleCancelEdit = () => {
@@ -272,6 +293,7 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-8">
+      {dialog}
       <div>
         <h1 className="text-3xl font-bold text-gray-900">{t('title')}</h1>
 
@@ -405,7 +427,11 @@ export default function AdminCategoriesPage() {
           </p>
         )}
 
-        {success && <p className="mt-4 text-sm text-green-600">{success}</p>}
+        {success && (
+          <p role="status" className="mt-4 text-sm text-green-600">
+            {success}
+          </p>
+        )}
 
         <div className="mt-6 flex gap-3">
           <button
