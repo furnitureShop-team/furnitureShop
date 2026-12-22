@@ -40,34 +40,58 @@ describe('UsersService role management', () => {
     vi.restoreAllMocks();
   });
 
-  it('lists users with safe fields, case-insensitive search, and shared pagination', async () => {
-    const users = [
-      { id: 'manager-id', email: 'manager@example.com', role: Role.MANAGER },
-    ];
-    prisma.user.findMany.mockResolvedValue(users);
+  it('lists staff with safe fields, permissions, search, and pagination', async () => {
+    const manager = {
+      id: 'manager-id',
+      email: 'manager@example.com',
+      role: Role.MANAGER,
+    };
+
+    prisma.user.findMany.mockResolvedValue([
+      {
+        ...manager,
+        roleChangesReceived: [
+          {
+            actorId: 'admin-id',
+            previousRole: null,
+            newRole: Role.MANAGER,
+          },
+        ],
+      },
+    ]);
+
     prisma.user.count.mockResolvedValue(1);
 
     await expect(
-      service.findAllForRoleManagement({
+      service.findAllForRoleManagement('admin-id', {
         search: '  MANAGER  ',
         page: 2,
         limit: 10,
       }),
     ).resolves.toEqual({
-      data: users,
+      data: [
+        {
+          ...manager,
+          canRevokeStaffAccess: true,
+        },
+      ],
       total: 1,
       page: 2,
       limit: 10,
       totalPages: 1,
     });
+
     const where = {
-      role: { in: [Role.MANAGER, Role.WAREHOUSE] },
+      role: {
+        in: [Role.MANAGER, Role.WAREHOUSE],
+      },
       OR: [
         { email: { contains: 'MANAGER', mode: 'insensitive' } },
         { username: { contains: 'MANAGER', mode: 'insensitive' } },
         { displayName: { contains: 'MANAGER', mode: 'insensitive' } },
       ],
     };
+
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where,
       select: {
@@ -78,11 +102,23 @@ describe('UsersService role management', () => {
         role: true,
         userType: true,
         createdAt: true,
+        roleChangesReceived: {
+          where: {
+            action: 'USER_CREATED',
+          },
+          select: {
+            actorId: true,
+            previousRole: true,
+            newRole: true,
+          },
+          take: 2,
+        },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       skip: 10,
       take: 10,
     });
+
     expect(prisma.user.count).toHaveBeenCalledWith({ where });
   });
 
