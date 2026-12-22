@@ -177,4 +177,34 @@ describe('notifications store', () => {
     expect(store().unread.items).toEqual([]);
     expect(store().unreadCount).toBe(0);
   });
+
+  it('counts a read once when the server confirms it to the same tab', async () => {
+    useNotificationsStore.setState({
+      unread: {
+        ...store().unread,
+        items: [
+          item('a', '2026-12-22T10:00:00Z'),
+          item('b', '2026-12-22T09:00:00Z'),
+          item('c', '2026-12-22T08:00:00Z'),
+        ],
+      },
+      unreadCount: 3,
+    });
+    vi.mocked(api.markNotificationRead).mockResolvedValue(undefined);
+
+    await store().markRead('a');
+    // notification:read is broadcast to every tab of the user, this one too.
+    store().applyRead({ ids: ['a'] });
+
+    expect(store().unreadCount).toBe(2);
+    expect(ids(store().unread.items)).toEqual(['b', 'c']);
+  });
+
+  it('still counts reads from another tab of items not loaded here', () => {
+    useNotificationsStore.setState({ unreadCount: 5 });
+    store().applyRead({ ids: ['elsewhere'] });
+    expect(store().unreadCount).toBe(4);
+    store().applyRead({ ids: ['elsewhere'] }); // repeated confirmation
+    expect(store().unreadCount).toBe(4);
+  });
 });

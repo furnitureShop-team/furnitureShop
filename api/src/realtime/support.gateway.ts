@@ -20,7 +20,13 @@ import { SUPPORT_NAMESPACE, conversationRoom } from './realtime.events.js';
 export const MAX_SOCKETS_PER_CONVERSATION = 5;
 
 type SupportSocket = Socket & {
-  data: { conversationId?: string; counted?: boolean };
+  data: {
+    conversationId?: string;
+    counted?: boolean;
+    /** Signed-in sockets: when the access token expires (ms). */
+    expiresAt?: number;
+    expiry?: ReturnType<typeof setTimeout>;
+  };
 };
 
 /**
@@ -69,6 +75,7 @@ export class SupportGateway
         );
         // The storefront refreshes the token and reconnects.
         if (!user) throw new Error('unauthorized');
+        socket.data.expiresAt = user.expiresAt;
         conversation = await this.prisma.supportConversation.findFirst({
           where: { userId: user.id },
           orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
@@ -110,9 +117,22 @@ export class SupportGateway
     );
     socket.data.counted = true;
     await socket.join(conversationRoom(id));
+
+    // An account's chat is private: like the staff socket, it is closed
+    // when the access token expires, and the storefront reconnects with a
+    // fresh one. Guest sockets (cookie) have no token to expire.
+    if (socket.data.expiresAt !== undefined) {
+      const expiry = setTimeout(
+        () => socket.disconnect(true),
+        Math.max(socket.data.expiresAt - Date.now(), 0),
+      );
+      expiry.unref?.();
+      socket.data.expiry = expiry;
+    }
   }
 
   handleDisconnect(socket: SupportSocket) {
+    if (socket.data.expiry) clearTimeout(socket.data.expiry);
     const id = socket.data.conversationId;
     if (!id || !socket.data.counted) return;
     const open = (this.socketsPerConversation.get(id) ?? 1) - 1;

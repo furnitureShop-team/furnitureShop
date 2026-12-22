@@ -21,7 +21,7 @@ import { RealtimeEvent } from './realtime.events.js';
 const SECRET = 'x'.repeat(48);
 const ALLOWED_ORIGIN = 'https://shop.example.com';
 
-const users: Record<string, { id: string; role: Role }> = {
+const users: Record<string, { id: string; role: Role; authVersion: number }> = {
   admin: { id: 'admin-1', role: Role.ADMIN, authVersion: 0 },
   manager: { id: 'manager-1', role: Role.MANAGER, authVersion: 0 },
   customer: { id: 'customer-1', role: Role.USER, authVersion: 0 },

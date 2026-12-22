@@ -195,4 +195,23 @@ describe('SupportGateway (Socket.IO)', () => {
       'no_conversation',
     );
   });
+
+  it('closes a signed-in socket when its access token expires', async () => {
+    const customer = connect(undefined, {
+      token: jwt.sign({ sub: 'user-1', tokenUse: 'access' }, { expiresIn: 1 }),
+    });
+    await connected(customer);
+
+    const reason = await new Promise<string>((resolve) =>
+      customer.once('disconnect', resolve),
+    );
+    expect(reason).toBe('io server disconnect');
+  });
+
+  it('keeps a guest socket open: a cookie has no token to expire', async () => {
+    const guest = connect(`support_session=${tokenB}`);
+    await connected(guest);
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    expect(guest.connected).toBe(true);
+  });
 });

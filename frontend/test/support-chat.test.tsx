@@ -243,4 +243,25 @@ describe('storefront support chat', () => {
     await user.click(screen.getByRole('button', { name: 'Open support chat' }));
     expect(await screen.findByText('Do you deliver?')).toBeTruthy();
   });
+
+  it('reconnects with a fresh token after the server closes an expired socket', async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({ user: customer, accessToken: 'access-token' });
+    vi.mocked(axiosApi.get).mockResolvedValue({ data: { conversation } });
+    renderChat();
+
+    await user.click(screen.getByRole('button', { name: 'Open support chat' }));
+    await screen.findByText('Do you deliver?');
+    const socket = sockets[0];
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    const loads = vi.mocked(axiosApi.get).mock.calls.length;
+
+    await act(async () => {
+      socket.handlers.get('disconnect')?.('io server disconnect');
+    });
+
+    // A REST call refreshes the token, then the same socket reconnects.
+    await vi.waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(axiosApi.get).mock.calls.length).toBeGreaterThan(loads);
+  });
 });

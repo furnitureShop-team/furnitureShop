@@ -68,6 +68,12 @@ const listKey = (list: NotificationList) =>
 // One generation per list: a late response of an older load is ignored.
 const generations = { unread: 0, history: 0 };
 
+// Ids this tab already counted as read. The server confirms every read to
+// all of the user's tabs (notification:read), this one included; without
+// this set an item read here and no longer in the "New" list would be
+// subtracted from the counter a second time.
+let countedAsRead = new Set<string>();
+
 export const useNotificationsStore = create<NotificationsState>((set, get) => {
   const patch = (
     list: NotificationList,
@@ -151,6 +157,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => {
 
     receive: (notification) =>
       set((state) => {
+        countedAsRead.delete(notification.id);
         const known = state.unread.items.some(
           ({ id }) => id === notification.id,
         );
@@ -177,9 +184,13 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => {
         const unloaded = all
           ? 0
           : [...targets].filter(
-              (id) => !state.unread.items.some((item) => item.id === id),
+              (id) =>
+                !countedAsRead.has(id) &&
+                !state.unread.items.some((item) => item.id === id),
             ).length;
+        for (const id of targets) countedAsRead.add(id);
         const movedIds = new Set(moved.map(({ id }) => id));
+        for (const id of movedIds) countedAsRead.add(id);
 
         return {
           unread: {
@@ -263,6 +274,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => {
     reset: () => {
       generations.unread += 1;
       generations.history += 1;
+      countedAsRead = new Set();
       set(initialState());
     },
   };

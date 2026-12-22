@@ -195,18 +195,29 @@ export function useSupportChat(
       // Catch up on replies that arrived while the socket was closed.
       void load();
     });
-    socket.on('disconnect', () => setConnection('offline'));
+    // Any REST call refreshes an expired access token (axios interceptor);
+    // then the socket reconnects and reads the new token.
+    const reconnectWithFreshToken = () => {
+      if (authRetries >= MAX_AUTH_RETRIES) return;
+      authRetries += 1;
+      void load().then(() => {
+        if (socketRef.current === socket) socket.connect();
+      });
+    };
+    socket.on('disconnect', (reason) => {
+      setConnection('offline');
+      // The server closes an account's socket when the access token
+      // expires; Socket.IO does not reconnect after that by itself.
+      if (signedIn && reason === 'io server disconnect') {
+        reconnectWithFreshToken();
+      }
+    });
     socket.on('connect_error', (error) => {
       setConnection('offline');
       // The conversation is gone (cookie expired or cleared).
       if (error.message === 'no_conversation') void load();
-      // An expired access token: any REST call refreshes it, then retry.
-      if (isAuthRefusal(error) && authRetries < MAX_AUTH_RETRIES) {
-        authRetries += 1;
-        void load().then(() => {
-          if (socketRef.current === socket) socket.connect();
-        });
-      }
+      // An expired access token: refresh it, then retry.
+      if (isAuthRefusal(error)) reconnectWithFreshToken();
     });
     socket.on(
       RealtimeEvent.SupportMessage,
