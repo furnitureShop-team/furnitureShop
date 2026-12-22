@@ -44,6 +44,14 @@ npm run build
 npm run test:e2e
 ```
 
+### Именование тестов
+
+- Node (`node:test`) — `test/*.test.ts` и `test/*.test.mjs` непосредственно в каталоге `test/`, запуск через `npm run test:node`.
+- Vitest — `test/**/*.test.tsx` для тестов с JSX и `test/**/*.vitest.ts` для тестов без JSX, запуск через `npm run test:ui`. Новые файлы обнаруживаются автоматически, в том числе во вложенных каталогах. Каталог `test/e2e/` исключён.
+- Playwright — `test/e2e/**/*.spec.ts`, запуск через `npm run test:e2e` после production-сборки.
+
+Команда `npm test` последовательно запускает Node и Vitest. Соблюдайте указанные шаблоны имён, чтобы каждый файл запускался подходящим тестовым раннером.
+
 Node-тест API-прокси в `npm test` по умолчанию запускает отдельный dev-сервер.
 Если dev-сервер проекта уже работает, используйте production-режим этого теста
 в PowerShell:
