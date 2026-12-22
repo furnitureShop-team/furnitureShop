@@ -154,42 +154,43 @@ export default function AdminSupportPage() {
     );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
-          {t('title')}
-        </h1>
-        <p className="mt-1 text-sm text-gray-600">{t('description')}</p>
-      </div>
-
-      <div className="grid h-[min(44rem,calc(100svh-14rem))] min-h-[28rem] overflow-hidden rounded-2xl border border-gray-200 bg-white lg:grid-cols-[22rem_1fr]">
+    <div>
+      <div className="grid h-[calc(100svh-7rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-gray-200 bg-white sm:h-[calc(100svh-8rem)] lg:h-[calc(100svh-9rem)] lg:grid-cols-[21rem_1fr]">
         <section
           aria-label={t('listLabel')}
           className={`min-h-0 flex-col border-gray-200 lg:flex lg:border-r ${
             selectedId ? 'hidden' : 'flex'
           }`}
         >
-          <div
-            role="tablist"
-            aria-label={t('filterLabel')}
-            className="flex gap-2 border-b border-gray-100 p-3"
-          >
-            {(['OPEN', 'CLOSED'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="tab"
-                aria-selected={status === option}
-                onClick={() => showStatus(option)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                  status === option
-                    ? 'bg-gray-900 text-white'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                {t(option === 'OPEN' ? 'filterOpen' : 'filterClosed')}
-              </button>
-            ))}
+          <div className="border-b border-gray-100 px-4 pb-3 pt-4">
+            <h1 className="text-lg font-semibold text-gray-900">
+              {t('title')}
+            </h1>
+            <p className="mt-0.5 text-xs leading-snug text-gray-500">
+              {t('description')}
+            </p>
+            <div
+              role="tablist"
+              aria-label={t('filterLabel')}
+              className="mt-3 flex gap-1 rounded-xl bg-gray-50 p-1"
+            >
+              {(['OPEN', 'CLOSED'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="tab"
+                  aria-selected={status === option}
+                  onClick={() => showStatus(option)}
+                  className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    status === option
+                      ? 'analytics-segment-active shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  {t(option === 'OPEN' ? 'filterOpen' : 'filterClosed')}
+                </button>
+              ))}
+            </div>
           </div>
 
           <ul className="flex-1 overflow-y-auto">

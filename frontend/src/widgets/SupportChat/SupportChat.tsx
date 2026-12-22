@@ -58,12 +58,14 @@ function StartForm({
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-3 p-4">
-      <p className="text-sm text-gray-600">{t('intro')}</p>
+    <form onSubmit={(event) => void submit(event)} className="space-y-4 p-5">
+      <div className="chat-glass-card rounded-2xl p-4">
+        <p className="text-sm leading-relaxed text-gray-600">{t('intro')}</p>
+      </div>
       <div>
         <label
           htmlFor="support-name"
-          className="mb-1 block text-sm font-medium text-gray-800"
+          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-600"
         >
           {t('nameLabel')}
         </label>
@@ -74,13 +76,13 @@ function StartForm({
           maxLength={SUPPORT_NAME_LIMITS.max}
           autoComplete="name"
           aria-required="true"
-          className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900"
+          className="chat-glass-input w-full rounded-2xl px-4 py-3 text-sm"
         />
       </div>
       <div>
         <label
           htmlFor="support-first-message"
-          className="mb-1 block text-sm font-medium text-gray-800"
+          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-600"
         >
           {t('messageLabel')}
         </label>
@@ -91,18 +93,18 @@ function StartForm({
           maxLength={SUPPORT_MESSAGE_MAX_LENGTH}
           rows={4}
           aria-required="true"
-          className="w-full resize-none rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900"
+          className="chat-glass-input w-full resize-none rounded-2xl px-4 py-3 text-sm"
         />
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm font-medium text-red-600">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={isSubmitting}
-        className="chat-bubble-own w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
+        className="chat-bubble-own chat-glow w-full rounded-2xl px-4 py-3 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50"
       >
         {isSubmitting ? t('sending') : t('start')}
       </button>
@@ -179,7 +181,7 @@ export default function SupportChat() {
             ? t('openWithUnread', { count: chat.unread })
             : t(isOpen ? 'close' : 'open')
         }
-        className={`fixed bottom-5 right-5 z-40 size-14 items-center justify-center rounded-full bg-brand text-charcoal shadow-lg transition hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
+        className={`chat-launcher fixed bottom-5 right-5 z-40 size-14 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
           isOpen ? 'hidden sm:flex' : 'flex'
         }`}
       >
@@ -198,7 +200,7 @@ export default function SupportChat() {
           )}
         </svg>
         {chat.unread > 0 && !isOpen && (
-          <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">
+          <span className="chat-unread-badge absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">
             {chat.unread > 9 ? '9+' : chat.unread}
           </span>
         )}
@@ -209,12 +211,12 @@ export default function SupportChat() {
           id={panelId}
           role="dialog"
           aria-label={t('title')}
-          className="fixed inset-0 z-50 flex flex-col bg-white text-gray-900 shadow-2xl sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[34rem] sm:max-h-[calc(100svh-8rem)] sm:w-96 sm:rounded-2xl sm:border sm:border-gray-200"
+          className="chat-glass chat-panel-enter fixed inset-0 z-50 flex flex-col overflow-hidden sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[36rem] sm:max-h-[calc(100svh-8rem)] sm:w-[24rem] sm:rounded-[28px]"
         >
-          <header className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
+          <header className="relative flex items-center gap-3 px-5 py-4">
             <span
               aria-hidden="true"
-              className="chat-bubble-own relative flex size-10 shrink-0 items-center justify-center rounded-full"
+              className="chat-bubble-own chat-glow relative flex size-11 shrink-0 items-center justify-center rounded-2xl"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -226,12 +228,14 @@ export default function SupportChat() {
                 <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" />
               </svg>
               {chat.connection === 'online' && (
-                <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-green-500" />
+                <span className="chat-online-dot absolute -bottom-1 -right-1 size-3.5 rounded-full" />
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-semibold">{t('title')}</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="text-base font-semibold tracking-tight">
+                {t('title')}
+              </h2>
+              <p className="text-xs text-gray-600">
                 {chat.conversation?.status === 'CLOSED'
                   ? t('closedStatus')
                   : t('subtitle')}
@@ -241,23 +245,34 @@ export default function SupportChat() {
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label={t('close')}
-              className="flex size-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+              className="chat-glass-chip flex size-9 items-center justify-center rounded-full text-gray-600 transition hover:scale-105"
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                className="size-5"
+                className="size-4"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={1.8}
+                strokeWidth={2}
               >
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
             </button>
+            <span
+              aria-hidden="true"
+              className="chat-divider absolute inset-x-5 bottom-0 h-px"
+            />
           </header>
 
           {chat.state === 'idle' && (
-            <p className="m-auto text-sm text-gray-500">{t('loading')}</p>
+            <div className="m-auto flex items-center gap-2 text-sm text-gray-600">
+              <span className="chat-typing" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              {t('loading')}
+            </div>
           )}
 
           {chat.state === 'error' && (
@@ -268,7 +283,7 @@ export default function SupportChat() {
               <button
                 type="button"
                 onClick={chat.reload}
-                className="mt-2 font-medium underline"
+                className="chat-glass-chip mt-3 rounded-full px-4 py-1.5 font-medium"
               >
                 {t('retry')}
               </button>
@@ -284,7 +299,7 @@ export default function SupportChat() {
           {chat.state === 'ready' && chat.conversation && (
             <>
               <div
-                className="flex-1 space-y-4 overflow-y-auto bg-gray-50 px-3 py-3"
+                className="chat-scroll flex-1 space-y-4 overflow-y-auto px-4 py-4"
                 aria-live="polite"
               >
                 {chat.hasMore && (
@@ -294,7 +309,7 @@ export default function SupportChat() {
                       onClick={() =>
                         void chat.loadOlder().catch(() => undefined)
                       }
-                      className="text-xs font-medium text-gray-600 underline"
+                      className="chat-glass-chip rounded-full px-3 py-1 text-xs font-medium text-gray-600"
                     >
                       {t('loadOlder')}
                     </button>
@@ -303,7 +318,7 @@ export default function SupportChat() {
                 {groupMessagesByDay(chat.messages).map((group) => (
                   <div key={group.day} className="space-y-2">
                     <p className="flex justify-center">
-                      <span className="rounded-full bg-gray-100 px-3 py-0.5 text-[11px] text-gray-500">
+                      <span className="chat-glass-chip rounded-full px-3 py-0.5 text-[11px] font-medium text-gray-600">
                         {format.dateTime(group.date, { dateStyle: 'medium' })}
                       </span>
                     </p>
@@ -312,21 +327,21 @@ export default function SupportChat() {
                       return (
                         <div
                           key={message.id}
-                          className={`flex ${own ? 'justify-end' : 'justify-start'}`}
+                          className={`chat-message-in flex ${own ? 'justify-end' : 'justify-start'}`}
                         >
                           <div
-                            className={`max-w-[85%] px-3 py-2 text-sm shadow-sm ${
+                            className={`max-w-[82%] px-3.5 py-2 text-sm ${
                               own
-                                ? 'chat-bubble-own rounded-2xl rounded-br-md'
-                                : 'rounded-2xl rounded-bl-md border border-gray-200 bg-white'
+                                ? 'chat-bubble-own chat-glow rounded-[20px] rounded-br-md'
+                                : 'chat-glass-bubble rounded-[20px] rounded-bl-md'
                             }`}
                           >
                             {!own && (
-                              <p className="text-xs font-semibold text-gray-500">
+                              <p className="text-xs font-semibold text-gray-600">
                                 {message.authorName || t('manager')}
                               </p>
                             )}
-                            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                            <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">
                               {message.body}
                             </p>
                             <time
@@ -346,7 +361,7 @@ export default function SupportChat() {
                 ))}
                 {chat.pending.map((item) => (
                   <div key={item.tempId} className="flex justify-end">
-                    <div className="chat-bubble-own max-w-[85%] rounded-2xl rounded-br-md px-3 py-2 text-sm opacity-70">
+                    <div className="chat-bubble-own max-w-[82%] rounded-[20px] rounded-br-md px-3.5 py-2 text-sm opacity-70">
                       <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                         {item.body}
                       </p>
@@ -377,23 +392,23 @@ export default function SupportChat() {
                   </div>
                 ))}
                 {seenByManager && chat.pending.length === 0 && (
-                  <p className="text-right text-[11px] text-gray-500">
-                    {t('seen')}
+                  <p className="text-right text-[11px] text-gray-600">
+                    ✓✓ {t('seen')}
                   </p>
                 )}
                 <div ref={endRef} />
               </div>
 
-              <form onSubmit={submit} className="border-t border-gray-100 p-3">
+              <form onSubmit={submit} className="px-4 pb-4 pt-2">
                 {chat.conversation.status === 'CLOSED' && (
-                  <p className="mb-2 text-xs text-gray-500">
+                  <p className="mb-2 text-center text-xs text-gray-600">
                     {t('closedNotice')}
                   </p>
                 )}
                 <label htmlFor="support-message" className="sr-only">
                   {t('messageLabel')}
                 </label>
-                <div className="flex items-end gap-2">
+                <div className="chat-glass-input flex items-end gap-2 rounded-[24px] p-1.5 pl-4">
                   <textarea
                     id="support-message"
                     value={draft}
@@ -402,13 +417,13 @@ export default function SupportChat() {
                     maxLength={SUPPORT_MESSAGE_MAX_LENGTH}
                     rows={1}
                     placeholder={t('placeholder')}
-                    className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-gray-300 px-4 py-2.5 text-sm text-gray-900"
+                    className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent py-2 text-sm outline-none"
                   />
                   <button
                     type="submit"
                     disabled={!draft.trim()}
                     aria-label={t('send')}
-                    className="chat-bubble-own flex size-11 shrink-0 items-center justify-center rounded-full transition hover:opacity-90 disabled:opacity-40"
+                    className="chat-bubble-own chat-glow flex size-10 shrink-0 items-center justify-center rounded-full transition hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-40"
                   >
                     <svg
                       aria-hidden="true"
@@ -423,7 +438,7 @@ export default function SupportChat() {
                   </button>
                 </div>
                 {chat.connection === 'offline' && (
-                  <p className="mt-1 text-[11px] text-gray-500">
+                  <p className="mt-1.5 text-center text-[11px] text-gray-600">
                     {t('offline')}
                   </p>
                 )}
