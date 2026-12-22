@@ -14,6 +14,7 @@ import {
 import { useAuthStore } from '@/store/useAuthStore';
 import { useStorefrontTheme } from '@/providers/StorefrontThemeProvider';
 import { getSafeReturnPath } from '@/lib/safeAuthRedirect';
+import { getGoogleClientId } from '@/lib/googleConfig';
 import { routing } from '@/i18n/routing';
 import type { GoogleLoginResult } from '@/types/auth';
 
@@ -60,7 +61,17 @@ function getGoogleIdApi(): GoogleIdApi | undefined {
 type GoogleError = Exclude<GoogleLoginResult, 'success'>;
 
 export default function GoogleSignIn() {
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
+  const [clientId, setClientId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getGoogleClientId().then((id) => {
+      if (active) setClientId(id);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!clientId) return null;
 

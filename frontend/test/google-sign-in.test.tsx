@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GoogleSignIn from '@/components/GoogleSignIn';
+import { getGoogleClientId } from '@/lib/googleConfig';
 
 const mocks = vi.hoisted(() => ({
   login:
@@ -61,10 +62,14 @@ vi.mock('@/store/useAuthStore', () => ({
   ) => selector({ loginWithGoogle: mocks.login }),
 }));
 
+vi.mock('@/lib/googleConfig', () => ({
+  getGoogleClientId: vi.fn(),
+}));
+
 beforeEach(() => {
   vi.resetAllMocks();
 
-  vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-client-id');
+  vi.mocked(getGoogleClientId).mockResolvedValue('test-client-id');
 
   vi.stubGlobal('google', {
     accounts: {
@@ -95,13 +100,24 @@ async function sendCredential(credential?: string) {
 }
 
 describe('GoogleSignIn', () => {
-  it('hides the button without a client ID', () => {
-    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', '');
+  it('hides the button when the API has no client ID', async () => {
+    vi.mocked(getGoogleClientId).mockResolvedValue(null);
 
     const { container } = render(<GoogleSignIn />);
 
+    await waitFor(() => expect(getGoogleClientId).toHaveBeenCalled());
     expect(container.firstChild).toBeNull();
     expect(mocks.initialize).not.toHaveBeenCalled();
+  });
+
+  it('uses the client ID the API reports', async () => {
+    render(<GoogleSignIn />);
+
+    await waitFor(() => {
+      expect(mocks.initialize).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'test-client-id' }),
+      );
+    });
   });
 
   it('signs in and redirects to the safe return path', async () => {

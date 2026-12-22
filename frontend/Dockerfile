@@ -13,10 +13,8 @@ COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 ARG API_URL_SERVER
 ARG PUBLIC_API_URL
-ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID
 ENV API_URL_SERVER=${API_URL_SERVER} \
     PUBLIC_API_URL=${PUBLIC_API_URL} \
-    NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID} \
     NEXT_TELEMETRY_DISABLED=1
 COPY . .
 RUN test -n "$API_URL_SERVER" || (echo "API_URL_SERVER build arg is required" && exit 1)
