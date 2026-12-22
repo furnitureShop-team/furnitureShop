@@ -112,6 +112,7 @@
   },
   "Product": {
     "addToCart": "Add to cart",
+    "cartNotReady": "Cart is not ready. Wait or open your cart to retry.",
     "outOfStock": "Out of stock",
     "currency": "сом"
   },

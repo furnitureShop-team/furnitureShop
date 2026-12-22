@@ -35,18 +35,23 @@ export const ProductCard = ({
   const remaining = Math.max(0, product.stock - cartQuantity);
 
   const [isAdding, setIsAdding] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [error, setError] = useState<'not-ready' | 'not-added' | null>(null);
+
+  const showAddError = (status: 'not-ready' | 'not-added') => {
+    setError(status);
+    setTimeout(() => setError(null), 3000);
+  };
 
   const handleAddToCart = async () => {
     setIsAdding(true);
-    setHasError(false);
+    setError(null);
 
     try {
-      await addToCart(product);
+      const result = await addToCart(product);
+      if (result.status !== 'added') showAddError(result.status);
     } catch (err) {
       console.error('Failed to add to cart:', err);
-      setHasError(true);
-      setTimeout(() => setHasError(false), 3000);
+      showAddError('not-added');
     } finally {
       setIsAdding(false);
     }
@@ -130,15 +135,17 @@ export const ProductCard = ({
           onClick={handleAddToCart}
           disabled={remaining === 0 || isAdding}
           className={`ml-auto min-w-0 max-w-full whitespace-normal break-words rounded-xl px-3 py-2.5 text-center text-xs font-medium shadow-md transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 ${
-            hasError
+            error
               ? 'bg-red-500 text-white hover:bg-red-600'
               : 'bg-brand text-charcoal hover:bg-brand-hover'
           }`}
         >
           {isAdding
             ? '...'
-            : hasError
-              ? tc('addToCartError')
+            : error
+              ? error === 'not-ready'
+                ? t('cartNotReady')
+                : tc('addToCartError')
               : remaining === 0
                 ? t('outOfStock')
                 : t('addToCart')}
