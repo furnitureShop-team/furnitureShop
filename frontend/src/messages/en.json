@@ -671,7 +671,7 @@
       "verifyCode": "Continue",
       "checkingCode": "Checking code...",
       "invalidCode": "That code is invalid or expired. Check it and try again.",
-      "locked": "Too many incorrect codes. Password recovery is locked for one hour.",
+      "locked": "Too many requests. Please wait a moment and try again.",
       "error": "We couldn’t process the request. Please try again.",
       "backToLogin": "Back to login"
     },
@@ -688,7 +688,7 @@
       "success": "Your password has been changed. You can now sign in with it.",
       "invalidLink": "This reset link is invalid, expired, or already used. Request a new code or link.",
       "invalidCode": "The code is invalid or expired. Check it and try again, or request a new one.",
-      "locked": "Too many incorrect codes. Password recovery is locked for one hour.",
+      "locked": "Too many requests. Please wait a moment and try again.",
       "requestNewLink": "Request a new code or link",
       "backToLogin": "Back to login"
     }

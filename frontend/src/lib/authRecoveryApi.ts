@@ -13,10 +13,11 @@ export interface PasswordResetCredentials {
 
 export async function requestPasswordReset(
   email: string,
+  locale = 'ru',
 ): Promise<PasswordResetRequestResult> {
   const response = await axiosApi.post<PasswordResetRequestResult>(
     '/auth/forgot-password',
-    { email },
+    { email, locale },
   );
   return response.data;
 }

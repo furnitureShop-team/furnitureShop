@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
 import { createHash, createHmac } from 'node:crypto';
@@ -38,7 +38,8 @@ describe('AuthService password recovery', () => {
   let service: AuthService;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    emailService.sendPasswordResetEmail.mockResolvedValue(undefined);
     vi.stubEnv('JWT_REFRESH_SECRET', REFRESH_SECRET);
     prismaService.$transaction.mockImplementation((callback) =>
       callback(transaction),
@@ -55,7 +56,11 @@ describe('AuthService password recovery', () => {
     );
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
 
   it('sends a hashed link and eight-digit code that expire in two minutes', async () => {
     prismaService.user.findUnique.mockResolvedValue({
@@ -67,20 +72,20 @@ describe('AuthService password recovery', () => {
     const startedAt = Date.now();
     const response = await service.requestPasswordReset(
       ' PERSON@EXAMPLE.COM ',
-      'ky-KG,ru;q=0.8',
+      'ky',
     );
 
     expect(response).toEqual(GENERIC_RESPONSE);
     expect(prismaService.user.findUnique).toHaveBeenCalledWith({
       where: { email: 'person@example.com' },
-      select: {
+      select: expect.objectContaining({
         id: true,
         email: true,
         authVersion: true,
-      },
+      }),
     });
     const reservation = prismaService.user.updateMany.mock.calls[0][0];
-    expect(reservation.where.AND).toHaveLength(2);
+    expect(reservation.where.OR).toHaveLength(2);
     const saved = reservation.data;
     expect(saved.passwordResetTokenHash).toMatch(/^[a-f0-9]{64}$/);
     expect(saved.passwordResetCodeHash).toMatch(/^[a-f0-9]{64}$/);
@@ -139,14 +144,77 @@ describe('AuthService password recovery', () => {
       id: 'user-id',
       email: 'person@example.com',
     });
+    const privateText =
+      'person@example.com private-password private-code private-token';
     emailService.sendPasswordResetEmail.mockRejectedValue(
-      new Error('SMTP down'),
+      Object.assign(new Error(privateText), {
+        code: 'EAUTH',
+        responseCode: 535,
+        response: privateText,
+      }),
     );
-
-    await expect(
-      service.requestPasswordReset('person@example.com'),
-    ).resolves.toEqual(GENERIC_RESPONSE);
+    const log = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {});
+    try {
+      await expect(
+        service.requestPasswordReset('person@example.com'),
+      ).resolves.toEqual(GENERIC_RESPONSE);
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        'Password reset email delivery failed: EAUTH/535',
+      );
+      expect(prismaService.user.updateMany).toHaveBeenCalledTimes(2);
+      const issued = prismaService.user.updateMany.mock.calls[0][0].data;
+      expect(
+        prismaService.user.updateMany.mock.calls[1][0].where,
+      ).toMatchObject({
+        passwordResetTokenHash: issued.passwordResetTokenHash,
+        passwordResetCodeHash: issued.passwordResetCodeHash,
+        passwordResetRequestedAt: issued.passwordResetRequestedAt,
+        passwordResetAttempts: 0,
+      });
+    } finally {
+      log.mockRestore();
+    }
   });
+
+  it.each([
+    { expiresIn: -1, deliveryDelay: 0 },
+    { expiresIn: 0, deliveryDelay: 0 },
+    { expiresIn: 60_000, deliveryDelay: 60_000 },
+  ])(
+    'clears an expired previous challenge after delivery failure: %j',
+    async ({ expiresIn, deliveryDelay }) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const now = Date.now();
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 'user-id',
+        email: 'person@example.com',
+        authVersion: 0,
+        passwordResetTokenHash: 'previous-token-hash',
+        passwordResetCodeHash: 'previous-code-hash',
+        passwordResetTokenExpiresAt: new Date(now + expiresIn),
+        passwordResetRequestedAt: new Date(now - 121_000),
+        passwordResetAttempts: 2,
+      });
+      emailService.sendPasswordResetEmail.mockImplementationOnce(async () => {
+        vi.setSystemTime(now + deliveryDelay);
+        throw new Error('delivery failed');
+      });
+      expect(await service.requestPasswordReset('person@example.com')).toEqual(
+        GENERIC_RESPONSE,
+      );
+      expect(prismaService.user.updateMany.mock.calls[1][0].data).toEqual({
+        passwordResetTokenHash: null,
+        passwordResetCodeHash: null,
+        passwordResetTokenExpiresAt: null,
+        passwordResetRequestedAt: null,
+        passwordResetAttempts: 0,
+        passwordResetLockedUntil: null,
+      });
+    },
+  );
 
   it('resets with a valid email code and revokes active sessions', async () => {
     const code = '01234567';
@@ -213,59 +281,33 @@ describe('AuthService password recovery', () => {
     expect(prismaService.$transaction).not.toHaveBeenCalled();
   });
 
-  it('allows only five incorrect codes and then locks recovery for one hour', async () => {
-    const codeHash = 'stored-code-hash';
+  it('invalidates the challenge after five wrong codes without locking the account', async () => {
     let attempts = 0;
-    let lockedUntil: Date | null = null;
-    prismaService.user.findUnique.mockResolvedValue({
+    let invalidated = false;
+    prismaService.user.findUnique.mockImplementation(async () => ({
       id: 'user-id',
-      passwordResetCodeHash: codeHash,
+      passwordResetCodeHash: invalidated ? null : 'stored-code-hash',
       passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
-      passwordResetAttempts: 0,
-      passwordResetLockedUntil: null,
-    });
+      passwordResetAttempts: attempts,
+    }));
     transaction.user.updateMany.mockImplementation(async ({ data }) => {
-      if (data.passwordResetAttempts?.increment) {
-        if (attempts >= 5) return { count: 0 };
-        attempts += 1;
-        return { count: 1 };
-      }
-      if (data.passwordResetLockedUntil) {
-        lockedUntil = data.passwordResetLockedUntil;
-        return { count: 1 };
-      }
+      if (data.passwordResetAttempts?.increment) attempts += 1;
+      if (data.passwordResetCodeHash === null && attempts >= 5)
+        invalidated = true;
       return { count: 1 };
     });
-    transaction.user.findUnique.mockImplementation(async () => ({
-      passwordResetCodeHash: codeHash,
-      passwordResetAttempts: attempts,
-      passwordResetLockedUntil: lockedUntil,
-    }));
-
-    for (let attempt = 1; attempt < 5; attempt += 1) {
+    for (let i = 0; i < 5; i++)
       await expect(
-        service.resetPassword(
-          { email: 'person@example.com', code: '99999999' },
-          'new-password',
-        ),
+        service.verifyPasswordResetCode('person@example.com', '99999999'),
       ).rejects.toBeInstanceOf(BadRequestException);
-    }
-    const lockedAt = Date.now();
-    await expect(
-      service.resetPassword(
-        { email: 'person@example.com', code: '99999999' },
-        'new-password',
-      ),
-    ).rejects.toMatchObject({ status: 429 });
-
     expect(attempts).toBe(5);
-    expect(lockedUntil).toBeInstanceOf(Date);
-    expect(lockedUntil!.getTime()).toBeGreaterThanOrEqual(
-      lockedAt + 60 * 60_000,
-    );
-    expect(lockedUntil!.getTime()).toBeLessThanOrEqual(
-      Date.now() + 60 * 60_000,
-    );
+    expect(invalidated).toBe(true);
+    const invalidation = transaction.user.updateMany.mock.calls.at(-1)![0];
+    expect(invalidation.data).toMatchObject({
+      passwordResetTokenHash: null,
+      passwordResetCodeHash: null,
+      passwordResetLockedUntil: null,
+    });
   });
 
   it('rejects expired codes without counting them as guesses', async () => {
@@ -311,7 +353,7 @@ describe('AuthService password recovery', () => {
     });
   });
 
-  it('rejects an already locked recovery request', async () => {
+  it('rejects an exhausted challenge as invalid instead of imposing an account lock', async () => {
     prismaService.user.findUnique.mockResolvedValue({
       id: 'user-id',
       passwordResetCodeHash: 'stored-code-hash',
@@ -325,7 +367,7 @@ describe('AuthService password recovery', () => {
         { email: 'person@example.com', code: '12345678' },
         'new-password',
       ),
-    ).rejects.toBeInstanceOf(HttpException);
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(prismaService.$transaction).not.toHaveBeenCalled();
   });
 });

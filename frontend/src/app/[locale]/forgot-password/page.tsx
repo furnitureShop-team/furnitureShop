@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import axios from 'axios';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import {
 import { ResetPasswordForm } from '../reset-password/ResetPasswordForm';
 
 export default function ForgotPasswordPage() {
+  const locale = useLocale();
   const t = useTranslations('auth.forgotPassword');
   const tv = useTranslations('auth.validation');
   const [sent, setSent] = useState(false);
@@ -47,11 +48,12 @@ export default function ForgotPasswordPage() {
     setIsSubmitting(true);
     setRequestError(false);
     try {
-      const result = await requestPasswordReset(email.trim());
+      const result = await requestPasswordReset(email.trim(), locale);
       setRequestedEmail(email.trim());
       setCode('');
       setCodeVerified(false);
       setSent(true);
+      setIsLocked(false);
       setSecondsLeft(result.resendAfterSeconds);
     } catch {
       setRequestError(true);

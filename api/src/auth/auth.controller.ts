@@ -3,7 +3,6 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   HttpCode,
   HttpStatus,
   Post,
@@ -48,11 +47,8 @@ export class AuthController {
   @Throttle(authThrottle('forgotPassword'))
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  requestPasswordReset(
-    @Body() dto: ForgotPasswordDto,
-    @Headers('accept-language') acceptLanguage?: string,
-  ) {
-    return this.authService.requestPasswordReset(dto.email, acceptLanguage);
+  requestPasswordReset(@Body() dto: ForgotPasswordDto) {
+    return this.authService.requestPasswordReset(dto.email, dto.locale);
   }
 
   @Throttle(authThrottle('resetPassword'))

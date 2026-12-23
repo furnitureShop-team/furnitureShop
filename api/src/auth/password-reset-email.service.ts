@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { getPasswordResetMailConfig } from './password-reset-email.config.js';
 import nodemailer from 'nodemailer';
 
 type ResetLocale = 'ru' | 'ky' | 'en';
@@ -62,31 +63,24 @@ const escapeHtml = (value: string): string =>
   });
 
 @Injectable()
-export class PasswordResetEmailService {
+export class PasswordResetEmailService implements OnModuleInit {
+  onModuleInit() {
+    if (!getPasswordResetMailConfig())
+      new Logger(PasswordResetEmailService.name).warn(
+        'Password recovery email is disabled: SMTP is not configured',
+      );
+  }
   async sendPasswordResetEmail(
     email: string,
     resetUrl: string,
     code: string,
     locale: ResetLocale,
   ): Promise<void> {
-    const host = process.env.SMTP_HOST?.trim();
-    const port = Number(process.env.SMTP_PORT || 1025);
-    const from = process.env.SMTP_FROM?.trim();
-    const secureValue = process.env.SMTP_SECURE?.trim().toLowerCase();
-    const username = process.env.SMTP_USER?.trim();
-    const password = process.env.SMTP_PASSWORD;
-
-    if (!host || !from || !Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error('SMTP_HOST, SMTP_PORT, and SMTP_FROM must be configured');
-    }
-    if (secureValue && secureValue !== 'true' && secureValue !== 'false') {
-      throw new Error('SMTP_SECURE must be true or false');
-    }
-    if (Boolean(username) !== Boolean(password)) {
-      throw new Error(
-        'SMTP_USER and SMTP_PASSWORD must be configured together',
-      );
-    }
+    const config = getPasswordResetMailConfig();
+    if (!config)
+      throw Object.assign(new Error('SMTP is not configured'), {
+        code: 'ECONFIG',
+      });
 
     const copy = EMAIL_COPY[locale];
     const safeUrl = escapeHtml(resetUrl);
@@ -126,21 +120,17 @@ export class PasswordResetEmailService {
     <p style="max-width:560px;margin:16px auto 0;text-align:center;color:#89918c;font-size:12px;">Furniture Shop</p>
   </body>
 </html>`;
-    const transport = nodemailer.createTransport({
-      host,
-      port,
-      secure: secureValue === 'true',
-      ...(username && password
-        ? { auth: { user: username, pass: password } }
-        : {}),
-    });
-
-    await transport.sendMail({
-      from,
-      to: email,
-      subject: copy.subject,
-      text,
-      html,
-    });
+    const transport = nodemailer.createTransport(config.transport);
+    try {
+      await transport.sendMail({
+        from: config.from,
+        to: email,
+        subject: copy.subject,
+        text,
+        html,
+      });
+    } finally {
+      transport.close?.();
+    }
   }
 }
