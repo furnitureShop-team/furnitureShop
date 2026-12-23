@@ -312,7 +312,6 @@ describe('Order and category business rules in PostgreSQL', () => {
       await prisma.productUnit.createMany({
         data: productIds.map((productId, index) => ({
           id: unitIds[index],
-          barcode: unitIds[index],
           productId,
           warehouseId: warehouse.id,
         })),

@@ -153,7 +153,6 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
   ) {
     await prisma.productUnit.createMany({
       data: Array.from({ length: quantity }, () => ({
-        barcode: `T140-${randomUUID().replaceAll('-', '').toUpperCase()}`,
         productId,
         warehouseId,
         status,
@@ -449,8 +448,8 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
     });
     const unitsBefore = await prisma.productUnit.findMany({
       where: { productId },
-      orderBy: { barcode: 'asc' },
-      select: { barcode: true, status: true, reservedOrderId: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, status: true, reservedOrderId: true },
     });
     const movementsBefore = await prisma.stockMovement.count({
       where: { orderId: order.id },
@@ -475,8 +474,8 @@ describe('Order status transitions in PostgreSQL (e2e)', () => {
     await expect(
       prisma.productUnit.findMany({
         where: { productId },
-        orderBy: { barcode: 'asc' },
-        select: { barcode: true, status: true, reservedOrderId: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, status: true, reservedOrderId: true },
       }),
     ).resolves.toEqual(unitsBefore);
     await expect(

@@ -21,7 +21,6 @@ export interface WarehouseProduct {
 
 export interface InventoryUnit {
   id: string;
-  barcode: string;
   status: UnitStatus;
   createdAt: string;
   product: { id: string; name: string; slug: string };

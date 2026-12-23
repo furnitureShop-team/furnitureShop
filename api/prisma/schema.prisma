@@ -337,7 +337,7 @@ model Warehouse {
 
 model ProductUnit {
   id              String            @id @default(uuid())
-  barcode         String            @unique
+  barcode         String            @unique @default(dbgenerated("(gen_random_uuid())::text")) @ignore
   productId       String
   warehouseId     String
   status          ProductUnitStatus @default(IN_STOCK)

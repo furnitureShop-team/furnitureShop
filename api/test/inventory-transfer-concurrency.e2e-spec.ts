@@ -201,7 +201,6 @@ describe('inventory transfer and order reservation concurrency in PostgreSQL', (
 
     const unit = await prisma.productUnit.create({
       data: {
-        barcode: `FS-T172-${suffix}`,
         productId: product.id,
         warehouseId: source.id,
         status: ProductUnitStatus.IN_STOCK,
