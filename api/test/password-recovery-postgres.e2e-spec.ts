@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import bcrypt from 'bcrypt';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -22,6 +23,18 @@ function deferred() {
   return { promise, resolve };
 }
 
+type ResetCodeOperations = {
+  getValidPasswordResetCode(
+    email: string,
+    code: string,
+  ): Promise<{ userId: string; codeHash: string }>;
+  recordInvalidResetCode(
+    userId: string,
+    codeHash: string,
+    now: Date,
+  ): Promise<void>;
+};
+
 describe('Password recovery lifecycle on PostgreSQL', () => {
   const prisma = new PrismaClient();
   const send = vi.fn();
@@ -40,7 +53,7 @@ describe('Password recovery lifecycle on PostgreSQL', () => {
       .compile();
     app = module.createNestApplication();
     configureApp(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     auth = app.get(AuthService);
   });
 
@@ -64,6 +77,8 @@ describe('Password recovery lifecycle on PostgreSQL', () => {
       );
   });
   afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     await prisma.user.delete({ where: { id } });
   });
   afterAll(async () => {
@@ -195,6 +210,150 @@ describe('Password recovery lifecycle on PostgreSQL', () => {
     );
     await auth.verifyPasswordResetCode(email, previous.code);
   });
+
+  it.each(['before resend', 'during delivery'])(
+    'clears the previous challenge when it expires %s and the resend fails',
+    async (expiry) => {
+      await forgot(email, 'ru').expect(200);
+      const previous = delivery;
+      await expireCooldown(id);
+      if (expiry === 'before resend') {
+        await prisma.user.update({
+          where: { id },
+          data: {
+            passwordResetTokenExpiresAt: new Date(Date.now() - 1),
+            passwordResetAttempts: 2,
+          },
+        });
+      }
+      const before = await state(id);
+      send.mockImplementationOnce(async () => {
+        if (expiry === 'during delivery') {
+          vi.useFakeTimers({ toFake: ['Date'] });
+          vi.setSystemTime(before.passwordResetTokenExpiresAt!);
+        }
+        throw new Error('delivery failed');
+      });
+      await forgot(email, 'en').expect(200, generic);
+      expect(await state(id)).toMatchObject({
+        passwordResetTokenHash: null,
+        passwordResetCodeHash: null,
+        passwordResetTokenExpiresAt: null,
+        passwordResetRequestedAt: null,
+        passwordResetAttempts: 0,
+        passwordResetLockedUntil: null,
+      });
+      await expect(
+        auth.verifyPasswordResetCode(email, previous.code),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        auth.resetPassword({ token: token(previous) }, 'new-test-password'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await forgot(email, 'en').expect(200, generic);
+      expect(send).toHaveBeenCalledTimes(3);
+      await auth.verifyPasswordResetCode(email, delivery.code);
+      expect(
+        (await state(id)).passwordResetTokenExpiresAt!.getTime(),
+      ).toBeGreaterThan(Date.now());
+    },
+  );
+
+  it.each(['reset', 'fifth failure'] as const)(
+    'keeps the correct state when %s wins the reset/fifth-failure race',
+    async (winner) => {
+      await forgot(email, 'en').expect(200);
+      const current = delivery;
+      const wrong = current.code === '00000000' ? '11111111' : '00000000';
+      await prisma.user.update({
+        where: { id },
+        data: { passwordResetAttempts: 4 },
+      });
+      const session = await prisma.refreshToken.create({
+        data: {
+          userId: id,
+          tokenHash: randomUUID(),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const started = deferred();
+      const release = deferred();
+      const operations = auth as unknown as ResetCodeOperations;
+      let pending: Promise<unknown> | undefined;
+      try {
+        if (winner === 'reset') {
+          const original = operations.recordInvalidResetCode.bind(auth);
+          vi.spyOn(operations, 'recordInvalidResetCode').mockImplementation(
+            async (...args) => {
+              started.resolve();
+              await release.promise;
+              return original(...args);
+            },
+          );
+          pending = auth
+            .verifyPasswordResetCode(email, wrong)
+            .catch((error) => error);
+          await started.promise;
+          await auth.resetPassword(
+            { email, code: current.code },
+            'winning-password',
+          );
+          release.resolve();
+          expect(await pending).toBeInstanceOf(BadRequestException);
+          const after = await state(id);
+          expect(after.authVersion).toBe(1);
+          expect(after.passwordResetAttempts).toBe(0);
+          expect(
+            await bcrypt.compare('winning-password', after.password!),
+          ).toBe(true);
+          expect(
+            (
+              await prisma.refreshToken.findUniqueOrThrow({
+                where: { id: session.id },
+              })
+            ).revokedAt,
+          ).not.toBeNull();
+        } else {
+          const original = operations.getValidPasswordResetCode.bind(auth);
+          vi.spyOn(operations, 'getValidPasswordResetCode').mockImplementation(
+            async (...args) => {
+              const result = await original(...args);
+              started.resolve();
+              await release.promise;
+              return result;
+            },
+          );
+          pending = auth
+            .resetPassword({ email, code: current.code }, 'losing-password')
+            .catch((error) => error);
+          await started.promise;
+          await expect(
+            auth.verifyPasswordResetCode(email, wrong),
+          ).rejects.toBeInstanceOf(BadRequestException);
+          release.resolve();
+          expect(await pending).toBeInstanceOf(BadRequestException);
+          const after = await state(id);
+          expect(after.authVersion).toBe(0);
+          expect(after.password).toBe('unused-test-hash');
+          expect(after.passwordResetAttempts).toBe(5);
+          expect(
+            (
+              await prisma.refreshToken.findUniqueOrThrow({
+                where: { id: session.id },
+              })
+            ).revokedAt,
+          ).toBeNull();
+        }
+        expect(await state(id)).toMatchObject({
+          passwordResetTokenHash: null,
+          passwordResetCodeHash: null,
+          passwordResetTokenExpiresAt: null,
+        });
+      } finally {
+        release.resolve();
+        await pending;
+      }
+    },
+  );
 
   it('does not restore a failed issuance over a newer challenge', async () => {
     const started = deferred();

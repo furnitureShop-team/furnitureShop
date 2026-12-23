@@ -263,6 +263,14 @@ export class AuthService {
             `Password reset email delivery failed: ${describePasswordResetMailFailure(error)}`,
           );
           try {
+            // SMTP may fail after the previous challenge has expired.
+            const canRestorePreviousChallenge = Boolean(
+              user.passwordResetTokenHash &&
+              user.passwordResetCodeHash &&
+              user.passwordResetTokenExpiresAt &&
+              user.passwordResetTokenExpiresAt > new Date() &&
+              user.passwordResetAttempts < PASSWORD_RESET_MAX_ATTEMPTS,
+            );
             // Compare-and-set: never restore a consumed, modified or newer challenge.
             await this.prisma.user.updateMany({
               where: {
@@ -274,11 +282,21 @@ export class AuthService {
                 passwordResetAttempts: 0,
               },
               data: {
-                passwordResetTokenHash: user.passwordResetTokenHash,
-                passwordResetCodeHash: user.passwordResetCodeHash,
-                passwordResetTokenExpiresAt: user.passwordResetTokenExpiresAt,
-                passwordResetRequestedAt: user.passwordResetRequestedAt,
-                passwordResetAttempts: user.passwordResetAttempts,
+                passwordResetTokenHash: canRestorePreviousChallenge
+                  ? user.passwordResetTokenHash
+                  : null,
+                passwordResetCodeHash: canRestorePreviousChallenge
+                  ? user.passwordResetCodeHash
+                  : null,
+                passwordResetTokenExpiresAt: canRestorePreviousChallenge
+                  ? user.passwordResetTokenExpiresAt
+                  : null,
+                passwordResetRequestedAt: canRestorePreviousChallenge
+                  ? user.passwordResetRequestedAt
+                  : null,
+                passwordResetAttempts: canRestorePreviousChallenge
+                  ? user.passwordResetAttempts
+                  : 0,
                 passwordResetLockedUntil: null,
               },
             });

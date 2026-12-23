@@ -56,7 +56,11 @@ describe('AuthService password recovery', () => {
     );
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
 
   it('sends a hashed link and eight-digit code that expire in two minutes', async () => {
     prismaService.user.findUnique.mockResolvedValue({
@@ -173,6 +177,44 @@ describe('AuthService password recovery', () => {
       log.mockRestore();
     }
   });
+
+  it.each([
+    { expiresIn: -1, deliveryDelay: 0 },
+    { expiresIn: 0, deliveryDelay: 0 },
+    { expiresIn: 60_000, deliveryDelay: 60_000 },
+  ])(
+    'clears an expired previous challenge after delivery failure: %j',
+    async ({ expiresIn, deliveryDelay }) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const now = Date.now();
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 'user-id',
+        email: 'person@example.com',
+        authVersion: 0,
+        passwordResetTokenHash: 'previous-token-hash',
+        passwordResetCodeHash: 'previous-code-hash',
+        passwordResetTokenExpiresAt: new Date(now + expiresIn),
+        passwordResetRequestedAt: new Date(now - 121_000),
+        passwordResetAttempts: 2,
+      });
+      emailService.sendPasswordResetEmail.mockImplementationOnce(async () => {
+        vi.setSystemTime(now + deliveryDelay);
+        throw new Error('delivery failed');
+      });
+      expect(await service.requestPasswordReset('person@example.com')).toEqual(
+        GENERIC_RESPONSE,
+      );
+      expect(prismaService.user.updateMany.mock.calls[1][0].data).toEqual({
+        passwordResetTokenHash: null,
+        passwordResetCodeHash: null,
+        passwordResetTokenExpiresAt: null,
+        passwordResetRequestedAt: null,
+        passwordResetAttempts: 0,
+        passwordResetLockedUntil: null,
+      });
+    },
+  );
 
   it('resets with a valid email code and revokes active sessions', async () => {
     const code = '01234567';
