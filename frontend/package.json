@@ -22,34 +22,34 @@
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
     "@react-pdf/renderer": "^4.9.2",
-    "axios": "^1.21.0",
-    "next": "16.4.5",
-    "next-intl": "^4.14.9",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "react-hook-form": "^7.90.0",
+    "axios": "^1.22.0",
+    "next": "16.5.3",
+    "next-intl": "^4.17.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.94.0",
     "recharts": "^3.11.3",
     "server-only": "^0.0.1",
-    "socket.io-client": "^4.8.3",
+    "socket.io-client": "^4.8.4",
     "zod": "^4.6.7",
-    "zustand": "^5.0.15"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.10",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.5",
-    "jsdom": "^31.0.1",
-    "prettier": "^3.9.10",
+    "eslint-config-next": "16.5.3",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "follow-redirects": "^1.16.2"
